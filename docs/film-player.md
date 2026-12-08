@@ -6,6 +6,10 @@ unchanged. Native `controls` remain in the initial public HTML for progressive
 fallback; enhancement replaces them only after the player stylesheet is present.
 Native HLS is preferred; other capable browsers load `hls.js` lazily.
 
+Films start muted inline. Click or tap the picture to pause or resume, or use
+the Play/Pause and Unmute buttons. If the browser blocks autoplay, the viewer
+can still start playback manually.
+
 ## Shared source
 
 `src/lib/shared-video/player.ts` and `player.css` are vendored byte-identically
@@ -15,7 +19,9 @@ adapter and CSS import, not a fork of the UI. The canonical `PLAYER.md` document
 the API and cleanup contract.
 
 `createFilmPlayer(video, { controls })` accepts `"overlay"` (default), `"below"`,
-or `"none"`; there are no separate public/editor player implementations.
+or `"none"`. Both visible layouts use an on-screen overlay in fullscreen. On
+browsers without element fullscreen, the player fills the browser viewport
+using the same picture and controls. Exiting restores the inline layout.
 `none` supplies no native chrome, custom controls, or video tab stop; external
 code can use `player.video.play()`, `.pause()`, `.muted` and `.currentTime`.
 Mount the video in the document before enhancing it.
@@ -55,9 +61,9 @@ credentials, database mutations, upload services, or production media. It needs
 local `ffmpeg` to generate synthetic test-pattern MP4/HLS fixtures in the approved
 temporary directory, and Chrome (or `PLAYWRIGHT_CHANNEL=chromium`).
 
-Coverage: real HLS play/pause/mute/seek, multiple films and scoped errors,
+Coverage: muted HLS autoplay, picture play/pause, mute/seek, multiple films and scoped errors,
 fullscreen/focus retention, mobile target/layout geometry, no-JS native fallback,
-default overlay, no-control presentation, native iPhone fullscreen event handling,
+default overlay, no-control presentation, a viewport fullscreen fallback,
 private paused/playing refresh and disposal during an in-flight refresh.
-Real iPhone Safari video fullscreen still needs device acceptance; desktop
-synthetic events verify event-state handling, not the iOS system player itself.
+The fallback can be verified by disabling element fullscreen in the test browser;
+this does not replace a physical iPhone Safari check.

@@ -1,4 +1,4 @@
-import { enhanceVideoPlayer, type VideoControls } from "./shared-video/player";
+import { enhanceVideoPlayer, type VideoPlayerOptions } from "./shared-video/player";
 import "./shared-video/player.css";
 
 /** Use native HLS when available; keep the streaming library off non-video pages. */
@@ -18,8 +18,9 @@ export function attachVideoPlayback(video: HTMLVideoElement, url: string): () =>
       if (!Hls.isSupported()) return unavailable();
       player = new Hls({ capLevelToPlayerSize: true, autoStartLoad: false });
       player.on(Hls.Events.ERROR, (_event, details) => { if (details.fatal) unavailable(); });
-      // Private previews need metadata even while paused to restore a refreshed URL's position.
-      player.on(Hls.Events.MANIFEST_PARSED, () => { if (video.preload !== "none" || !video.paused) startLoading(); });
+      // Autoplay needs media even before the first play event. A paused private
+      // preview also needs metadata to restore its playhead after a URL renewal.
+      player.on(Hls.Events.MANIFEST_PARSED, () => { if (video.autoplay || video.preload !== "none" || !video.paused) startLoading(); });
       player.loadSource(url);
       player.attachMedia(video);
       video.addEventListener("play", startLoading, { once: true });
@@ -38,6 +39,6 @@ export function attachVideoPlayback(video: HTMLVideoElement, url: string): () =>
 }
 
 /** One presentation prop; playback and fullscreen remain tied to the original video. */
-export function createFilmPlayer(video: HTMLVideoElement, { controls = "overlay" }: { controls?: VideoControls } = {}) {
-  return enhanceVideoPlayer(video, { controls, attachSource: attachVideoPlayback });
+export function createFilmPlayer(video: HTMLVideoElement, options: Omit<VideoPlayerOptions, "attachSource"> = {}) {
+  return enhanceVideoPlayer(video, { ...options, attachSource: attachVideoPlayback });
 }
