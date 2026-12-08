@@ -24,7 +24,7 @@ interface VideoJob {
   postId: string;
   file: FileIdentity;
   status: VideoState["status"];
-  progress: number;
+  progress?: number;
   transferLabel?: string;
   processing?: VideoProcessingProgress;
   error?: string;
@@ -59,7 +59,7 @@ export class VideoUploads {
       const stored: unknown = JSON.parse(localStorage.getItem(this.storageKey) || "[]");
       if (Array.isArray(stored)) this.jobs = stored.filter((value): value is VideoJob =>
         value?.postId === postId && typeof value.id === "string" && typeof value.file?.name === "string"
-        && Number.isFinite(value.file?.size)).map((job) => ({ ...job, error: undefined }));
+        && Number.isFinite(value.file?.size)).map((job) => ({ ...job, progress: job.file.size ? job.progress : undefined, error: undefined }));
     } catch { /* Uploads also work when browser storage is unavailable. */ }
   }
 
@@ -83,11 +83,12 @@ export class VideoUploads {
         if (this.active.has(job.id)) return;
         job.status = state.status; job.processing = state.progress;
         job.error = state.error; job.retryable = state.retryable;
-        if (state.status === "uploading" && state.partSize && state.parts && job.file.size) {
+        const size = job.file.size || state.size;
+        if (state.status === "uploading" && state.partSize && state.parts && size) {
           const partSize = state.partSize;
           const confirmed = state.parts.reduce((sum, { partNumber }) =>
-            sum + Math.max(0, Math.min(partSize, job.file.size - (partNumber - 1) * partSize)), 0);
-          job.progress = Math.min(100, Math.round(100 * confirmed / job.file.size));
+            sum + Math.max(0, Math.min(partSize, size - (partNumber - 1) * partSize)), 0);
+          job.progress = Math.min(100, Math.round(100 * confirmed / size));
         }
         if (state.status === "ready" || state.status === "published") {
           const preview = await requestPublishing<{ playbackUrl: string; posterUrl?: string }>(`/videos/${encodeURIComponent(job.id)}/preview`);
@@ -100,7 +101,7 @@ export class VideoUploads {
 
   track(id: string) {
     if (this.jobs.some((job) => job.id === id)) return;
-    this.jobs.push({ id, postId: this.postId, status: "processing", progress: 100,
+    this.jobs.push({ id, postId: this.postId, status: "processing",
       file: { name: "Existing video", size: 0, type: "", lastModified: 0 } });
     this.persist(); this.render();
   }
@@ -214,7 +215,8 @@ export class VideoUploads {
   }
   private schedule() {
     if (this.timer) clearTimeout(this.timer);
-    if (!this.closed && this.jobs.some((job) => !job.pendingCreation && job.status === "processing")) this.timer = setTimeout(() => void this.refresh(), 5000);
+    if (!this.closed && this.jobs.some((job) => !job.pendingCreation && (job.status === "processing" ||
+      (job.status === "uploading" && !job.file.size && !job.detached)))) this.timer = setTimeout(() => void this.refresh(), 5000);
   }
   private renderProgress(job: VideoJob) {
     const row = this.progressRows.get(job.id);
@@ -224,7 +226,7 @@ export class VideoUploads {
     let percent: number | undefined;
     if (job.pendingCreation) label = active ? "Starting upload" : "Upload not confirmed.";
     else if (job.status === "uploading") {
-      label = active ? job.transferLabel || "Checking upload" : "Upload interrupted.";
+      label = active ? job.transferLabel || "Checking upload" : job.file.size ? "Upload interrupted." : "Original upload";
       percent = job.progress;
     } else if (job.status === "processing") {
       label = processingLabel(job.processing); percent = job.processing?.percent;
@@ -250,10 +252,11 @@ export class VideoUploads {
       if (job.error) { const error = document.createElement("p"); error.className = "mt-2 text-sm leading-relaxed"; error.setAttribute("role", "alert"); error.textContent = job.error; row.append(error); }
       const progress = document.createElement("progress"); progress.max = 100;
       progress.className = "mt-3"; row.append(progress);
-      if (job.retryable !== false && !this.active.has(job.id) && (job.status === "uploading" || job.status === "failed" || job.error)) {
+      const canReselect = job.status === "uploading" && job.file.size > 0;
+      if (job.retryable !== false && !this.active.has(job.id) && (canReselect || job.status === "failed" || job.error)) {
         const retry = document.createElement("button"); retry.type = "button"; retry.className = "publishing-button mt-3";
-        retry.textContent = job.status === "uploading" ? "Reselect original to resume" : job.status === "failed" ? "Retry processing" : "Check status again";
-        retry.addEventListener("click", () => job.status === "uploading" ? this.onReselect(job.id)
+        retry.textContent = canReselect ? "Reselect original to resume" : job.status === "failed" ? "Retry processing" : "Check status again";
+        retry.addEventListener("click", () => canReselect ? this.onReselect(job.id)
           : job.status === "failed" ? void this.retryProcessing(job) : void this.refresh()); row.append(retry);
       }
       if (job.status === "uploading") {

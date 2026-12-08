@@ -37,6 +37,7 @@ export function processingLabel(progress?: VideoProcessingProgress): string {
 export interface MultipartVideoState {
   id: string;
   status: "uploading" | "processing" | "ready" | "published" | "failed";
+  size?: number;
   partSize?: number;
   parts?: { partNumber: number; etag?: string }[];
   progress?: VideoProcessingProgress;

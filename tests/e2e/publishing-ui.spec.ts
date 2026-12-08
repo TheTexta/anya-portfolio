@@ -108,6 +108,15 @@ test("native BlockNote retains links and media metadata and stays within phone w
   await page.screenshot({ path: ".impeccable/review/post-editor-mobile.png", fullPage: true, style: "astro-dev-toolbar {display:none!important}" });
 });
 
+test("opening a draft on another device shows confirmed bytes without a local upload journal", async ({ page }) => {
+  await page.route("**/api/admin/publishing/videos/remote-film", (route) => route.fulfill({ json: {
+    id: "remote-film", status: "uploading", size: 16, partSize: 4, parts: [{ partNumber: 1 }],
+  } }));
+  await openEditor(page, [{ type: "video", videoId: "remote-film" }]);
+  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("25% · Original upload");
+  await expect(page.getByRole("button", { name: "Reselect original to resume" })).toHaveCount(0);
+});
+
 test("cancelled and removed upload journals do not resurrect video blocks on reopen", async ({ page }) => {
   await mockSettings(page);
   const draft = { id, title: "Draft film", slug: "draft-film", categoryId: "film", revision: 0, status: "draft", blocks: [{ type: "paragraph", text: "Work in progress." }] };

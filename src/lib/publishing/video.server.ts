@@ -7,6 +7,7 @@ import { parseProcessingProgress, type VideoProcessingProgress } from "../shared
 
 export type VideoState = {
   id: string; status: "uploading" | "processing" | "ready" | "published" | "failed";
+  size?: number;
   partSize?: number; parts?: { partNumber: number; etag: string }[];
   progress?: VideoProcessingProgress;
   playbackUrl?: string; posterUrl?: string; error?: string; retryable?: boolean;
@@ -97,6 +98,7 @@ export function parseVideoState(data: Record<string, unknown>): VideoState {
   const result: VideoState = { id: data.id, status: data.status as VideoState["status"] };
   const progress = parseProcessingProgress(data.progress);
   if (progress) result.progress = progress;
+  if (typeof data.size === "number" && Number.isSafeInteger(data.size) && data.size > 0) result.size = data.size;
   if (data.partSize !== undefined) {
     if (!Number.isSafeInteger(data.partSize) || (data.partSize as number) < 1) throw new HttpError(502, "Invalid upload part size.");
     result.partSize = data.partSize as number;
