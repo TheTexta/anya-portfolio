@@ -115,6 +115,7 @@ test("mobile controls stay within the film with invisible 44px targets and a tru
   await page.setViewportSize({ width: 320, height: 740 });
   await openPublic(page);
   const player = page.locator(".video-player").first();
+  await expect(player.getByRole("button", { name: "Playback settings" })).toBeEnabled();
   const dimensions = await player.evaluate((root) => {
     const range = root.querySelector("input")!;
     const style = (pseudo: string) => getComputedStyle(range, pseudo);
@@ -132,8 +133,6 @@ test("mobile controls stay within the film with invisible 44px targets and a tru
   for (const target of dimensions.targets) { expect(target.height).toBeGreaterThanOrEqual(44); expect(target.width).toBeGreaterThanOrEqual(44); }
   expect(dimensions.background).toBe("rgb(255, 255, 255)");
   expect(dimensions.color).toBe("rgb(0, 0, 0)");
-  const settings = player.getByRole("button", { name: "Playback settings" });
-  await expect(settings).toBeEnabled();
   const visibleOrder = await player.evaluate(root => [...root.querySelectorAll<HTMLElement>("button, .video-player__time")]
     .filter(el => el.getClientRects().length)
     .sort((a,b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
