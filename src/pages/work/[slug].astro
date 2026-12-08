@@ -39,12 +39,11 @@ function runs(text: string, links: { start: number; end: number; href: string }[
     <main class="mx-auto max-w-6xl px-6 py-6 sm:px-12 sm:py-10">
       <nav aria-label="Portfolio" class="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
         <a href="/" class="font-['Instrument_Serif',serif] text-3xl italic">Anya Kasuri</a>
-        <a href={post ? `/#work-${post.slug}` : "/"} class="text-sm underline decoration-dotted underline-offset-4">Back to projects</a>
+        {post && <span class="ml-auto max-w-full text-right text-sm [overflow-wrap:anywhere]">{post.categoryName}</span>}
       </nav>
       <article class="pb-16">
         <header class="mt-12 mb-10 sm:mt-20">
           <h1 class="max-w-[20ch] font-['Instrument_Serif',serif] text-[clamp(3rem,8vw,6rem)] leading-none [overflow-wrap:anywhere] italic">{post?.title ?? "Project not found"}</h1>
-          {post && <p class="mt-4 text-base">{post.categoryName}</p>}
         </header>
         <div class="space-y-7">
           {post?.blocks.map((block) => {

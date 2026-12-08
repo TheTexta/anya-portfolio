@@ -13,7 +13,12 @@ test("the desktop index reveals a post and restores the selected title on return
   await expect(page.getByRole("heading", {level: 1})).toHaveText("Screen test");
   await expect(page.getByRole("heading", {level: 2})).toHaveText("Production notes");
   await expect(page.getByRole("link", { name: "credits", exact: true })).toHaveAttribute("href", "https://example.test/credits");
-  await page.getByRole("link", {name: "Back to projects"}).click();
+  const header = page.getByRole("navigation", { name: "Portfolio" });
+  await expect(header.getByText("Film projects", { exact: true })).toBeVisible();
+  await expect(header.getByRole("link", {name: "Anya Kasuri"})).toHaveAttribute("href", "/");
+  await expect(page.getByText("Film projects", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Back to projects" })).toHaveCount(0);
+  await page.goBack();
   await expect(title).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(title).toBeHidden();
@@ -35,7 +40,8 @@ test("the mobile work index reveals every category and returns to the selected p
   }
   const title = menu.getByRole("link", {name:"Screen test"});
   await title.click();
-  await page.getByRole("link", {name:"Back to projects"}).click();
+  await expect(page.getByRole("navigation", { name: "Portfolio" }).getByText("Film projects", { exact: true })).toBeInViewport();
+  await page.goBack();
   await expect(title).toBeFocused();
   await resume.click({trial:true});
   await page.keyboard.press("Escape");
