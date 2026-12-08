@@ -230,11 +230,21 @@ test("an ambiguous video creation resumes with its saved key and verifies the or
   await selectOriginal("abcdefgh");
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await expect(page.getByRole("button", { name: "Reselect original to resume", exact: true })).toBeVisible();
+  await expect(page.locator("#media-upload-panel")).toBeHidden();
+  await expect(page.locator("#video-job-list [role=alert]")).toHaveCount(1);
   expect(creations).toHaveLength(1);
   expect(creations[0]?.idempotencyKey).toMatch(/^[a-f0-9-]{36}$/);
   expect(creations[0]?.contentType).toBe("video/mp4");
   expect(await page.evaluate((id) => JSON.parse(localStorage.getItem(`anya:publishing:videos:${id}`)!)[0].file.type, id)).toBe("video/x-m4v");
-  await page.reload();
+  let releaseDraft!: () => void;
+  const delayedDraft = new Promise<void>((resolve) => { releaseDraft = resolve; });
+  await page.route(`**/api/admin/publishing/posts/${id}`, async (route) => {
+    await delayedDraft; await route.fallback();
+  }, { times: 1 });
+  const loadingDraft = page.waitForRequest(`**/api/admin/publishing/posts/${id}`);
+  await page.reload({ waitUntil: "domcontentloaded" }); await loadingDraft;
+  await expect(page.locator("#video-jobs")).toBeHidden();
+  releaseDraft();
   await page.getByRole("button", { name: "Reselect original to resume", exact: true }).click();
   await expect(page.locator("#post-media-file")).toBeEnabled();
   await selectOriginal("abcdEfgh");

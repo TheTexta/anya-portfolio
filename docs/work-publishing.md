@@ -124,6 +124,20 @@ Verified on production:
 The shared film API, encoder and public film delivery were **not** part of this
 activation. Production image/PDF uploads were not exercised during these checks.
 
+### Film release — 2026-12-08 UTC
+
+The film integration went live with Git `8f83fe6` on Vercel deployment
+`dpl_2XYzzBssGugZWCKsEehQBWf3SY9M`. In a signed-in production Chrome session,
+`/video` started a 33,554,688-byte MP4 upload. The draft saved with the second
+part interrupted. Reloading and reselecting the original uploaded only part 2;
+one video block remained, and the stored SHA-256 matched the source. Signed
+preview and published HLS both played. After withdrawal, the post and its public
+playback returned 404. The verification draft and original remain private.
+
+An interruption is reported in the upload's recovery row. Resume controls
+become available after the editor loads the draft. The final browser regression
+also covers a slow draft load and an unconfirmed upload reservation.
+
 ### Rollout procedure
 
 For an approved rollout:

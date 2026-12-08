@@ -59,7 +59,6 @@ export class VideoUploads {
         value?.postId === postId && typeof value.id === "string" && typeof value.file?.name === "string"
         && Number.isFinite(value.file?.size)).map((job) => ({ ...job, error: undefined }));
     } catch { /* Uploads also work when browser storage is unavailable. */ }
-    this.render();
   }
 
   get uploading() { return this.active.size > 0; }
@@ -75,6 +74,7 @@ export class VideoUploads {
   }
 
   async refresh() {
+    this.render();
     await Promise.allSettled(this.jobs.filter((job) => !job.pendingCreation && !this.active.has(job.id)).map(async (job) => {
       try {
         const state = await requestPublishing<VideoState>(`/videos/${encodeURIComponent(job.id)}`);
@@ -142,7 +142,10 @@ export class VideoUploads {
       current.status = state.status; current.progress = 100;
       this.onVideo(current);
       if (state.status === "ready" || state.status === "published") await this.refreshJob(current);
-    } catch (error) { current.error = message(error); throw error; }
+    } catch (error) {
+      // This transfer already has a recovery row. Show its error there once.
+      current.error = message(error);
+    }
     finally {
       this.active.delete(current.id); this.transfers.delete(current.id); this.persist(); this.render(); this.schedule(); this.onChange();
     }
@@ -214,8 +217,8 @@ export class VideoUploads {
       const title = document.createElement("p"); title.className = "break-words text-sm font-medium"; title.textContent = job.file.name;
       const status = document.createElement("p"); status.className = "mt-2 text-sm leading-relaxed"; status.setAttribute("role", "status");
       status.dataset.progress = "";
-      status.textContent = job.pendingCreation ? this.active.has(job.id) ? "Starting upload…" : "Upload not confirmed. Reselect the original to resume safely."
-        : job.status === "uploading" ? this.active.has(job.id) ? `Uploading original — ${job.progress}%` : "Upload interrupted. Reselect the same original to resume."
+      status.textContent = job.pendingCreation ? this.active.has(job.id) ? "Starting upload…" : "Upload not confirmed."
+        : job.status === "uploading" ? this.active.has(job.id) ? `Uploading original — ${job.progress}%` : "Upload interrupted."
          : job.status === "processing" ? "Processing…"
            : job.status === "failed" ? "Processing failed."
              : "Ready";
