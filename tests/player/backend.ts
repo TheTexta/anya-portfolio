@@ -9,7 +9,7 @@ import { defaultDocument } from "../../src/lib/cms/default-content";
 
 const media = mkdtempSync(join(tmpdir(), "opencode/anya-player-media-"));
 const videoArgs = ["-f", "lavfi", "-i", "testsrc2=size=480x270:rate=24", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100",
-  "-t", "16", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac"];
+  "-t", "60", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac"];
 for (const [name, extra] of [
   ["film.mp4", ["-movflags", "+faststart"]],
   ...[144, 270].map(height => [`${height}p.m3u8`, ["-vf", `scale=-2:${height}`, "-f", "hls", "-hls_time", "2",

@@ -15,6 +15,9 @@ export default class QualityHls {
   static isSupported() { return !fixture.native; }
   levels = fixture.levels;
   nextLevel = -1;
+  get autoLevelEnabled() { return this.nextLevel === -1; }
+  get currentLevel() { return this.nextLevel; }
+  set currentLevel(index: number) { this.nextLevel = index; }
   starts: number[] = [];
   destroyed = false;
   url = "";

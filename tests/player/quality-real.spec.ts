@@ -11,11 +11,11 @@ test("real hls.js ABR moves up/down independently of picture size; manual switch
   // resolution metadata, requests and estimator, not visual encoding quality.
   await page.route(ladder, route => route.fulfill({ contentType: "application/vnd.apple.mpegurl", headers: { "Access-Control-Allow-Origin": "*" }, body: `#EXTM3U
 #EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,CODECS="avc1.42c01e,mp4a.40.2"
-master.m3u8?variant=360
+144p.m3u8?variant=360
 #EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720,CODECS="avc1.42c01e,mp4a.40.2"
-master.m3u8?variant=720
+270p.m3u8?variant=720
 #EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080,CODECS="avc1.42c01e,mp4a.40.2"
-master.m3u8?variant=1080
+270p.m3u8?variant=1080
 ` }));
   const requested: string[] = [];
   page.on("request", request => { if (request.url().includes("?variant=")) requested.push(request.url()); });
@@ -67,7 +67,7 @@ master.m3u8?variant=1080
     return { choices, automatic, slow, fast, slowAgain, manual, lowLevel, before, after, backToAuto };
   }, ladder);
   expect(result.choices).toEqual([
-    { id: "auto", label: "Auto" }, { id: "1920x1080", label: "1080p" },
+    { id: "1920x1080", label: "1080p" },
     { id: "1280x720", label: "720p" }, { id: "640x360", label: "360p" },
   ]);
   expect(result.automatic).toBe(true);

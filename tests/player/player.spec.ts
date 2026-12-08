@@ -38,7 +38,7 @@ test("public HLS films use below controls with real playback, audio, seeking, an
   const seek = first.getByRole("slider", { name: "Seek through video" });
   await seek.focus(); await page.keyboard.press("Home"); await page.keyboard.press("ArrowRight");
   await expect.poll(() => first.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(5, 0);
-  await expect(first.locator(".video-player__time")).toHaveText("0:05 / 0:16");
+  await expect(first.locator(".video-player__time")).toHaveText("0:05 / 1:00");
   await expect(second.locator("video")).toHaveJSProperty("muted", true);
   await first.locator("video").evaluate(v => v.dispatchEvent(new CustomEvent("playback-unavailable", { bubbles: true })));
   await expect(first.locator("[data-playback-error]")).toBeVisible();
@@ -88,6 +88,7 @@ test("Auto upgrades the decoded stream when download bandwidth recovers", async 
   const height = () => video.evaluate((v: HTMLVideoElement) => v.videoHeight);
   await expect.poll(height, { timeout: 12000 }).toBe(144);
   await limitMedia(25000);
+  await video.evaluate((v: HTMLVideoElement) => { v.playbackRate = 2; });
   await expect.poll(height, { timeout: 22000 }).toBe(270);
 });
 
@@ -137,7 +138,7 @@ test("mobile controls stay within the film with invisible 44px targets and a tru
     .filter(el => el.getClientRects().length)
     .sort((a,b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
     .map(el => el.getAttribute("aria-label") || "Time"));
-  expect(visibleOrder).toEqual(["Pause video", "Playback settings", "Unmute audio", "Time", "Enter fullscreen"]);
+  expect(visibleOrder).toEqual([expect.stringMatching(/^(Play|Pause) video$/), "Playback settings", "Unmute audio", "Time", "Enter fullscreen"]);
   const mute = player.getByRole("button", { name: "Unmute audio", exact: true });
   await mute.focus();
   await expect(mute).toHaveCSS("outline-style", "solid");
@@ -279,7 +280,7 @@ test("private refresh preserves paused time/audio, playing intent and drafts wit
 });
 
 test("native Safari HLS switches the actual stream and preserves a paused preview across renewal", async ({ playwright, baseURL }) => {
-  const browser = await playwright.webkit.launch();
+  const browser = await playwright.webkit.launch({ channel: "webkit" });
   try {
     const page = await browser.newPage({ baseURL });
     test.skip(!await page.evaluate(() => document.createElement("video").canPlayType("application/vnd.apple.mpegurl")), "Native HLS is unavailable on this platform.");

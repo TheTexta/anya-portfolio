@@ -52,7 +52,6 @@ test("MSE defaults to uncapped ABR; manual selects real highest-bitrate levels w
     return { choices, automatic, manual, low, back, stale, unchanged, destroyed: player.destroyed };
   }, master);
   expect(result.choices).toEqual([
-    { id: "auto", label: "Auto" },
     { id: "1920x1080", label: "1080p" },
     { id: "1280x720", label: "720p" },
     { id: "640x360", label: "360p" },

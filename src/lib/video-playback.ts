@@ -1,10 +1,7 @@
-import { enhanceVideoPlayer, type VideoPlayerOptions } from "./shared-video/player";
+import { enhanceVideoPlayer, type VideoPlayerOptions, type VideoQuality, type VideoQualityHost } from "./shared-video/player";
 import { parseVideoMaster, videoResolutionChoices } from "./video-quality";
 import "./shared-video/player.css";
 
-// Structurally matches the canonical player's VideoQualityHost; the adapter also
-// remains callable by older two-argument hosts.
-type QualityHost = { setChoices(choices: readonly { id: string; label: string }[], select: (id: string) => void): void };
 type PlaybackState = { time: number; playing: boolean };
 type NativeSwitch = { source: string; state: PlaybackState };
 const interruptedSwitches = new WeakMap<HTMLVideoElement, NativeSwitch>();
@@ -15,7 +12,7 @@ function sourceIdentity(url: string, video: HTMLVideoElement) {
 }
 
 /** Prefer MSE for seamless quality switches; retain native-only Safari playback. */
-export function attachVideoPlayback(video: HTMLVideoElement, url: string, quality?: QualityHost): () => void {
+export function attachVideoPlayback(video: HTMLVideoElement, url: string, quality?: VideoQualityHost): () => void {
   let disposed = false;
   let player: import("hls.js").default | undefined;
   let usingNative = false;
@@ -31,16 +28,22 @@ export function attachVideoPlayback(video: HTMLVideoElement, url: string, qualit
   if (interrupted?.source === source) pending = interrupted.state;
   const controller = new AbortController();
   const nativeSupported = !!video.canPlayType("application/vnd.apple.mpegurl");
-  const startLoading = () => player?.startLoad();
+  let manifestParsed = false;
+  let loading = false;
+  function startLoading() {
+    if (!player || disposed || !manifestParsed || loading) return;
+    loading = true;
+    player.startLoad();
+  }
   const snapshot = (): PlaybackState => ({ time: video.currentTime, playing: !video.paused && !video.ended });
   function unavailable() {
     if (!disposed) video.dispatchEvent(new CustomEvent("playback-unavailable", { bubbles: true }));
   }
-  function offer(choices: readonly { id: string; label: string }[], select: (id: string) => void) {
+  function offer(choices: readonly VideoQuality[], select: (id: string) => void) {
     if (disposed || !quality || !choices.length) return;
     // UI failure is not a media failure. The host synchronously restores its
     // preferred selection (or Auto) before any first HLS fragment is requested.
-    try { quality.setChoices([{ id: "auto", label: "Auto" }, ...choices.map(({ id, label }) => ({ id, label }))], id => { if (!disposed) select(id); }); }
+    try { quality.setChoices(choices.map(({ id, label }) => ({ id, label })), id => { if (!disposed) select(id); }); }
     catch { /* Keep HLS playing even when optional controls cannot be rendered. */ }
   }
   function clearRestore() {
@@ -162,14 +165,18 @@ export function attachVideoPlayback(video: HTMLVideoElement, url: string, qualit
       offer(levels, id => {
         if (player !== hls) return;
         const choice = levels.find(choice => choice.id === id);
-        if (id === "auto" || choice) {
-          // nextLevel preserves the current fragment/playhead. currentLevel
-          // flushes the playing buffer and would visibly interrupt the film.
-          hls.nextLevel = id === "auto" ? -1 : choice!.index;
+        if (id === "auto") {
+          if (!hls.autoLevelEnabled) hls.nextLevel = -1;
+        } else if (choice) {
+          // A short or fully buffered film might never request a next fragment.
+          // Replace buffered video at the same playhead for an explicit switch.
+          if (video.readyState >= 1 && hls.currentLevel !== choice.index) hls.currentLevel = choice.index;
+          else hls.nextLevel = choice.index;
         }
       });
     };
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      manifestParsed = true;
       choices();
       // A paused private refresh still needs metadata to restore its position.
       if (!disposed && player === hls && (video.autoplay || video.preload !== "none" || !video.paused)) startLoading();

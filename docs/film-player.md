@@ -4,7 +4,9 @@ The public `/work/[slug]` films and private editor Preview use the same below-fi
 black/white control row. The publication, upload and authentication paths are
 unchanged. Native `controls` remain in the initial public HTML for progressive
 fallback; enhancement replaces them only after the player stylesheet is present.
-Native HLS is preferred; other capable browsers load `hls.js` lazily.
+The adapter loads `hls.js` lazily and uses Media Source Extensions when available.
+On native-only HLS browsers, Auto plays the master playlist and a manual
+selection plays the variant URL supplied by that master, including its private signature.
 
 Films start muted inline. Click or tap the picture to pause or resume, or use
 the Play/Pause and Unmute buttons. If the browser blocks autoplay, the viewer

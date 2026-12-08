@@ -148,7 +148,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
         selectedQuality = choice.id;
         for (const option of qualityItems) option.setAttribute("aria-checked", String(option.dataset.qualityId === selectedQuality));
         qualitySelect(selectedQuality);
-        closeSettings(true);
+        if (!disposed && revision === qualityRevision) closeSettings(true);
       });
       qualityMenu!.append(item);
       return item;
@@ -177,6 +177,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     wasFullscreen = full;
   }
   function attemptPlay(request = generation) {
+    if (disposed || request !== generation) return;
     // Browser play() is asynchronous; late rejection from an obsolete source is irrelevant.
     try {
       void video.play().catch((error: unknown) => {
@@ -404,28 +405,41 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
       sync();
     };
     video.addEventListener("loadedmetadata", restoreMetadata, { once: true });
+    let attaching = true;
+    let deferredSelection: (() => void) | undefined;
     try {
       releaseSource = (options.attachSource ?? nativeSource)(video, url, {
         setChoices(choices, select) {
           if (disposed || request !== generation) return;
-          qualityRevision++;
+          const revision = ++qualityRevision;
           // Auto is owned by the player; adapters supply only real manifest levels.
           qualityChoices = choices.filter((choice) => choice.id !== "auto");
           qualitySelect = select;
           if (!qualityChoices.some((choice) => choice.id === selectedQuality)) selectedQuality = "auto";
           renderQuality();
-          select(selectedQuality);
+          const deliver = () => {
+            if (!disposed && request === generation && revision === qualityRevision) select(selectedQuality);
+          };
+          // A selection may renew/dispose. Register this attachment's cleanup first.
+          if (attaching) deferredSelection = deliver;
+          else deliver();
         },
       });
+      attaching = false;
+      deferredSelection?.();
       // A lazy streaming adapter may wait for play before loading metadata.
-      if (video.autoplay) attemptPlay(request);
+      if (!disposed && request === generation && video.autoplay) attemptPlay(request);
     } catch {
-      notify("Video playback is unavailable. Try refreshing the film.");
-      video.dispatchEvent(new CustomEvent("playback-unavailable", { bubbles: true }));
+      if (!disposed && request === generation) {
+        notify("Video playback is unavailable. Try refreshing the film.");
+        video.dispatchEvent(new CustomEvent("playback-unavailable", { bubbles: true }));
+      }
     } finally {
-      changingSource = false;
+      attaching = false;
+      deferredSelection = undefined;
+      if (request === generation) changingSource = false;
     }
-    sync();
+    if (!disposed && request === generation) sync();
   }
 
   return {
