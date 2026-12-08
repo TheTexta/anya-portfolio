@@ -1,7 +1,10 @@
 ---
 import "@fontsource-variable/inter/wght.css";
+import "@fontsource/instrument-serif/latin-400-italic.css";
+import nameInk from "../assets/folded-stripes-name.webp";
 import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import "../styles/global.css";
+import FoldedStripes from "../components/FoldedStripes.astro";
 import PortfolioParagraph from "../components/PortfolioParagraph.astro";
 import { loadPortfolio } from "../lib/cms/backend.server";
 
@@ -38,13 +41,18 @@ Astro.response.headers.set("Cache-Control", "no-store");
     <title>Anya Kasuri</title>
   </head>
   <body
-    class="bg-white font-sans text-black antialiased selection:bg-black selection:text-white"
+    class="isolate bg-[#280a20] font-sans text-white antialiased selection:bg-white selection:text-black"
   >
     <main
-      class="flex min-h-svh items-center justify-center px-6 py-16 sm:px-[15vw] lg:px-[30vw]"
+      class="flex min-h-dvh items-center justify-center px-6 py-16 sm:px-[15vw] lg:px-[30vw]"
     >
-      <h1 class="sr-only">Anya Kasuri</h1>
+      <h1
+        id="portfolio-name"
+        style={{ backgroundImage: `url("${nameInk.src}")` }}
+        class="pointer-events-none fixed inset-0 m-auto h-fit w-fit select-none bg-[#ff5791] bg-cover bg-fixed bg-center bg-clip-text px-[0.12em] py-[0.1em] text-center font-['Instrument_Serif',serif] text-[clamp(2.75rem,min(25vw,25dvh),32rem)] leading-none whitespace-nowrap text-transparent italic forced-colors:sr-only"
+      >Anya Kasuri<span aria-hidden="true" class="inline-block w-0"></span></h1>
       <PortfolioParagraph document={portfolio.document} />
     </main>
+    <FoldedStripes />
   </body>
 </html>

@@ -36,7 +36,12 @@ async function selectPhrase(page: Page, phrase: string) {
   await expect(page.getByRole("button", { name: "Add link", exact: true })).toBeEnabled();
 }
 
-test.beforeEach(async ({ request }) => { await request.post(`${backend}/__reset`, { data: {} }); });
+test.beforeEach(async ({ context, request }) => {
+  // Explicit per-test upload routes below override this offline default.
+  await context.route("**/*", (route) => new URL(route.request().url()).hostname === "127.0.0.1"
+    ? route.continue() : route.abort());
+  await request.post(`${backend}/__reset`, { data: {} });
+});
 
 test("the public paragraph and keyboard previews are preserved", async ({ page }) => {
   await page.goto("/");

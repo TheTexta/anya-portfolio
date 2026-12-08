@@ -18,13 +18,13 @@ const { id, href, title, summary, image, imageAlt = "" } = Astro.props;
   <a
     href={href}
     aria-describedby={summary ? `${id}-summary` : undefined}
-    class="underline decoration-dotted decoration-1 underline-offset-4 focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-black"
+    class="underline decoration-dotted decoration-1 underline-offset-4 focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-current"
   ><slot /></a>
   <span
     role="tooltip"
     class="invisible fixed bottom-6 left-1/2 z-10 w-72 max-w-[calc(100vw-3rem)] -translate-x-1/2 pb-3 text-left text-sm leading-normal group-data-[open=true]:visible [@media(min-width:1024px)_and_(min-height:700px)]:group-data-[detached=false]:absolute [@media(min-width:1024px)_and_(min-height:700px)]:group-data-[detached=false]:bottom-full"
   >
-    <span class="block border border-black bg-white p-4">
+    <span class="block border border-white bg-[#280a20] p-4 text-white">
       {typeof image === "string" ? (
         <img src={image} alt={imageAlt} width="512" height="320" loading="lazy" decoding="async" class="mb-3 h-40 w-full object-contain" />
       ) : image && (

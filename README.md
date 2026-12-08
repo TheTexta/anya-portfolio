@@ -18,6 +18,15 @@ npm run test:e2e # Browser tests with local test fixtures (Chrome)
 npm run build   # Vercel server/static output in .vercel/output/
 ```
 
+Pull requests and `main` pushes run `.github/workflows/checks.yml`: locked-install
+diagnostics/unit tests, a disabled-CMS build, and browser acceptance against the
+loopback fixtures. CI uses the pinned Node 22 release and Playwright Chromium
+(`PLAYWRIGHT_CHANNEL=chromium`); local tests still default to Chrome. Browser
+requests outside loopback are blocked unless a test explicitly intercepts them.
+No production credentials or deployment actions are used. The `check` job is the
+candidate required check; enabling a repository ruleset is a separate action.
+Only fixture-backed failure diagnostics are retained for seven days.
+
 ## Content and interaction
 
 - `/admin` edits the paragraph, linked phrases, destinations, hover-preview details, and images. Changes are private to the editing tab until **Publish changes**. Supabase email/password login and explicit Anya-only account access are required.

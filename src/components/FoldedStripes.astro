@@ -1,0 +1,121 @@
+---
+import poster from "../assets/folded-stripes.webp";
+---
+
+<img src={poster.src} width={poster.width} height={poster.height} alt="" class="pointer-events-none fixed inset-0 -z-10 size-full object-cover forced-colors:hidden" />
+<canvas id="folded-stripes" aria-hidden="true" class="pointer-events-none invisible fixed inset-0 z-10 size-full forced-colors:hidden"></canvas>
+
+<script>
+  import fragmentShader from "./folded-stripes.frag?raw";
+
+  const staticBackground = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
+  async function startBackground() {
+    if (staticBackground.matches) return;
+    staticBackground.removeEventListener("change", startBackground);
+
+    const canvas = document.querySelector<HTMLCanvasElement>("#folded-stripes")!;
+    const context = canvas.getContext("webgl2", { alpha: false, depth: false, powerPreference: "low-power" });
+    if (!context) return;
+    const heading = document.querySelector<HTMLHeadingElement>("#portfolio-name")!;
+    const baseline = heading.querySelector("span")!;
+    const [three] = await Promise.all([import("three"), document.fonts.load('italic 400 1em "Instrument Serif"')]);
+    const { Camera, CanvasTexture, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderer } = three;
+    const renderer = new WebGLRenderer({ canvas, context });
+    const lettering = document.createElement("canvas");
+    const pen = lettering.getContext("2d")!;
+    const uniforms = {
+      uTime: { value: 0 },
+      uBufferSize: { value: new Vector2() },
+      uVisibleArea: { value: new Vector2() },
+      uPointer: { value: new Vector2() },
+      uHover: { value: 0 },
+      uLettering: { value: new CanvasTexture(lettering) },
+      uHeadingRect: { value: new Vector4() },
+    };
+    const material = new ShaderMaterial({
+      uniforms, fragmentShader, depthTest: false, depthWrite: false,
+      vertexShader: `
+        uniform vec2 uVisibleArea;
+        varying vec2 vUv;
+        varying vec2 vScreenUv;
+        void main() {
+          vUv = (uv - 0.5) * uVisibleArea + 0.5;
+          vScreenUv = vec2(uv.x, 1.0 - uv.y);
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+    });
+    const quad = new Mesh(new PlaneGeometry(2, 2), material);
+    quad.frustumCulled = false;
+    const scene = new Scene();
+    scene.add(quad);
+    const camera = new Camera();
+    const draw = () => renderer.render(scene, camera);
+
+    function resize() {
+      const { clientWidth: width, clientHeight: height } = canvas;
+      if (!width || !height) return;
+      const pixelRatio = Math.min(devicePixelRatio, 1.5, Math.sqrt(2_000_000 / (width * height)));
+      renderer.setDrawingBufferSize(width, height, pixelRatio);
+      // Match the poster's centred object-cover crop without stretching the fold.
+      const aspectRatio = (width / height) / (682 / 1200);
+      const visible = uniforms.uVisibleArea.value.set(Math.min(1, aspectRatio), Math.min(1, 1 / aspectRatio));
+      renderer.getDrawingBufferSize(uniforms.uBufferSize.value).divide(visible);
+      // Only the glyph mask is rasterised. The shader colours it from the live stripes.
+      const rect = heading.getBoundingClientRect();
+      uniforms.uHeadingRect.value.set(rect.left / width, rect.top / height, rect.width / width, rect.height / height);
+      const style = getComputedStyle(heading);
+      // Resizing a canvas does not reallocate its existing GPU texture.
+      uniforms.uLettering.value.dispose();
+      lettering.width = Math.ceil(rect.width * pixelRatio);
+      lettering.height = Math.ceil(rect.height * pixelRatio);
+      pen.scale(lettering.width / rect.width, lettering.height / rect.height);
+      pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      pen.textAlign = "center";
+      pen.fillText(heading.textContent.trim(), rect.width / 2, baseline.getBoundingClientRect().top - rect.top);
+      uniforms.uLettering.value.needsUpdate = true;
+      draw();
+    }
+    let previousTime: number | undefined;
+    function animate(now: number) {
+      if (previousTime !== undefined) uniforms.uTime.value += Math.min(now - previousTime, 100) * 0.0005;
+      previousTime = now;
+      draw();
+    }
+    function updatePlayback() {
+      const showCanvas = !staticBackground.matches && !renderer.getContext().isContextLost();
+      canvas.classList.toggle("invisible", !showCanvas);
+      previousTime = undefined;
+      renderer.setAnimationLoop(showCanvas && !document.hidden ? animate : null);
+    }
+
+    function updatePointer(event: PointerEvent) {
+      if (staticBackground.matches || !event.isPrimary) return;
+      const visible = uniforms.uVisibleArea.value;
+      uniforms.uPointer.value.set(
+        (event.clientX / canvas.clientWidth - 0.5) * visible.x + 0.5,
+        (0.5 - event.clientY / canvas.clientHeight) * visible.y + 0.5,
+      );
+      uniforms.uHover.value = 1;
+    }
+    const clearPointer = () => { uniforms.uHover.value = 0; };
+    window.addEventListener("pointermove", updatePointer, { passive: true });
+    window.addEventListener("pointerdown", updatePointer, { passive: true });
+    window.addEventListener("pointerup", (event) => { if (event.pointerType !== "mouse") clearPointer(); });
+    window.addEventListener("pointercancel", clearPointer);
+    document.documentElement.addEventListener("pointerleave", clearPointer);
+    window.addEventListener("blur", clearPointer);
+    staticBackground.addEventListener("change", updatePlayback);
+    document.addEventListener("visibilitychange", updatePlayback);
+    canvas.addEventListener("webglcontextlost", updatePlayback);
+    canvas.addEventListener("webglcontextrestored", () => { resize(); updatePlayback(); });
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    observer.observe(heading);
+    resize();
+    updatePlayback();
+  }
+
+  staticBackground.addEventListener("change", startBackground);
+  void startBackground();
+</script>

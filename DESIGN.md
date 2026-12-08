@@ -1,10 +1,15 @@
 ---
 name: Anya Kasuri
-description: Inter, black on white, with contextual organisation previews.
+description: An Instrument Serif Italic name woven into folded stripes, with a white Inter introduction.
 colors:
   black: "#000000"
   white: "#ffffff"
+  plum: "#280a20"
 typography:
+  name:
+    fontFamily: '"Instrument Serif", serif'
+    fontStyle: italic
+    fontWeight: 400
   introduction:
     fontFamily: '"Inter Variable", sans-serif'
     fontSize: "1.25rem"
@@ -35,8 +40,8 @@ spacing:
   "16": "4rem"
 components:
   preview-card:
-    backgroundColor: "{colors.white}"
-    textColor: "{colors.black}"
+    backgroundColor: "{colors.plum}"
+    textColor: "{colors.white}"
     typography: "{typography.preview}"
     rounded: "{rounded.square}"
     padding: "{spacing.4}"
@@ -47,19 +52,19 @@ components:
 
 ## Overview
 
-The implemented system uses regular Inter, generous white space, and black text. Project and organisation links reveal compact, factual previews. The home composition and scope remain in `.impeccable/surfaces/src-pages-index-astro.md`.
+The homepage places an Inter biography above an Instrument Serif Italic name set into the folded-stripes artwork. Project and organisation links reveal compact, factual previews.
 
 ## Colors
 
-Black supplies text, underlines, borders, and focus outlines; white supplies the page and preview surfaces. Selection reverses these roles (`selection:bg-black selection:text-white`). Colour within local organisation imagery is retained, not reused as interface accents.
+The biography, links, preview borders and focus outlines are white. The shader computes pink, scarlet and violet stripes on a warped sheet, using the print as a visual reference. The inks drift independently and fade into a red midtone where the fold compresses. Inside the name the same ink proportions map to a palette negative (pink → violet, scarlet → pink, violet → scarlet), preserving fine transitions. A translucent violet stripe crosses the letters. The pointer shift tapers to zero at its radius. Reduced motion and browsers without WebGL show stills rendered from the same shader. Previews use opaque plum.
 
 ## Typography
 
-Inter Variable is locally bundled; `font-sans` is defined in `src/styles/global.css`. The introduction uses `text-xl leading-relaxed sm:text-2xl`: 20px/32.5px below `sm`, 24px/39px from `sm`. Preview text uses `text-sm leading-normal` (14px/21px); only its title uses `font-medium`. These pixel equivalents assume the default 16px root.
+The visible H1 uses locally bundled Instrument Serif Italic at weight 400. Inter Variable is locally bundled for the biography and links; `font-sans` is defined in `src/styles/global.css`. The introduction uses `text-xl leading-relaxed sm:text-2xl`: 20px/32.5px below `sm`, 24px/39px from `sm`. Preview text uses `text-sm leading-normal` (14px/21px); only its title uses `font-medium`.
 
 ## Layout
 
-The current home centres its paragraph in both axes using `flex min-h-svh items-center justify-center`. `px-6 py-16 sm:px-[15vw] lg:px-[30vw]` gives 24px mobile gutters and 64px vertical padding, then 15vw gutters from 640px and 30vw from 1024px. The desktop content measure is therefore 40vw. The paragraph is `text-center`; previews are `text-left`.
+The white biography and the non-selectable name share the viewport centre. The name stays fixed inside the artwork; the biography paints in front and can scroll when it is longer than the screen. The biography has 24px mobile gutters, a 70vw measure from 640px, and a 40vw measure from 1024px.
 
 ## Elevation & Depth
 
@@ -67,13 +72,13 @@ Preview overlays use `z-10`, an opaque surface, and a border, with no shadow or 
 
 ## Shapes
 
-Preview cards are square with `border border-black` (1px). Images use `object-contain`, retaining their full composition rather than cropping.
+Preview cards are square with a 1px white border. Images use `object-contain`, retaining their full composition rather than cropping.
 
 ## Components
 
-`PreviewLink.astro` renders a normal external anchor, not a button or modal. Its persistent dotted underline uses `underline decoration-dotted decoration-1 underline-offset-4`. Keyboard focus adds `focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-black`.
+`PreviewLink.astro` renders a normal external anchor, not a button or modal. Its persistent dotted underline uses `underline decoration-dotted decoration-1 underline-offset-4`. Keyboard focus adds a 1px outline in the current text colour with a 4px offset.
 
-The initially invisible `role="tooltip"` wrapper becomes visible through `data-open`. Its card uses the frontmatter's preview-card tokens, with `max-w-[calc(100vw-3rem)]`. Bundled TVM and Post-Credits images are converted by Astro to WebP at width 512. CMS uploads use validated R2 WebP images; their displayed boxes retain `mb-3 h-40 w-full object-contain` (12px bottom gap, 160px height). Links without an image use text-only cards. Each card contains a medium-weight title and an optional descriptive sentence separated by `mt-1` (4px). The anchor's `aria-describedby` references the sentence only when present; the page also has an `sr-only` heading.
+The initially invisible `role="tooltip"` wrapper becomes visible through `data-open`. Its card uses the frontmatter's preview-card tokens, with `max-w-[calc(100vw-3rem)]`. Bundled TVM and Post-Credits images are converted by Astro to WebP at width 512. CMS uploads use validated R2 WebP images; their displayed boxes retain `mb-3 h-40 w-full object-contain` (12px bottom gap, 160px height). Links without an image use text-only cards. Each card contains a medium-weight title and an optional descriptive sentence separated by `mt-1` (4px). The anchor's `aria-describedby` references the sentence only when present.
 
 The wrapper is viewport-bottom-fixed by default (`fixed bottom-6 left-1/2 -translate-x-1/2 pb-3`): 24px bottom offset plus 12px transparent bottom padding. Only **width ≥1024px AND height ≥700px** switches it to `absolute bottom-full` above its relative link wrapper; horizontal centring is retained. Opening measures the card; if it would cross a 16px viewport gutter, `data-detached` keeps the fixed placement instead, so links near the top of the longer paragraph remain usable.
 

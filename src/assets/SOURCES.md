@@ -9,3 +9,7 @@ Retrieved from the organisations' public websites and linked YouTube videos on 2
 | `diwali.jpg` | [Diwali McGill event promotion](https://www.youtube.com/watch?v=z-M4sETn3Hk) | https://i.ytimg.com/vi/z-M4sETn3Hk/hqdefault.jpg |
 | `nightmare-on-mctavish.jpg` | [TVM](https://www.tvmtelevision.com/), Nightmare on McTavish trailer | https://images.squarespace-cdn.com/content/v1/63e86025e579fc1e268f9b95/436ca6f4-c3ab-49a8-b7e2-3ba1787179a6/nightmare.jpg?format=750w |
 | `student-bar-review.jpg` | [McGill student bar review](https://www.youtube.com/watch?v=N2kkvyDM6X0) | https://i.ytimg.com/vi/N2kkvyDM6X0/hqdefault.jpg |
+
+## Homepage background
+
+Both 682 × 1200 stills are renders of `src/components/folded-stripes.frag`, which adapts the fold geometry of the supplied `folded-stripes.html` study. Render at time zero with the pointer off, full portrait UVs and `uBufferSize=(682,1200)`. `folded-stripes.webp` uses zero glyph coverage; `folded-stripes-name.webp` uses full glyph coverage and is clipped to the H1 by CSS. The supplied PNG informed the colours, fold density and ink fading; its pixels are not used in either render. Instrument Serif Italic is self-hosted from `@fontsource/instrument-serif`.
