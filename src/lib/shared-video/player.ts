@@ -30,6 +30,7 @@ const icons = {
 };
 
 function paint(button: HTMLButtonElement, label: string, icon: keyof typeof icons) {
+  if (button.getAttribute("aria-label") === label) return;
   button.setAttribute("aria-label", label);
   button.title = label;
   button.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter">${icons[icon]}</svg>`;
@@ -207,7 +208,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
 
   function setSource(url: string, source: VideoSourceOptions = {}) {
     if (disposed) return;
-    const snapshot = source.preserve ? pending ?? { time: video.currentTime, playing: !video.paused && !video.ended } : { time: 0, playing: false };
+    const snapshot = source.preserve ? pending ?? { time: video.currentTime, playing: !video.paused && !video.ended } : undefined;
     const request = ++generation;
     if (restoreMetadata) video.removeEventListener("loadedmetadata", restoreMetadata);
     restoreMetadata = undefined;
@@ -229,7 +230,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     try {
       releaseSource = (options.attachSource ?? nativeSource)(video, url);
       // A lazy streaming adapter may wait for play before loading metadata.
-      if (snapshot.playing) attemptPlay(request);
+      if (snapshot?.playing) attemptPlay(request);
     } catch {
       notify("Video playback is unavailable. Try refreshing the film.");
       video.dispatchEvent(new CustomEvent("playback-unavailable", { bubbles: true }));
