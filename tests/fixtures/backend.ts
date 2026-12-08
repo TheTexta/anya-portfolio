@@ -7,10 +7,18 @@ import { DEFAULT_CATEGORIES } from "../../src/lib/publishing/content";
 let document = structuredClone(defaultDocument);
 let revision = 0;
 let failPublish = false;
+let failWorkIndex = false;
 const sample = {
   slug: "screen-test", title: "Screen test", category_id: DEFAULT_CATEGORIES[0]!.id,
   blocks: [{type: "heading", text: "Production notes"}, {type: "paragraph", text: "Read the credits.", links: [{start: 9, end: 16, href: "https://example.test/credits"}]}],
 };
+const secondSample = {
+  slug: "audience-stories",
+  title: "Audience stories from the first rehearsal through the final curtain and everything in between",
+  category_id: DEFAULT_CATEGORIES[1]!.id,
+  blocks: [{type: "paragraph", text: "A second published project with a long title."}],
+};
+const publishedPosts = [sample, secondSample];
 const editor = "00000000-0000-4000-8000-000000000001";
 const outsider = "00000000-0000-4000-8000-000000000002";
 const token = (id: string) => [
@@ -32,12 +40,13 @@ createServer(async (request, response) => {
   const send = (status: number, value: unknown) => { response.statusCode = status; response.end(JSON.stringify(value)); };
   if (url.pathname === "/health") return send(200, {});
   if (url.pathname === "/__reset") {
-    document = structuredClone(defaultDocument); revision = 0; failPublish = false;
+    document = structuredClone(defaultDocument); revision = 0; failPublish = false; failWorkIndex = false;
     return send(200, {});
   }
   if (url.pathname === "/__state") {
     if (body.bumpRevision) revision++;
     if (typeof body.failPublish === "boolean") failPublish = body.failPublish;
+    if (typeof body.failWorkIndex === "boolean") failWorkIndex = body.failWorkIndex;
     return send(200, { document, revision });
   }
   if (url.pathname === "/auth/v1/token") {
@@ -57,7 +66,8 @@ createServer(async (request, response) => {
   if (url.pathname === "/rest/v1/rpc/anya_work_get_categories") return send(200, {categories:DEFAULT_CATEGORIES, revision:0});
   if (url.pathname === "/rest/v1/anya_work_published_posts") {
     const slug = url.searchParams.get("slug");
-    return send(200, !slug || slug === `eq.${sample.slug}` ? [sample] : []);
+    if (!slug && failWorkIndex) return send(503, {code:"fixture_unavailable"});
+    return send(200, slug ? publishedPosts.filter(post => slug === `eq.${post.slug}`) : publishedPosts);
   }
   if (url.pathname === "/rest/v1/rpc/anya_publish_portfolio") {
     if (userId !== editor) return send(403, { code: "42501" });

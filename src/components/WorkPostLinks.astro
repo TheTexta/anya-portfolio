@@ -4,13 +4,14 @@ import type { WorkIndex } from "../lib/publishing/public.server";
 interface Props {
   posts: WorkIndex["categories"][number]["posts"];
   idPrefix: string;
+  currentSlug?: string;
 }
-const { posts, idPrefix } = Astro.props;
+const { posts, idPrefix, currentSlug } = Astro.props;
 ---
 {posts.length ? (
   <ul class="space-y-1 px-1 pt-2 pb-1 pl-4">
     {posts.map((post) => (
-      <li><a id={`${idPrefix}${post.slug}`} href={`/work/${encodeURIComponent(post.slug)}`} class="block py-1 wrap-anywhere cursor-pointer focus-visible:outline-offset-2 max-lg:py-3">{post.title}</a></li>
+      <li><a id={`${idPrefix}${post.slug}`} href={`/work/${encodeURIComponent(post.slug)}`} aria-current={post.slug === currentSlug ? "page" : undefined} class:list={["block py-1 wrap-anywhere cursor-pointer focus-visible:outline-offset-2 max-lg:py-3", post.slug === currentSlug && "font-medium underline underline-offset-4"]}>{post.title}</a></li>
     ))}
   </ul>
 ) : <p class="py-2 pl-4">No published projects yet.</p>}

@@ -3,7 +3,7 @@
 The homepage biography continues to use the original [paragraph CMS](./admin-cms.md).
 The additional publishing features are gated by `ANYA_PUBLISHING_ENABLED=true`
 and `CMS_ENABLED=true`. With work publishing off, the index contains the three
-initial categories, no posts, and the `resume` link explains that a PDF hasn't
+initial categories, no posts, and the `Resume` link explains that a PDF hasn't
 been published. Nothing needs production credentials
 to render the bundled homepage.
 
@@ -11,7 +11,7 @@ to render the bundled homepage.
 
 - **Homepage:** edit the biography and its inline previews. Add, rename or reorder
   categories; when removing a category with posts, choose their new category.
-  Review the selected PDF before choosing **Publish résumé**. The homepage `resume`
+  Review the selected PDF before choosing **Publish résumé**. The homepage `Resume`
   link at `/resume` then downloads the file from `/api/publishing/resume`. PDFs and post images can be up
   to 4 MiB; the video picker shows the film service's separate size and format limits.
 - **Blog posts:** create a draft, select a category, then write in ordered
@@ -32,6 +32,20 @@ to render the bundled homepage.
   Known MIME aliases and generic/empty browser types for supported extensions
   resolve against that policy; the original file identity and fingerprint remain
   unchanged for recovery. Duration metadata in the browser is not a prerequisite.
+
+## Public project navigation
+
+Every published entry has a left-hand project menu, a truly centred `Anya Kasuri`
+home link and its title as the single right-hand H1. Long titles wrap on phones.
+The menu reuses the homepage's mobile sheet and animated hamburger/X at all entry
+widths, grouping published links by category and marking the current project.
+Escape returns focus to the trigger; browser Back restores the selected project.
+Reduced motion switches immediately, and native disclosure/links work without
+JavaScript. The homepage retains its desktop category index and mobile sheet.
+
+An unavailable index displays a message in the sheet without taking down a valid
+entry. A failed article load still returns 503; missing/unpublished slugs return
+404, and invalid slugs do not trigger an index backend read.
 
 ## Service and storage
 

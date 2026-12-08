@@ -4,10 +4,12 @@ import WorkPostLinks from "./WorkPostLinks.astro";
 
 interface Props extends WorkIndex {
   unavailable: boolean;
+  entry?: boolean;
+  currentSlug?: string;
 }
-const { categories, unavailable } = Astro.props;
+const { categories, unavailable, entry = false, currentSlug } = Astro.props;
 ---
-<details id="mobile-work" class="fixed z-40 text-white lg:hidden">
+<details id="mobile-work" class:list={["z-40", entry ? "entry-work" : "fixed text-white lg:hidden"]} data-entry={entry || undefined}>
   <summary aria-controls="mobile-projects" class="work-toggle relative z-10 grid size-12 cursor-pointer place-items-center focus-visible:outline-offset-2">
     <span class="sr-only">Work index</span>
     <span class="bars grid size-6 place-items-center" aria-hidden="true">
@@ -20,11 +22,11 @@ const { categories, unavailable } = Astro.props;
       {categories.map((category) => (
         <section class="mb-5">
           <h2 class="text-base font-medium wrap-anywhere">{category.name}</h2>
-          <WorkPostLinks posts={category.posts} idPrefix="mobile-work-" />
+          <WorkPostLinks posts={category.posts} idPrefix="mobile-work-" currentSlug={currentSlug} />
         </section>
       ))}
     </nav>
-    <a href="/resume" class="absolute right-10 bottom-8 font-medium underline-offset-2 hover:underline focus-visible:outline-offset-2">resume</a>
+    <a href="/resume" class="absolute right-10 bottom-8 font-medium underline-offset-2 hover:underline focus-visible:outline-offset-2">Resume</a>
   </div>
 </details>
 
@@ -33,6 +35,11 @@ const { categories, unavailable } = Astro.props;
     top: max(0.75rem, env(safe-area-inset-top));
     left: max(1.25rem, env(safe-area-inset-left));
   }
+  #mobile-work.entry-work { position: relative; top: auto; left: auto; justify-self: start; }
+  .entry-work .sheet { background: white; }
+  .entry-work .sheet::before { content: none; }
+  :global(html:has(.entry-work[open])) { overflow: hidden; }
+  :global(body:has(.entry-work[open]) :is(main, [data-work-background])) { interactivity: inert; }
   .work-toggle { list-style: none; }
   .work-toggle::-webkit-details-marker { display: none; }
   .bars > span {
@@ -80,10 +87,10 @@ const { categories, unavailable } = Astro.props;
   @media (width < 64rem) {
     :global(html:has(#mobile-work[open])) { overflow: hidden; }
     :global(body:has(#mobile-work[open]) main) { interactivity: inert; }
-    :global(body:has(#mobile-work[open]) main > p) { opacity: 0; }
+    :global(body:has(#mobile-work:not([data-entry])[open]) main > p) { opacity: 0; }
   }
   @media (forced-colors: active) {
-    .sheet { background: Canvas; color: CanvasText; backdrop-filter: none; }
+    #mobile-work .sheet { background: Canvas; color: CanvasText; backdrop-filter: none; }
     .sheet::before { content: none; }
     .bars > span { background: ButtonText; forced-color-adjust: none; }
   }
@@ -96,13 +103,16 @@ const { categories, unavailable } = Astro.props;
   const toggle = menu.querySelector("summary")!;
   const sheet = menu.querySelector<HTMLElement>(".sheet")!;
   const main = document.querySelector("main")!;
+  const entry = menu.hasAttribute("data-entry");
+  const background = [main, ...document.querySelectorAll<HTMLElement>("[data-work-background]")];
   const desktop = matchMedia("(min-width: 64rem)");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   type Track = { element: HTMLElement; property: "transform" | "clipPath" | "opacity"; closed: string; open: string };
   const tracks: Track[] = [
     { element: sheet, property: "clipPath", closed: "inset(0 0 100% 0)", open: "inset(0 0 0% 0)" },
-    { element: main.querySelector("p")!, property: "opacity", closed: "1", open: "0" },
   ];
+  const biography = !entry && main.querySelector("p");
+  if (biography) tracks.push({ element: biography, property: "opacity", closed: "1", open: "0" });
   for (const bar of toggle.querySelectorAll<HTMLElement>(".bars > span")) {
     // Resolve the native disclosure's poses once; animate real properties, not an inherited variable.
     const style = getComputedStyle(bar);
@@ -118,7 +128,7 @@ const { categories, unavailable } = Astro.props;
     transition?.forEach(animation => animation.cancel());
     transition = undefined;
     menu.open = expanded;
-    main.inert = expanded;
+    for (const element of background) element.inert = expanded;
     for (const {element, property} of tracks) element.style[property] = "";
     menu.removeAttribute("data-transitioning");
   }
@@ -140,7 +150,7 @@ const { categories, unavailable } = Astro.props;
     // Keep native details open until the exit finishes. Without JS it remains
     // a working disclosure whose CSS poses match these two endpoints.
     menu.open = true;
-    main.inert = true;
+    for (const element of background) element.inert = true;
     menu.setAttribute("data-transitioning", "");
     const animations = tracks.map(track => animate(track.element, {
       [track.property]: open ? [track.closed, track.open] : [track.open, track.closed],
@@ -161,7 +171,7 @@ const { categories, unavailable } = Astro.props;
     show(false);
     toggle.focus({ preventScroll: true });
   });
-  desktop.addEventListener("change", () => { if (desktop.matches) show(false, true); });
+  desktop.addEventListener("change", () => { if (!entry && desktop.matches) show(false, true); });
   reduce.addEventListener("change", () => { if (reduce.matches) settle(); });
 
   menu.querySelector("nav")!.addEventListener("click", (event) => {
@@ -169,7 +179,7 @@ const { categories, unavailable } = Astro.props;
     if (link) history.replaceState({ ...history.state, workLink: link.id.slice("mobile-".length) }, "");
   });
   function restore() {
-    if (desktop.matches) return;
+    if (!entry && desktop.matches) return;
     const id = history.state?.workLink || location.hash.slice(1);
     if (typeof id !== "string" || !id.startsWith("work-")) return;
     const link = document.getElementById(`mobile-${id}`);
@@ -178,5 +188,6 @@ const { categories, unavailable } = Astro.props;
     link.focus();
   }
   window.addEventListener("pageshow", restore);
+  show(menu.open, true);
   restore();
 </script>
