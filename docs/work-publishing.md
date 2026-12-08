@@ -72,7 +72,7 @@ The recovery row shows byte-based transfer progress (including confirmed parts
 after reopening), then the worker's latest checkpoint. Percentages apply to the
 named stage or rendition. Queuing and inspection have no invented percentage.
 Old services without telemetry still show “Processing video”. Both published
-films and signed editor previews use the shared player's below-video controls.
+films and signed editor previews use the [shared player's below-video controls](./film-player.md).
 
 Each published post revision uses its own film references. Replacing or
 unpublishing a post retires only that revision's references. If the film service
