@@ -101,9 +101,10 @@ const poster = { a: originalPoster, c: marbledPoster, d: discPoster }[variant];
       glyphMask.needsUpdate = true;
       draw();
     }
+    const shaderTimePerMs = variant === "d" ? 0.001 : 0.0005;
     let previousTime: number | undefined;
     function animate(now: number) {
-      if (previousTime !== undefined) uniforms.uTime.value += Math.min(now - previousTime, 100) * 0.0005;
+      if (previousTime !== undefined) uniforms.uTime.value += Math.min(now - previousTime, 100) * shaderTimePerMs;
       previousTime = now;
       draw();
     }
