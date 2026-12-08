@@ -1,6 +1,5 @@
-import { cmsEnabled } from "../cms/config.server";
 import { HttpError } from "../cms/http.server";
-import { publishingEnabled } from "./config.server";
+import { devPublishedWorksEnabled, publishedWorksEnabled } from "./config.server";
 import { DEFAULT_CATEGORIES, parseBlocks, type WorkBlock } from "./content";
 import { databaseError, publicClient } from "./database.server";
 import { deliveryUrl } from "./video.server";
@@ -12,8 +11,11 @@ export type PublishedPost = { slug: string; title: string; categoryId: string; c
 
 export function publicBlocks(value: unknown): WorkBlock[] {
   const blocks = parseBlocks(value);
+  // The public endpoint checks committed publication before serving private R2
+  // bytes. Local read-only development neither proxies nor reads that storage.
+  const imageOrigin = devPublishedWorksEnabled() ? "https://anya-portfolio-liard.vercel.app" : "";
   return blocks.map((block, index): WorkBlock => {
-    if (block.type === "image") return { ...block, url: `/api/publishing/images/${block.assetId}` };
+    if (block.type === "image") return { ...block, url: `${imageOrigin}/api/publishing/images/${block.assetId}` };
     if (block.type !== "video") return block;
     const source = (value as Record<string, unknown>[])[index]!;
     if (typeof source.playbackUrl !== "string") throw new HttpError(503, "The video publication is incomplete.");
@@ -25,7 +27,7 @@ export function publicBlocks(value: unknown): WorkBlock[] {
 }
 
 export async function loadWorkIndex(): Promise<WorkIndex> {
-  if (!publishingEnabled() || !cmsEnabled()) {
+  if (!publishedWorksEnabled()) {
     return { categories: DEFAULT_CATEGORIES.map((category) => ({ ...category, posts: [] })) };
   }
   const client = publicClient();
@@ -43,7 +45,7 @@ export async function loadWorkIndex(): Promise<WorkIndex> {
 }
 
 export async function loadPublishedPost(slug: string): Promise<PublishedPost | null> {
-  if (!publishingEnabled() || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 100) return null;
+  if (!publishedWorksEnabled() || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 100) return null;
   const client = publicClient();
   const { data, error } = await client.from("anya_work_published_posts")
     .select("slug, title, category_id, blocks").eq("slug", slug).maybeSingle();

@@ -24,6 +24,18 @@ Open <http://localhost:4321>. No environment variables or backend credentials ar
 needed for the bundled portfolio. The CMS defaults to disabled; `/admin` shows a
 setup message instead of an unprotected demo.
 
+To work on the public project layout with real published Works, add
+`ANYA_DEV_PUBLISHED_WORKS=true`, `SUPABASE_URL` and `SUPABASE_ANON_KEY` to an ignored
+`.env.development.local`, keeping `CMS_ENABLED=false` and
+`ANYA_PUBLISHING_ENABLED=false`. Restart `npm run dev` after changing environment
+files. This opt-in uses anonymous published catalogue reads for `/` and local
+`/work/[slug]` links; unknown/unpublished slugs still return 404. Images use the
+public image endpoint at the official production origin
+`https://anya-portfolio-liard.vercel.app`; film URLs remain the published delivery
+URLs. No service-role, R2, video-service or login credentials are needed. Admin,
+drafts, uploads and the résumé backend stay disabled. Production builds ignore
+this flag, and omitting it preserves the bundled/offline development defaults.
+
 For CMS development, copy [`.env.example`](.env.example) to an ignored `.env` file.
 Follow the [activation procedure](docs/admin-cms.md#activation-procedure) for approved
 schema/account setup and optional R2 uploads before setting `CMS_ENABLED=true`.

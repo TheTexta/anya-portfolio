@@ -1,11 +1,20 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { backendConfig } from "../cms/config.server";
+import { backendConfig, env } from "../cms/config.server";
 import { HttpError } from "../cms/http.server";
-import { requirePublishing } from "./config.server";
+import { devPublishedWorksEnabled, requirePublishing } from "./config.server";
 
 export function publicClient(): SupabaseClient {
-  requirePublishing();
-  const { url, key } = backendConfig();
+  let config: { url: string; key: string };
+  if (devPublishedWorksEnabled()) {
+    const url = env("SUPABASE_URL");
+    const key = env("SUPABASE_ANON_KEY");
+    if (!url || !key) throw new HttpError(503, "Local published Works need SUPABASE_URL and SUPABASE_ANON_KEY.");
+    config = { url, key };
+  } else {
+    requirePublishing();
+    config = backendConfig();
+  }
+  const { url, key } = config;
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
