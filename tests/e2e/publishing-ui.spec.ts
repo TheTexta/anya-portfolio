@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { mkdir, open, unlink } from "node:fs/promises";
 import type { WorkBlock } from "../../src/scripts/publishing-api";
 
 const id = "00000000-0000-4000-8000-000000000432";
@@ -195,6 +195,66 @@ test("the video picker obtains and enforces the site's configured upload policy"
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await expect(page.locator("#media-upload-status")).toContainText("configured size limit");
   expect(creations).toBe(0);
+});
+
+test("a 10 GiB video can resume at part 320; one extra byte is refused", async ({ page }, testInfo) => {
+  const partSize = 32 * 1024 ** 2, maxBytes = 10 * 1024 ** 3;
+  const path = testInfo.outputPath("boundary.mp4");
+  await mkdir(testInfo.outputDir, { recursive: true });
+  const source = await open(path, "wx");
+  try {
+    // A sparse real File exercises browser offsets beyond 32 bits without
+    // allocating a 10 GiB buffer or requiring a production upload.
+    await source.truncate(maxBytes + 1);
+    await page.route("**/api/admin/publishing/video-policy", route => route.fulfill({
+      json: { maxBytes, maxDurationSeconds: 1800, contentTypes: ["video/mp4"] },
+    }));
+    let creations = 0;
+    await page.route("**/api/admin/publishing/videos", route => {
+      expect(route.request().postDataJSON().size).toBe(maxBytes);
+      creations++;
+      return route.fulfill({ json: { id: "boundary-video", status: "uploading", partSize } });
+    });
+    await page.route("**/api/admin/publishing/videos/boundary-video", route => route.fulfill({ json: {
+      id: "boundary-video", status: "uploading", size: maxBytes, partSize,
+      parts: Array.from({ length: 319 }, (_, i) => ({ partNumber: i + 1 })),
+    } }));
+    const parts: number[] = [];
+    await page.route("**/api/admin/publishing/videos/boundary-video/parts", route => {
+      parts.push(route.request().postDataJSON().partNumber);
+      return route.fulfill({ json: { url: "http://127.0.0.1:4322/boundary-last-part" } });
+    });
+    await page.route("**/boundary-last-part", route => {
+      const bytes = route.request().postDataBuffer();
+      expect(bytes?.length).toBe(partSize);
+      expect(bytes?.at(-1)).toBe(0x7b);
+      return route.fulfill({ status: 200 });
+    });
+    await page.route("**/api/admin/publishing/videos/boundary-video/complete", route => route.fulfill({
+      json: { id: "boundary-video", status: "processing", progress: { stage: "queued" } },
+    }));
+    await openEditor(page);
+    await page.getByRole("button", { name: "Add video", exact: true }).click();
+    await expect(page.locator("#media-upload-help")).toHaveText("MP4 · 10 GiB · 30 min max");
+    const picker = page.getByLabel("Choose a file", { exact: true });
+    const upload = page.getByRole("button", { name: "Upload", exact: true });
+    await picker.setInputFiles(path);
+    await upload.click();
+    await expect(page.locator("#media-upload-status")).toContainText("configured size limit");
+    expect(creations).toBe(0);
+
+    await picker.setInputFiles([]);
+    await source.truncate(maxBytes);
+    await source.write(Buffer.from([0x7b]), 0, 1, maxBytes - 1);
+    await picker.setInputFiles(path);
+    await upload.click();
+    await expect(page.locator("#video-job-list [data-progress]")).toHaveText("Queued");
+    expect(creations).toBe(1);
+    expect(parts).toEqual([320]);
+  } finally {
+    await source.close();
+    await unlink(path);
+  }
 });
 
 test("an ambiguous video creation resumes with its saved key and verifies the original sampled bytes", async ({ page }) => {

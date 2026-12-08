@@ -57,8 +57,10 @@ large original files through Vercel.
 
 For Anya, `ANYA_VIDEO_API_URL=https://media.dextery.dev`. Signed previews and
 published HLS use that same host. Direct multipart PUTs go to Anya's private R2
-bucket. The launch policy is 2 GiB and 30 minutes per film; overlength originals
-must be replaced with a shorter file.
+bucket. Originals up to **10 GiB (10,737,418,240 bytes)** and **30 minutes** are
+accepted. At the size limit the browser sends 320 resumable 32 MiB parts; it
+never has to load the entire file into memory. The editor reads the current
+limit from the authenticated film service when its upload picker opens.
 
 The browser transfer code is vendored so this site can build from a standalone
 checkout. When adopting an SDK change, copy `video/client/upload.ts` into
