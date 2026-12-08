@@ -45,6 +45,29 @@ test("public HLS films use below controls with real playback, audio, seeking, an
   await expect(second.locator("[data-playback-error]")).toBeHidden();
 });
 
+test("the playback glyph follows the picture and settings motion follows its menu", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openPublic(page);
+  const player = page.locator(".video-player").first();
+  const video = player.locator("video");
+  const glyph = player.locator(".video-player__play-glyph > span").first();
+  const gear = player.getByRole("button", { name: "Playback settings" });
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.2);
+  await expect(glyph).toHaveCSS("transition-property", "clip-path");
+  const playing = await glyph.evaluate(el => getComputedStyle(el).clipPath);
+  await video.click();
+  await expect(player.getByRole("button", { name: "Play video" })).toHaveAttribute("data-playing", "false");
+  await expect(glyph).not.toHaveCSS("clip-path", playing);
+  await gear.press("Enter");
+  await expect(gear.locator("svg")).toHaveCSS("transform", "matrix(0, 1, -1, 0, 0, 0)");
+  await page.keyboard.press("Escape");
+  await expect(gear).toBeFocused();
+  await expect(gear.locator("svg")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(glyph).toHaveCSS("transition-duration", "0s");
+  await expect(gear.locator("svg")).toHaveCSS("transition-duration", "0s");
+});
+
 test("quality selection changes the decoded resolution and returns to adaptive playback", async ({ page }) => {
   await useHlsJs(page);
   await openPublic(page);

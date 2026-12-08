@@ -56,7 +56,9 @@ targets. Below is black-on-white; overlay reverses to a solid black backplate so
 bright footage never removes contrast. On narrow films, seek wraps to a full
 second row. Native buttons, visible focus, range semantics and synchronized
 action labels provide keyboard and screen-reader access without global shortcuts.
-No new animation, design identity, Figma file or existing-design mutation is needed.
+Play and pause morph into each other over 150 ms as playback changes, including
+picture taps. The settings gear turns when its menu opens and turns back on
+dismissal. Both controls change state immediately with reduced motion.
 
 ## Focused local checks
 

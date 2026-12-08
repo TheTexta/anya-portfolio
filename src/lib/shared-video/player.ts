@@ -24,8 +24,6 @@ export function videoTime(seconds: number): string {
 }
 
 const icons = {
-  play: '<path d="m8 5 11 7-11 7Z" fill="currentColor" stroke="none"/>',
-  pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
   volume: '<path d="m11 5-6 4H2v6h3l6 4ZM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>',
   muted: '<path d="m11 5-6 4H2v6h3l6 4ZM16 9l6 6M22 9l-6 6"/>',
   settings: '<path d="M10 3h4l.5 3 2 1.2L19.3 6l2 3.5L19 11v2l2.3 1.5-2 3.5-2.8-1.2-2 1.2-.5 3h-4l-.5-3-2-1.2L4.7 18l-2-3.5L5 13v-2L2.7 9.5l2-3.5 2.8 1.2 2-1.2Z"/><circle cx="12" cy="12" r="3"/>',
@@ -38,6 +36,19 @@ function paint(button: HTMLButtonElement, label: string, icon: keyof typeof icon
   button.setAttribute("aria-label", label);
   button.title = label;
   button.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter">${icons[icon]}</svg>`;
+}
+
+function paintPlayback(button: HTMLButtonElement, playing: boolean) {
+  const state = String(playing);
+  if (button.dataset.playing === state) return;
+  if (button.dataset.playing === undefined) {
+    // Keep both halves mounted so CSS can reverse from the current interpolated shape.
+    button.innerHTML = '<span class="video-player__play-glyph" aria-hidden="true"><span></span><span></span></span>';
+  }
+  button.dataset.playing = state;
+  const label = playing ? "Pause video" : "Play video";
+  button.setAttribute("aria-label", label);
+  button.title = label;
 }
 
 function nativeSource(video: HTMLVideoElement, url: string) {
@@ -160,7 +171,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     const duration = video.duration;
     const canSeek = Number.isFinite(duration) && duration > 0;
     const position = Math.max(0, Number.isFinite(video.currentTime) ? video.currentTime : 0);
-    paint(play!, video.paused || video.ended ? "Play video" : "Pause video", video.paused || video.ended ? "play" : "pause");
+    paintPlayback(play!, !video.paused && !video.ended);
     const silent = video.muted || video.volume === 0;
     paint(mute!, silent ? "Unmute audio" : "Mute audio", silent ? "muted" : "volume");
     mute!.setAttribute("aria-pressed", String(silent));
@@ -274,6 +285,8 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     row.setAttribute("aria-label", video.getAttribute("aria-label") ? `Video controls: ${video.getAttribute("aria-label")}` : "Video controls");
     const button = () => { const value = document.createElement("button"); value.type = "button"; value.className = "video-player__button"; return value; };
     play = button(); settings = button(); mute = button(); fullscreen = button();
+    // Establish the real media state before insertion; enhancement itself must not animate.
+    paintPlayback(play, !video.paused && !video.ended);
     settingsGroup = document.createElement("div"); settingsGroup.className = "video-player__settings";
     paint(settings, "Playback settings", "settings");
     settings.setAttribute("aria-haspopup", "menu");
