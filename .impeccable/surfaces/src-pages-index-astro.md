@@ -14,7 +14,7 @@ Mode: Experience. Scope: the introduction, its contextual link previews, the pro
 
 THESIS: The introduction stays at the centre of the folded print. A left-hand text index opens published work without reflowing the biography.
 
-OWN-WORLD: The Instrument Serif Italic H1 sits between the independently drifting stripe layers. Its ink is the inverted colour beneath each letter, mapped back to the study's palette. The white biography in the same typeface stays in front. The background responds to the pointer; reduced motion uses the same composition as a still. Links keep dotted underlines and previews have an opaque plum surface with a square 1px white border.
+OWN-WORLD: D's per-load pearlescent marbling is the default; C remains explicit and A is a fixed original-print backup. The Instrument Serif Italic 400 H1 sits within the artwork. Its ink is the inverted colour beneath each letter, mapped back to the study's palette. The white biography, inline links and preview text use upright Instrument Serif 400 in front. The background responds to the pointer; reduced motion uses the same composition as a still. Links keep dotted underlines and previews have an opaque plum surface with a square 1px white border.
 
 STORY: Read Anya's introduction, explore its contextual links, or open a category and follow a title to the project page. Return to the same title.
 

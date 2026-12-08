@@ -36,7 +36,7 @@ const { id, href, title, summary, image, imageAlt = "" } = Astro.props;
           class="mb-3 h-40 w-full object-contain"
         />
       )}
-      <span class="block font-medium">{title}</span>
+      <span class="block font-normal">{title}</span>
       {summary && <span id={`${id}-summary`} class="mt-1 block">{summary}</span>}
     </span>
   </span>

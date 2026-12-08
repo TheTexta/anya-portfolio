@@ -127,48 +127,6 @@ float stripeCoordinate(vec2 uv, float t) {
   return x + fold;
 }
 
-#ifdef INFRARED_PINK
-float layerHeat(vec2 phases) {
-  // Slightly different pitches make the soft bands merge and separate along the fold.
-  return 0.5 + dot(cos(phases), vec2(0.28, 0.22));
-}
-
-vec2 emission(vec2 phases) {
-  float heat = layerHeat(phases);
-  return smoothstep(0.57, 0.91, vec2(heat, 1.0 - heat));
-}
-
-vec3 infraredInk(float heat, float bloom, vec3 highlight) {
-  vec3 ink = mix(vec3(0.75, 0.08, 0.46), vec3(0.98, 0.25, 0.57), smoothstep(0.02, 0.40, heat));
-  ink = mix(ink, vec3(0.99, 0.48, 0.66), smoothstep(0.28, 0.59, heat));
-  // Tint the light itself: saturated bands keep their colour at the edge of a halo.
-  return mix(ink, highlight, smoothstep(0.51, 1.0, heat + 0.22*bloom));
-}
-
-vec3 infraredPrint(float angle, float footprint, vec2 viewportPx) {
-  vec2 phases = vec2(angle + 0.45*sin(7.0*vUv.y + 0.2*uTime),
-                     0.87*angle + 2.8*sin(9.0*vUv.y - 4.0*vUv.x + 0.17*uTime));
-  // Blur just the emissive ridges across their normal, in the existing draw pass.
-  // The second emission channel is the same treatment for the name's negative.
-  vec2 dx = dFdx(phases), dy = dFdy(phases);
-  vec2 normal = vec2(dx.x, dy.x);
-  normal /= max(length(normal), 0.0001);
-  vec2 tap = (dx*normal.x + dy*normal.y) * clamp(0.007*min(viewportPx.x, viewportPx.y), 2.0, 7.0);
-  vec2 bloom = 0.40*emission(phases)
-             + 0.24*(emission(phases - tap) + emission(phases + tap))
-             + 0.06*(emission(phases - 2.0*tap) + emission(phases + 2.0*tap));
-
-  // Where individual lines get too fine to resolve, retain the broad interference pattern.
-  float compressed = smoothstep(0.18, 0.66, footprint);
-  float envelope = 0.43 + 0.17*cos(phases.x - phases.y);
-  float heat = mix(layerHeat(phases), envelope, compressed);
-  bloom = mix(bloom, vec2(0.14), compressed);
-  float warmth = smoothstep(-0.8, 0.8, sin(6.0*vUv.y + 3.0*vUv.x + 0.12*uTime));
-  vec3 highlight = mix(vec3(0.96, 0.82, 0.99), vec3(0.99, 0.97, 0.92), warmth);
-  return mix(infraredInk(heat, bloom.x, highlight), infraredInk(1.0 - heat, bloom.y, highlight), glyphCoverage());
-}
-#endif
-
 void main() {
   vec2 offsetPx = (vUv - uPointer) * uBufferSize;
   vec2 viewportPx = uBufferSize * uVisibleArea;
@@ -180,9 +138,6 @@ void main() {
   float phase = 25.0*stripeCoordinate(vUv, uTime) + 0.5*hover - 0.25*uTime;
   float angle = TAU*phase;
   float footprint = fwidth(phase);
-#ifdef INFRARED_PINK
-  gl_FragColor = vec4(infraredPrint(angle, footprint, viewportPx), 1.0);
-#else
   float edge = clamp(1.7*footprint, 0.09, 0.72);
 
   float redShift = 0.22*sin(0.91*uTime - 4.0*vUv.x);
@@ -212,6 +167,5 @@ void main() {
   float overprint = 0.42*weights.z*(1.0 - fade);
   vec3 nameInk = mix(negative, VIOLET, overprint);
   gl_FragColor = vec4(mix(print, nameInk, glyphCoverage()), 1.0);
-#endif
 #endif
 }

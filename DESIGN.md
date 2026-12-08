@@ -1,6 +1,6 @@
 ---
 name: Anya Kasuri
-description: An Instrument Serif Italic name woven into folded stripes, with a white introduction in the same face.
+description: An Instrument Serif Italic name woven into marbled ink, with an upright white Instrument Serif introduction.
 colors:
   black: "#000000"
   white: "#ffffff"
@@ -12,27 +12,27 @@ typography:
     fontWeight: 400
   introduction:
     fontFamily: '"Instrument Serif", serif'
-    fontStyle: italic
+    fontStyle: normal
     fontSize: "1.25rem"
     fontWeight: 400
     lineHeight: 1.625
   introduction-sm:
     fontFamily: '"Instrument Serif", serif'
-    fontStyle: italic
+    fontStyle: normal
     fontSize: "1.5rem"
     fontWeight: 400
     lineHeight: 1.625
   preview:
     fontFamily: '"Instrument Serif", serif'
-    fontStyle: italic
+    fontStyle: normal
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.5
   preview-title:
     fontFamily: '"Instrument Serif", serif'
-    fontStyle: italic
+    fontStyle: normal
     fontSize: "0.875rem"
-    fontWeight: 500
+    fontWeight: 400
     lineHeight: 1.5
   form-value:
     fontFamily: '"Inter Variable", sans-serif'
@@ -70,7 +70,7 @@ The homepage places a white biography above Anya's name set into the folded-stri
 
 ## Colors
 
-The homepage always uses the original print (A). `/?variant=a` and `/?variant=b` preview the same fold for comparison; B is only shown when explicitly requested. Its raspberry and rose-pink line layers bloom into pale lilac and warm ivory at their crests.
+The homepage defaults to the pearlescent marbling (D), also available at `/?variant=d`. Unknown variant values, including the retired `/?variant=b`, resolve to D. B's shader and fallback assets have been removed. `/?variant=a` remains a fixed backup of the original folded-stripe print; its composition and poster crop do not vary on reload.
 
 `/?variant=c` generates a fresh marbling on each load. The two main ink pulls vary in position, width, curl direction and strength. Some sheets develop a third curl where the streams meet; others leave a broad pool. Scarlet, violet and rose retain feathered edges and fine stationary grain. The name uses a palette negative of the same pools.
 
@@ -82,7 +82,7 @@ The biography, links, preview borders and focus outlines are white. The shader c
 
 ## Typography
 
-The visible H1, biography and inline links use locally bundled Instrument Serif Italic at weight 400 across all homepage variants. The project index and résumé link use Inter Variable. The introduction uses `text-xl leading-relaxed`; preview text uses `text-sm leading-normal` (14px/21px), with `font-medium` for its title.
+The biography, inline links and all preview text use locally bundled upright Instrument Serif at weight 400 across all homepage variants. Only the artwork H1 is explicitly Instrument Serif Italic 400; the shader waits for that face and uses the H1's computed font and DOM baseline for matching glyph metrics. Both normal and italic Latin font files are self-hosted. The project index and résumé link keep Inter Variable. The introduction uses `text-xl leading-relaxed`; preview text and titles use `text-sm leading-normal` (14px/21px) at weight 400.
 
 ## Layout
 
@@ -90,7 +90,7 @@ The white biography and the non-selectable name share the viewport centre. The n
 
 The desktop project index sits in the left gutter. Hover, tap or keyboard activation reveals indented titles without arrows or underlines; Motion opens each disclosure over 220 ms and closes it in 140 ms. Below 64rem, the upper-left hamburger opens a full-screen index over the current folded artwork. A 7px backdrop blur softens the folds, 1.2× brightness lifts the exposure, and a static grain tile blends in screen mode. The wipe travels down over 320 ms, revealing stationary white headings, titles and the bottom-right `resume` link, as the white outer bars meet in an X and the middle bar shrinks to a centred dot. Every category is expanded. Closing reverses the wipe; reduced motion changes state immediately. On desktop `resume` stays visible. Each `/work/` page uses a white reading surface, a serif title, Inter text, and media at its natural proportions. Returning to the index restores the selected title.
 
-Fold positions, widths and strengths vary once per document; navigation within the index and resizing keep the composition stable. The artwork holds its current frame during the mobile menu wipe and resumes from the same phase when the wipe settles. Reduced motion renders a static seeded frame. Without WebGL, both the stripe poster and the name fill use the same per-load crop.
+C/D positions, widths and strengths vary once per document; navigation within the index and resizing keep the composition stable. A keeps its fixed composition. The artwork holds its current frame during the mobile menu wipe and resumes from the same phase when the wipe settles. Reduced motion renders a static seeded frame. Without WebGL, both the poster and the name fill use the same per-load crop (fixed for A).
 
 ## Elevation & Depth
 
@@ -104,7 +104,7 @@ Preview cards are square with a 1px white border. Images use `object-contain`, r
 
 `PreviewLink.astro` renders a normal external anchor, not a button or modal. Its persistent dotted underline uses `underline decoration-dotted decoration-1 underline-offset-4`. Keyboard focus adds a 1px outline in the current text colour with a 4px offset.
 
-The initially invisible `role="tooltip"` wrapper becomes visible through `data-open`. Its card uses the frontmatter's preview-card tokens, with `max-w-[calc(100vw-3rem)]`. Bundled TVM and Post-Credits images are converted by Astro to WebP at width 512. CMS uploads use validated R2 WebP images; their displayed boxes retain `mb-3 h-40 w-full object-contain` (12px bottom gap, 160px height). Links without an image use text-only cards. Each card contains a medium-weight title and an optional descriptive sentence separated by `mt-1` (4px). The anchor's `aria-describedby` references the sentence only when present.
+The initially invisible `role="tooltip"` wrapper becomes visible through `data-open`. Its card uses the frontmatter's preview-card tokens, with `max-w-[calc(100vw-3rem)]`. Bundled TVM and Post-Credits images are converted by Astro to WebP at width 512. CMS uploads use validated R2 WebP images; their displayed boxes retain `mb-3 h-40 w-full object-contain` (12px bottom gap, 160px height). Links without an image use text-only cards. Each card contains a regular-weight title and an optional descriptive sentence separated by `mt-1` (4px). The anchor's `aria-describedby` references the sentence only when present.
 
 The wrapper is viewport-bottom-fixed by default (`fixed bottom-6 left-1/2 -translate-x-1/2 pb-3`): 24px bottom offset plus 12px transparent bottom padding. Only **width ≥1024px AND height ≥700px** switches it to `absolute bottom-full` above its relative link wrapper; horizontal centring is retained. Opening measures the card; if it would cross a 16px viewport gutter, `data-detached` keeps the fixed placement instead, so links near the top of the longer paragraph remain usable.
 

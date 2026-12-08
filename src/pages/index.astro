@@ -1,8 +1,8 @@
 ---
 import "@fontsource-variable/inter/wght.css";
+import "@fontsource/instrument-serif/latin-400.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import originalNameInk from "../assets/folded-stripes-name.webp";
-import infraredNameInk from "../assets/folded-stripes-infrared-name.webp";
 import marbledNameInk from "../assets/marbled-ink-name.webp";
 import discNameInk from "../assets/marbled-disc-name.webp";
 import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
@@ -26,11 +26,11 @@ try {
 }
 Astro.response.headers.set("Cache-Control", "no-store");
 const requested = Astro.url.searchParams.get("variant");
-const variant = requested === "b" || requested === "c" || requested === "d" ? requested : "a";
-const fixedComparison = requested === "a" || requested === "b";
-const nameInk = { a: originalNameInk, b: infraredNameInk, c: marbledNameInk, d: discNameInk }[variant];
-// A/B compare a fixed fold. Generative views also vary the crop of both fallback inks together.
-const stillZoom = fixedComparison ? 1 : 1 + Math.random() * (variant === "a" ? 0.16 : 0.4);
+const variant = requested === "a" || requested === "c" ? requested : "d";
+const fixedComparison = variant === "a";
+const nameInk = { a: originalNameInk, c: marbledNameInk, d: discNameInk }[variant];
+// A is a fixed backup. Generative views vary the crop of both fallback inks together.
+const stillZoom = fixedComparison ? 1 : 1 + Math.random() * 0.4;
 const stillPosition = fixedComparison ? "50% 50%" : `${35 + Math.random() * 30}% ${40 + Math.random() * 20}%`;
 ---
 
@@ -75,15 +75,14 @@ const stillPosition = fixedComparison ? "50% 50%" : `${35 + Math.random() * 30}%
 </html>
 
 <style>
-  /* Give the white copy a local edge where a pale ridge passes underneath. */
-  body[data-variant="b"] :global(:is(main > p, nav, a[href="/resume"])) {
-    text-shadow: 0 1px 2px #650e44, 0 0 2px #650e44;
-  }
   main {
     font-family: "Instrument Serif", serif;
-    font-style: italic;
+    font-style: normal;
+    font-weight: 400;
   }
   #portfolio-name {
+    font-style: italic;
+    font-weight: 400;
     font-size: min(21vw, clamp(2.75rem, 25dvh, 32rem));
     /* Balance the ink, not just the advance: the italic A overhangs by .074em
        and the final i leaves .015em of space on the right. */

@@ -1,14 +1,13 @@
 ---
 import originalPoster from "../assets/folded-stripes.webp";
-import infraredPoster from "../assets/folded-stripes-infrared.webp";
 import marbledPoster from "../assets/marbled-ink.webp";
 import discPoster from "../assets/marbled-disc.webp";
 interface Props {
-  variant: "a" | "b" | "c" | "d";
+  variant: "a" | "c" | "d";
   comparison: boolean;
 }
 const { variant, comparison } = Astro.props;
-const poster = { a: originalPoster, b: infraredPoster, c: marbledPoster, d: discPoster }[variant];
+const poster = { a: originalPoster, c: marbledPoster, d: discPoster }[variant];
 ---
 
 <div aria-hidden="true" style={{ backgroundImage: `url("${poster.src}")`, backgroundSize: "var(--still-size)", backgroundPosition: "var(--still-position)" }} class="pointer-events-none fixed inset-0 -z-10 bg-no-repeat forced-colors:hidden"></div>
@@ -52,7 +51,6 @@ const poster = { a: originalPoster, b: infraredPoster, c: marbledPoster, d: disc
     };
     const defines: Record<string, number> = {};
     const variant = canvas.dataset.foldVariant;
-    if (variant === "b") defines.INFRARED_PINK = 1;
     if (variant === "c" || variant === "d") defines.MARBLED_INK = 1;
     if (variant === "d") defines.DISC_FINISH = 1;
     const material = new ShaderMaterial({
