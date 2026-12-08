@@ -68,6 +68,12 @@ checkout. When adopting an SDK change, copy `video/client/upload.ts` into
 cmp ../dextery-infrastructure/video/client/upload.ts src/lib/shared-video/upload.ts
 ```
 
+The recovery row shows byte-based transfer progress (including confirmed parts
+after reopening), then the worker's latest checkpoint. Percentages apply to the
+named stage or rendition. Queuing and inspection have no invented percentage.
+Old services without telemetry still show “Processing video”. Both published
+films and signed editor previews use the shared player's below-video controls.
+
 Each published post revision uses its own film references. Replacing or
 unpublishing a post retires only that revision's references. If the film service
 is unavailable during release, reconciliation retries on the blog list or via a
@@ -137,6 +143,11 @@ playback returned 404. The verification draft and original remain private.
 An interruption is reported in the upload's recovery row. Resume controls
 become available after the editor loads the draft. The final browser regression
 also covers a slow draft load and an unconfirmed upload reservation.
+
+The category writer was updated in `202612080004_anya_category_names.sql`.
+It frees only conflicting names during swaps and works with PostgREST's
+`safeupdate` guard. Capitalization changes were exercised with the production
+guard and service role in a rolled-back transaction; category data was preserved.
 
 ### Rollout procedure
 

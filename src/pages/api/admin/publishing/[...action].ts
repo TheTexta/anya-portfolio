@@ -48,9 +48,14 @@ export const ALL: APIRoute = async ({ request, cookies, params }) => {
               Object.keys(input.replacements).length > 30) throw new HttpError(400, "Invalid category replacements.");
           for (const [oldId, keptId] of Object.entries(input.replacements)) replacements[identifier(oldId)] = identifier(keptId);
         }
-        await rpc(client, "anya_work_set_categories", {
+        const { error } = await client.rpc("anya_work_set_categories", {
           p_categories: categories, p_revision: revision(input.revision), p_replacements: replacements,
         });
+        if (error?.code === "23503") throw new HttpError(400, "Choose a replacement for the removed category. It still has draft or published posts.");
+        if (error?.code === "23505") throw new HttpError(400, "Give each category a different name.");
+        if (error?.code === "22023" || error?.code === "23514") throw new HttpError(400, "Check the category names and selected replacements.");
+        if (error?.code === "55P03") throw new HttpError(423, "A post using this category is being published. Wait a moment, then save again.");
+        databaseError(error);
       } else if (method !== "GET") throw new HttpError(405, "Method not allowed.");
       // One SQL snapshot binds the category list to its revision, so a concurrent
       // save cannot return an old list paired with a newer revision.

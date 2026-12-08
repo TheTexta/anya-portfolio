@@ -206,16 +206,20 @@ test("an ambiguous video creation resumes with its saved key and verifies the or
   let processing = false;
   await page.route("**/api/admin/publishing/videos/resumable-video", (route) => route.fulfill({ json: {
     id: "resumable-video", status: processing ? "processing" : "uploading", partSize: 4, parts: [{ partNumber: 1 }],
+    progress: processing ? { stage: "encoding", height: 720, percent: 57 } : undefined,
   } }));
   const requestedParts: number[] = [];
-  await page.route("**/api/admin/publishing/videos/resumable-video/parts", (route) => {
+  let authorizePart!: () => void;
+  const authorization = new Promise<void>((resolve) => { authorizePart = resolve; });
+  await page.route("**/api/admin/publishing/videos/resumable-video/parts", async (route) => {
     requestedParts.push(route.request().postDataJSON().partNumber);
+    await authorization;
     return route.fulfill({ json: { url: "http://127.0.0.1:4322/test-original-part" } });
   });
   await page.route("**/test-original-part", (route) => route.fulfill({ status: 200 }));
   await page.route("**/api/admin/publishing/videos/resumable-video/complete", (route) => {
     expect(route.request().postDataJSON()).toEqual({}); processing = true;
-    return route.fulfill({ json: { id: "resumable-video", status: "processing" } });
+    return route.fulfill({ json: { id: "resumable-video", status: "processing", progress: { stage: "queued" } } });
   });
   const selectOriginal = (bytes: string) => page.evaluate((bytes) => {
     const input = document.querySelector<HTMLInputElement>("#post-media-file")!;
@@ -253,7 +257,10 @@ test("an ambiguous video creation resumes with its saved key and verifies the or
   expect(creations).toHaveLength(1);
   await selectOriginal("abcdefgh");
   await page.getByRole("button", { name: "Upload", exact: true }).click();
-  await expect(page.locator("#video-job-list")).toContainText("Processing");
+  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("50% · Uploading part 2/2");
+  authorizePart();
+  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("Queued");
+  await expect(page.locator("#video-job-list progress")).not.toHaveAttribute("value", /.+/);
   await expect(page.locator("#media-upload-panel")).toBeHidden();
   expect(creations).toHaveLength(2);
   expect(creations[1]).toMatchObject({ idempotencyKey: creations[0]!.idempotencyKey, fingerprint: creations[0]!.fingerprint, contentType: "video/mp4" });
@@ -262,6 +269,8 @@ test("an ambiguous video creation resumes with its saved key and verifies the or
   await expect(page.locator("#post-status")).toContainText("Draft saved");
   await page.reload();
   await expect(page.locator('#post-body [data-content-type="video"]')).toHaveCount(1);
+  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("57% · Encoding 720p");
+  await expect(page.locator("#video-job-list progress")).toHaveAttribute("value", "57");
   expect(creations).toHaveLength(2);
 });
 

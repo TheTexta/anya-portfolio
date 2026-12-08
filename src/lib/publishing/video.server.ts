@@ -3,10 +3,12 @@ import { env } from "../cms/config.server";
 import { HttpError } from "../cms/http.server";
 import { VIDEO_ID, text } from "./content";
 import { databaseError } from "./database.server";
+import { parseProcessingProgress, type VideoProcessingProgress } from "../shared-video/upload";
 
 export type VideoState = {
   id: string; status: "uploading" | "processing" | "ready" | "published" | "failed";
   partSize?: number; parts?: { partNumber: number; etag: string }[];
+  progress?: VideoProcessingProgress;
   playbackUrl?: string; posterUrl?: string; error?: string; retryable?: boolean;
 };
 export type VideoPolicy = { maxBytes: number; contentTypes: string[]; maxDurationSeconds?: number };
@@ -93,6 +95,8 @@ export function parseVideoState(data: Record<string, unknown>): VideoState {
     throw new HttpError(502, "The video service returned an invalid upload state.");
   }
   const result: VideoState = { id: data.id, status: data.status as VideoState["status"] };
+  const progress = parseProcessingProgress(data.progress);
+  if (progress) result.progress = progress;
   if (data.partSize !== undefined) {
     if (!Number.isSafeInteger(data.partSize) || (data.partSize as number) < 1) throw new HttpError(502, "Invalid upload part size.");
     result.partSize = data.partSize as number;

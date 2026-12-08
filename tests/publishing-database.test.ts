@@ -42,12 +42,24 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
       grant execute on function auth.uid() to anon, authenticated, service_role;
       insert into auth.users values ('${editor}');
     `);
-    for (const filename of ["202611090001_anya_portfolio_cms.sql", "202612070001_anya_work_publishing.sql"]) {
+    for (const filename of ["202611090001_anya_portfolio_cms.sql", "202612070001_anya_work_publishing.sql", "202612080004_anya_category_names.sql"]) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${filename}`, import.meta.url), "utf8"));
     }
     await db.exec(`insert into private.anya_portfolio_editors(user_id) values ('${editor}')`);
     assert.deepEqual((await db.query("select id, name from public.anya_work_categories order by position")).rows, DEFAULT_CATEGORIES);
     await db.exec("set role service_role");
+    await db.exec("begin");
+    const capitalization = [
+      { ...film, name: "Film Projects" }, { ...social, name: "Social Media" }, DEFAULT_CATEGORIES[2],
+    ];
+    await call("anya_work_set_categories", [JSON.stringify(capitalization), 0]);
+    assert.deepEqual(await call("anya_work_get_categories"), { categories: capitalization, revision: 1 });
+    const swap = [
+      { ...film, name: "Social Media" }, { ...social, name: "Film Projects" }, DEFAULT_CATEGORIES[2],
+    ];
+    await call("anya_work_set_categories", [JSON.stringify(swap), 1]);
+    assert.deepEqual(await call("anya_work_get_categories"), { categories: swap, revision: 2 });
+    await db.exec("rollback");
     await call("anya_work_create_post", [post, "a-stable-film-slug", "First title", film.id, editor]);
     assert.equal(await call("anya_work_has_resume"), false);
     await assert.rejects(call("anya_work_save_post", [post, 0, "First title", film.id, JSON.stringify(blocks)]), /Unknown asset/);

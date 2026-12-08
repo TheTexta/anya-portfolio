@@ -9,6 +9,15 @@ import { ALL as adminRoute } from "../src/pages/api/admin/publishing/[...action]
 import { GET as publicRoute } from "../src/pages/api/publishing/[...action]";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+test("video state forwards measured progress and drops unknown or malformed telemetry", () => {
+  const state = { id: "original", status: "processing" };
+  assert.deepEqual(parseVideoState({ ...state, progress: { stage: "encoding", height: 720, percent: 57, details: "internal" } }).progress,
+    { stage: "encoding", height: 720, percent: 57 });
+  assert.deepEqual(parseVideoState({ ...state, progress: { stage: "checking", percent: 101 } }).progress, { stage: "checking" });
+  assert.deepEqual(parseVideoState({ ...state, progress: { stage: "__proto__" } }), state);
+  assert.deepEqual(parseVideoState(state), state);
+});
+
 test("publishing preserves ordered content, strips media URL input and validates text links", () => {
   const id = DEFAULT_CATEGORIES[0].id;
   assert.deepEqual(parseBlocks([

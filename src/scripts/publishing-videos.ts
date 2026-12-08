@@ -1,6 +1,6 @@
 import { message, requestPublishing } from "./publishing-api";
-import { fingerprintVideo, sameVideoFile, transferVideo, videoFileIdentity as identity,
-  type MultipartVideoState, type VideoFileIdentity as FileIdentity } from "../lib/shared-video/upload";
+import { fingerprintVideo, processingLabel, sameVideoFile, transferVideo, videoFileIdentity as identity,
+  type MultipartVideoState, type VideoFileIdentity as FileIdentity, type VideoProcessingProgress } from "../lib/shared-video/upload";
 export { fingerprintVideo, sameVideoFile } from "../lib/shared-video/upload";
 export type VideoState = MultipartVideoState & { retryable?: boolean };
 
@@ -25,6 +25,8 @@ interface VideoJob {
   file: FileIdentity;
   status: VideoState["status"];
   progress: number;
+  transferLabel?: string;
+  processing?: VideoProcessingProgress;
   error?: string;
   retryable?: boolean;
   pendingAttachment?: boolean;
@@ -78,7 +80,15 @@ export class VideoUploads {
     await Promise.allSettled(this.jobs.filter((job) => !job.pendingCreation && !this.active.has(job.id)).map(async (job) => {
       try {
         const state = await requestPublishing<VideoState>(`/videos/${encodeURIComponent(job.id)}`);
-        job.status = state.status; job.error = state.error; job.retryable = state.retryable;
+        if (this.active.has(job.id)) return;
+        job.status = state.status; job.processing = state.progress;
+        job.error = state.error; job.retryable = state.retryable;
+        if (state.status === "uploading" && state.partSize && state.parts && job.file.size) {
+          const partSize = state.partSize;
+          const confirmed = state.parts.reduce((sum, { partNumber }) =>
+            sum + Math.max(0, Math.min(partSize, job.file.size - (partNumber - 1) * partSize)), 0);
+          job.progress = Math.min(100, Math.round(100 * confirmed / job.file.size));
+        }
         if (state.status === "ready" || state.status === "published") {
           const preview = await requestPublishing<{ playbackUrl: string; posterUrl?: string }>(`/videos/${encodeURIComponent(job.id)}/preview`);
           this.onVideo({ ...state, ...preview });
@@ -118,7 +128,7 @@ export class VideoUploads {
     const current = job;
     const controller = new AbortController();
     this.transfers.set(current.id, controller);
-    this.active.add(current.id); current.error = undefined; this.render(); this.onChange();
+    this.active.add(current.id); current.error = undefined; current.transferLabel = undefined; this.render(); this.onChange();
     try {
       if (current.pendingCreation) {
         const oldId = current.id;
@@ -126,7 +136,7 @@ export class VideoUploads {
         this.active.delete(oldId); this.transfers.delete(oldId);
         current.id = created.id; current.pendingCreation = false; current.pendingAttachment = !current.detached;
         this.active.add(current.id); this.transfers.set(current.id, controller);
-        this.persist();
+        this.persist(); this.render();
         if (!current.detached) (options.onAttach || this.onAttach)(current.id);
       }
       const state = await transferVideo({
@@ -137,9 +147,13 @@ export class VideoUploads {
             (await requestPublishing<{ url: string }>(`/videos/${encodeURIComponent(videoId)}/parts`, "POST", { partNumber })).url,
           complete: (videoId) => requestPublishing<VideoState>(`/videos/${encodeURIComponent(videoId)}/complete`, "POST", {}),
         },
-        onProgress: (progress) => { current.progress = progress.percentage; this.persist(); this.renderProgress(current); },
+        onProgress: ({ percentage, label }) => {
+          if (current.progress === percentage && current.transferLabel === label) return;
+          current.progress = percentage; current.transferLabel = label;
+          this.renderProgress(current);
+        },
       });
-      current.status = state.status; current.progress = 100;
+      current.status = state.status; current.processing = state.progress; current.progress = 100;
       this.onVideo(current);
       if (state.status === "ready" || state.status === "published") await this.refreshJob(current);
     } catch (error) {
@@ -162,7 +176,7 @@ export class VideoUploads {
     job.error = undefined;
     try {
       await requestPublishing(`/videos/${encodeURIComponent(job.id)}/retry`, "POST", {});
-      job.status = "processing"; this.onVideo(job);
+      job.status = "processing"; job.processing = { stage: "queued" }; this.onVideo(job);
     } catch (error) { job.error = message(error); }
     this.persist(); this.render(); this.schedule(); this.onChange();
   }
@@ -186,7 +200,7 @@ export class VideoUploads {
   }
   private async refreshJob(job: VideoJob) {
     const state = await requestPublishing<VideoState>(`/videos/${encodeURIComponent(job.id)}`);
-    job.status = state.status;
+    job.status = state.status; job.processing = state.progress;
     if (state.status === "ready" || state.status === "published") {
       this.onVideo({ ...state, ...await requestPublishing<{ playbackUrl: string; posterUrl?: string }>(`/videos/${encodeURIComponent(job.id)}/preview`) });
     } else this.onVideo(state);
@@ -205,9 +219,23 @@ export class VideoUploads {
   private renderProgress(job: VideoJob) {
     const row = this.progressRows.get(job.id);
     if (!row) return;
+    const active = this.active.has(job.id);
+    let label: string;
+    let percent: number | undefined;
+    if (job.pendingCreation) label = active ? "Starting upload" : "Upload not confirmed.";
+    else if (job.status === "uploading") {
+      label = active ? job.transferLabel || "Checking upload" : "Upload interrupted.";
+      percent = job.progress;
+    } else if (job.status === "processing") {
+      label = processingLabel(job.processing); percent = job.processing?.percent;
+    } else if (job.status === "failed") label = "Processing failed.";
+    else { label = "Playback ready"; percent = 100; }
     const progress = row.querySelector("progress")!;
-    progress.value = job.progress;
-    row.querySelector("[data-progress]")!.textContent = `Uploading original — ${job.progress}%`;
+    progress.hidden = job.status === "failed" || (job.pendingCreation === true && !active);
+    if (percent === undefined) progress.removeAttribute("value");
+    else progress.value = percent;
+    progress.setAttribute("aria-label", `${label} — ${job.file.name}`);
+    row.querySelector("[data-progress]")!.textContent = percent === undefined ? label : `${percent}% · ${label}`;
   }
   private render() {
     this.list.replaceChildren(); this.progressRows.clear();
@@ -217,17 +245,11 @@ export class VideoUploads {
       const title = document.createElement("p"); title.className = "break-words text-sm font-medium"; title.textContent = job.file.name;
       const status = document.createElement("p"); status.className = "mt-2 text-sm leading-relaxed"; status.setAttribute("role", "status");
       status.dataset.progress = "";
-      status.textContent = job.pendingCreation ? this.active.has(job.id) ? "Starting upload…" : "Upload not confirmed."
-        : job.status === "uploading" ? this.active.has(job.id) ? `Uploading original — ${job.progress}%` : "Upload interrupted."
-         : job.status === "processing" ? "Processing…"
-           : job.status === "failed" ? "Processing failed."
-             : "Ready";
       row.append(title, status);
       if (job.detached) { const note = document.createElement("p"); note.className = "mt-2 text-sm"; note.textContent = "Removed from this draft."; row.append(note); }
       if (job.error) { const error = document.createElement("p"); error.className = "mt-2 text-sm leading-relaxed"; error.setAttribute("role", "alert"); error.textContent = job.error; row.append(error); }
-      const progress = document.createElement("progress"); progress.max = 100; progress.value = job.progress;
-      progress.className = "mt-3"; progress.setAttribute("aria-label", `Upload progress for ${job.file.name}`);
-      progress.hidden = !this.active.has(job.id); row.append(progress);
+      const progress = document.createElement("progress"); progress.max = 100;
+      progress.className = "mt-3"; row.append(progress);
       if (job.retryable !== false && !this.active.has(job.id) && (job.status === "uploading" || job.status === "failed" || job.error)) {
         const retry = document.createElement("button"); retry.type = "button"; retry.className = "publishing-button mt-3";
         retry.textContent = job.status === "uploading" ? "Reselect original to resume" : job.status === "failed" ? "Retry processing" : "Check status again";
@@ -243,6 +265,7 @@ export class VideoUploads {
         replace.textContent = "Upload another original"; replace.addEventListener("click", () => this.onReselect()); row.append(replace);
       }
       this.list.append(row); this.progressRows.set(job.id, row);
+      this.renderProgress(job);
     });
   }
   destroy() { this.closed = true; if (this.timer) clearTimeout(this.timer); }

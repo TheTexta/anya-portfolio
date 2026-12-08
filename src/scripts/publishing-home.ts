@@ -159,7 +159,7 @@ function initialize() {
         status.textContent = `Categories changed in another tab. Your unsaved edits are kept.${conflictSnapshot
           ? ` The current saved order is: ${conflictSnapshot.categories.map((item) => item.name).join(", ")}.`
           : ""} Reload the latest categories before making and saving changes again.`;
-      } else status.textContent = `${message(error)} To remove a used category, choose a replacement for all of its draft and published posts.`;
+      } else status.textContent = message(error);
     }
     finally { saving = false; render(); }
   });

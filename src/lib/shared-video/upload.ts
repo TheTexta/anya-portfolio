@@ -6,11 +6,40 @@
  * Anya vendors this file byte-for-byte for independent builds.
  */
 export interface VideoFileIdentity { name: string; size: number; type: string; lastModified: number }
+export interface VideoProcessingProgress {
+  stage: "queued" | "checking" | "inspecting" | "encoding" | "poster" | "saving" | "retrying" | "ready";
+  percent?: number;
+  height?: number;
+}
+const stageLabels: Record<VideoProcessingProgress["stage"], string> = {
+  queued: "Queued", checking: "Checking original", inspecting: "Reading video",
+  encoding: "Encoding video", poster: "Making poster", saving: "Saving playback",
+  retrying: "Retry queued", ready: "Playback ready",
+};
+
+/** Forward only known telemetry. An older worker or unknown stage can still play. */
+export function parseProcessingProgress(value: unknown): VideoProcessingProgress | undefined {
+  if (!value || typeof value !== "object" || !("stage" in value) ||
+      typeof value.stage !== "string" || !Object.hasOwn(stageLabels, value.stage)) return;
+  const progress: VideoProcessingProgress = { stage: value.stage as VideoProcessingProgress["stage"] };
+  if ("percent" in value && typeof value.percent === "number" && Number.isInteger(value.percent) &&
+      value.percent >= 0 && value.percent <= 100) progress.percent = value.percent;
+  if (progress.stage === "encoding" && "height" in value && typeof value.height === "number" &&
+      Number.isSafeInteger(value.height) && value.height > 0) progress.height = value.height;
+  return progress;
+}
+
+export function processingLabel(progress?: VideoProcessingProgress): string {
+  if (!progress) return "Processing video";
+  if (progress.stage === "encoding" && progress.height) return `Encoding ${progress.height}p`;
+  return stageLabels[progress.stage];
+}
 export interface MultipartVideoState {
   id: string;
   status: "uploading" | "processing" | "ready" | "published" | "failed";
   partSize?: number;
   parts?: { partNumber: number; etag?: string }[];
+  progress?: VideoProcessingProgress;
   playbackUrl?: string;
   posterUrl?: string;
   error?: string;
@@ -22,7 +51,7 @@ export interface VideoUploadProxy {
 }
 export interface VideoUploadProgress {
   loadedBytes: number; totalBytes: number; percentage: number;
-  completedParts: number; totalParts: number;
+  completedParts: number; totalParts: number; partNumber?: number; label: string;
 }
 export type PutVideoPart = (url: string, part: Blob, onProgress: (fraction: number) => void, signal?: AbortSignal) => Promise<void>;
 export interface VideoTransferOptions {
@@ -73,29 +102,31 @@ export async function transferVideo(options: VideoTransferOptions): Promise<Mult
   if ([...completed].some((part) => !Number.isInteger(part) || part < 1 || part > totalParts)) throw new Error("The upload service returned invalid completed parts.");
   const partBytes = (part: number) => Math.min(partSize, file.size - (part - 1) * partSize);
   let completedBytes = [...completed].reduce((sum, part) => sum + partBytes(part), 0);
-  const report = (extra = 0) => onProgress?.({
+  const report = (partNumber?: number, extra = 0) => onProgress?.({
     loadedBytes: Math.min(file.size, completedBytes + extra), totalBytes: file.size,
     percentage: Math.round(Math.min(file.size, completedBytes + extra) / file.size * 100),
-    completedParts: completed.size, totalParts,
+    completedParts: completed.size, totalParts, partNumber,
+    label: partNumber ? `Uploading part ${partNumber}/${totalParts}` : "Confirming upload",
   });
   const attempts = Math.max(1, Math.min(10, Math.floor(options.partAttempts || 3)));
-  report();
   for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
     if (completed.has(partNumber)) continue;
     const part = file.slice((partNumber - 1) * partSize, Math.min(file.size, partNumber * partSize));
     let failure: unknown;
     for (let attempt = 0; attempt < attempts; attempt++) {
       assertActive(signal);
+      report(partNumber);
       try {
         const url = await proxy.getPartUrl(videoId, partNumber, signal);
         assertActive(signal);
-        await (options.putPart || putVideoPart)(url, part, (fraction) => report(Math.max(0, Math.min(1, fraction)) * part.size), signal);
+        await (options.putPart || putVideoPart)(url, part, (fraction) => report(partNumber, Math.max(0, Math.min(1, fraction)) * part.size), signal);
         failure = undefined; break;
       } catch (error) { assertActive(signal); failure = error; }
     }
     if (failure) throw failure;
-    completed.add(partNumber); completedBytes += part.size; report();
+    completed.add(partNumber); completedBytes += part.size;
   }
+  report(); // All parts confirmed; completion queues server-side work.
   assertActive(signal);
   let result: MultipartVideoState | void;
   try { result = await proxy.complete(videoId, signal); }
