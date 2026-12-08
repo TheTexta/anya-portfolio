@@ -1,6 +1,11 @@
 /** Framework-neutral, progressively enhanced film controls. Import player.css too. */
 export type VideoControls = "overlay" | "below" | "none";
-export type VideoSourceAttachment = (video: HTMLVideoElement, url: string) => () => void;
+/** A real manifest level. The player owns the reserved "auto" ID. */
+export type VideoQuality = { id: string; label: string };
+export type VideoQualityHost = {
+  setChoices(choices: readonly VideoQuality[], select: (id: string) => void): void;
+};
+export type VideoSourceAttachment = (video: HTMLVideoElement, url: string, quality: VideoQualityHost) => () => void;
 export type VideoPlayerOptions = {
   controls?: VideoControls;
   /** Fresh sources start muted and inline. Set false to leave playback to the host. */
@@ -23,6 +28,7 @@ const icons = {
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
   volume: '<path d="m11 5-6 4H2v6h3l6 4ZM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>',
   muted: '<path d="m11 5-6 4H2v6h3l6 4ZM16 9l6 6M22 9l-6 6"/>',
+  settings: '<path d="M10 3h4l.5 3 2 1.2L19.3 6l2 3.5L19 11v2l2.3 1.5-2 3.5-2.8-1.2-2 1.2-.5 3h-4l-.5-3-2-1.2L4.7 18l-2-3.5L5 13v-2L2.7 9.5l2-3.5 2.8 1.2 2-1.2Z"/><circle cx="12" cy="12" r="3"/>',
   fullscreen: '<path d="M9 3H3v6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>',
   exit: '<path d="M3 9h6V3M21 9h-6V3M15 21v-6h6M9 21v-6H3"/>',
 };
@@ -65,6 +71,14 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
   let fullscreenFocus: HTMLElement | null = null;
   let row: HTMLDivElement | undefined;
   let play: HTMLButtonElement | undefined;
+  let settings: HTMLButtonElement | undefined;
+  let settingsGroup: HTMLDivElement | undefined;
+  let qualityMenu: HTMLDivElement | undefined;
+  let qualityItems: HTMLButtonElement[] = [];
+  let qualityChoices: readonly VideoQuality[] = [];
+  let selectedQuality = "auto";
+  let qualitySelect: ((id: string) => void) | undefined;
+  let qualityRevision = 0;
   let mute: HTMLButtonElement | undefined;
   let fullscreen: HTMLButtonElement | undefined;
   let seek: HTMLInputElement | undefined;
@@ -87,6 +101,59 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     if (!status || disposed) return;
     status.textContent = text;
     status.hidden = !text;
+  }
+  function closeSettings(restoreFocus = false) {
+    if (!qualityMenu || qualityMenu.hidden) return;
+    qualityMenu.hidden = true;
+    settings!.setAttribute("aria-expanded", "false");
+    if (restoreFocus) (settings!.disabled ? play : settings)?.focus({ preventScroll: true });
+  }
+  function positionQualityMenu() {
+    const view = document.defaultView;
+    if (!view || !qualityMenu || qualityMenu.hidden || !row) return;
+    const rect = row.getBoundingClientRect();
+    const top = view.visualViewport?.offsetTop ?? 0;
+    const bottom = top + (view.visualViewport?.height ?? view.innerHeight);
+    const above = Math.max(0, rect.top - top - 8), below = Math.max(0, bottom - rect.bottom - 8);
+    const opensBelow = !isFullscreen() && above < 88 && below > above;
+    qualityMenu.dataset.side = opensBelow ? "below" : "above";
+    qualityMenu.style.setProperty("--video-player-menu-space", `${Math.max(44, Math.floor(opensBelow ? below : above))}px`);
+  }
+  function openSettings(edge?: "first" | "last") {
+    if (!qualityMenu || settings!.disabled) return;
+    qualityMenu.hidden = false;
+    settings!.setAttribute("aria-expanded", "true");
+    positionQualityMenu();
+    const index = edge === "first" ? 0 : edge === "last" ? qualityItems.length - 1 : qualityItems.findIndex((item) => item.dataset.qualityId === selectedQuality);
+    // Allow the scrollable menu to reveal a checked option below its visible area.
+    qualityItems[Math.max(0, index)]?.focus();
+  }
+  function renderQuality() {
+    if (!qualityMenu) return;
+    const focused = qualityMenu.contains(document.activeElement);
+    settings!.disabled = !qualityChoices.length;
+    if (settings!.disabled) closeSettings(focused);
+    qualityMenu.replaceChildren();
+    const revision = qualityRevision;
+    qualityItems = [{ id: "auto", label: "Auto" }, ...qualityChoices].map((choice) => {
+      const item = document.createElement("button");
+      item.type = "button"; item.className = "video-player__quality-option";
+      item.setAttribute("role", "menuitemradio");
+      item.setAttribute("aria-checked", String(choice.id === selectedQuality));
+      item.tabIndex = -1;
+      item.dataset.qualityId = choice.id;
+      item.textContent = choice.label;
+      item.addEventListener("click", () => {
+        if (disposed || revision !== qualityRevision || !qualitySelect) return;
+        selectedQuality = choice.id;
+        for (const option of qualityItems) option.setAttribute("aria-checked", String(option.dataset.qualityId === selectedQuality));
+        qualitySelect(selectedQuality);
+        closeSettings(true);
+      });
+      qualityMenu!.append(item);
+      return item;
+    });
+    if (focused && !qualityMenu.hidden) openSettings();
   }
   function sync() {
     if (disposed || !row) return;
@@ -204,17 +271,48 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     row = document.createElement("div"); row.className = "video-player__controls";
     row.setAttribute("role", "group");
     row.setAttribute("aria-label", video.getAttribute("aria-label") ? `Video controls: ${video.getAttribute("aria-label")}` : "Video controls");
-    const actions = document.createElement("div"); actions.className = "video-player__actions";
-    const button = () => { const value = document.createElement("button"); value.type = "button"; value.className = "video-player__button"; actions.append(value); return value; };
-    play = button(); mute = button(); fullscreen = button();
+    const button = () => { const value = document.createElement("button"); value.type = "button"; value.className = "video-player__button"; return value; };
+    play = button(); settings = button(); mute = button(); fullscreen = button();
+    settingsGroup = document.createElement("div"); settingsGroup.className = "video-player__settings";
+    paint(settings, "Playback settings", "settings");
+    settings.setAttribute("aria-haspopup", "menu");
+    settings.setAttribute("aria-expanded", "false");
+    qualityMenu = document.createElement("div"); qualityMenu.className = "video-player__quality-menu"; qualityMenu.hidden = true;
+    qualityMenu.setAttribute("role", "menu"); qualityMenu.setAttribute("aria-label", "Video quality");
+    settingsGroup.append(settings, qualityMenu);
+    renderQuality();
     seek = document.createElement("input");
     seek.type = "range"; seek.min = "0"; seek.step = "0.1"; seek.className = "video-player__seek";
     seek.setAttribute("aria-label", "Seek through video");
     time = document.createElement("span"); time.className = "video-player__time"; time.setAttribute("aria-hidden", "true");
     status = document.createElement("p"); status.className = "video-player__status"; status.setAttribute("role", "status"); status.hidden = true;
-    row.append(actions, seek, time);
+    row.append(play, settingsGroup, mute, seek, time, fullscreen);
     element.append(row, status);
     on(play, "click", togglePlayback);
+    on(settings, "click", () => { if (qualityMenu!.hidden) openSettings(); else closeSettings(true); });
+    on(settings, "keydown", (event) => {
+      const key = event as KeyboardEvent;
+      if (!["ArrowDown", "ArrowUp"].includes(key.key) || settings!.disabled) return;
+      key.preventDefault();
+      openSettings(key.key === "ArrowDown" ? "first" : "last");
+    });
+    on(qualityMenu, "keydown", (event) => {
+      const key = event as KeyboardEvent;
+      if (key.key === "Tab") { closeSettings(true); return; }
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(key.key)) return;
+      key.preventDefault();
+      const current = qualityItems.indexOf(document.activeElement as HTMLButtonElement);
+      const index = key.key === "Home" ? 0 : key.key === "End" ? qualityItems.length - 1 : (current + (key.key === "ArrowDown" ? 1 : -1) + qualityItems.length) % qualityItems.length;
+      qualityItems[index]?.focus();
+    });
+    on(document, "pointerdown", (event) => {
+      if (!settingsGroup!.contains(event.target as Node)) closeSettings();
+    }, true);
+    on(document, "scroll", positionQualityMenu, true);
+    if (document.defaultView) {
+      on(document.defaultView, "resize", positionQualityMenu);
+      if (document.defaultView.visualViewport) on(document.defaultView.visualViewport, "resize", positionQualityMenu);
+    }
     on(mute, "click", () => { const silent = video.muted || video.volume === 0; video.muted = !silent; if (silent && video.volume === 0) video.volume = 1; sync(); });
     on(fullscreen, "click", () => { void toggleFullscreen(); });
     on(seek, "input", () => seekTo(Number(seek!.value)));
@@ -228,13 +326,18 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     for (const name of ["play", "pause", "ended", "volumechange", "timeupdate", "loadedmetadata", "durationchange", "emptied", "seeking", "seeked"]) on(video, name, sync);
     on(document, "fullscreenchange", sync);
     on(document, "keydown", (event) => {
-      if (!leaveViewportFullscreen) return;
       const key = event as KeyboardEvent;
+      if (key.key === "Escape" && !qualityMenu!.hidden) {
+        event.preventDefault(); event.stopPropagation();
+        closeSettings(true);
+        return;
+      }
+      if (!leaveViewportFullscreen) return;
       if (key.key === "Escape") {
         event.preventDefault(); event.stopPropagation();
         leaveViewportFullscreen(); sync();
       } else if (key.key === "Tab") {
-        const targets = [play!, mute!, fullscreen!, seek!].filter((target) => !target.hidden && !target.disabled);
+        const targets = [play!, settings!, mute!, seek!, fullscreen!].filter((target) => !target.hidden && !target.disabled);
         const boundary = key.shiftKey ? targets[0] : targets[targets.length - 1];
         if (document.activeElement !== boundary) return;
         // Restore inline DOM order before the browser performs its normal Tab navigation.
@@ -244,6 +347,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
       }
     }, true);
     on(document, "focusin", (event) => {
+      if (!settingsGroup!.contains(event.target as Node)) closeSettings();
       if (!leaveViewportFullscreen || element.contains(event.target as Node)) return;
       // Do not trap Tab in a simulated fullscreen surface or leave focus behind it.
       fullscreenFocus = null;
@@ -273,6 +377,10 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     const snapshot = source.preserve ? pending ?? { time: video.currentTime, playing: !video.paused && !video.ended } : undefined;
     const audio = { muted: video.muted, volume: video.volume };
     const request = ++generation;
+    qualityRevision++;
+    if (!source.preserve) selectedQuality = "auto";
+    qualityChoices = []; qualitySelect = undefined;
+    renderQuality();
     if (restoreMetadata) video.removeEventListener("loadedmetadata", restoreMetadata);
     restoreMetadata = undefined;
     changingSource = true;
@@ -297,7 +405,18 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     };
     video.addEventListener("loadedmetadata", restoreMetadata, { once: true });
     try {
-      releaseSource = (options.attachSource ?? nativeSource)(video, url);
+      releaseSource = (options.attachSource ?? nativeSource)(video, url, {
+        setChoices(choices, select) {
+          if (disposed || request !== generation) return;
+          qualityRevision++;
+          // Auto is owned by the player; adapters supply only real manifest levels.
+          qualityChoices = choices.filter((choice) => choice.id !== "auto");
+          qualitySelect = select;
+          if (!qualityChoices.some((choice) => choice.id === selectedQuality)) selectedQuality = "auto";
+          renderQuality();
+          select(selectedQuality);
+        },
+      });
       // A lazy streaming adapter may wait for play before loading metadata.
       if (video.autoplay) attemptPlay(request);
     } catch {
