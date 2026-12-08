@@ -8,14 +8,17 @@ async function openPublic(page: Page) {
   await expect(page.locator(".video-player")).toHaveCount(2);
 }
 
-test("public HLS films use below controls with real playback, audio, seeking, and scoped errors", async ({ page }) => {
-  // Exercise lazy hls.js startup even on platforms that can also play HLS natively.
+async function useHlsJs(page: Page) {
   await page.addInitScript(() => {
     const canPlayType = HTMLMediaElement.prototype.canPlayType;
     HTMLMediaElement.prototype.canPlayType = function (mime) {
       return mime.includes("mpegurl") ? "" : canPlayType.call(this, mime);
     };
   });
+}
+
+test("public HLS films use below controls with real playback, audio, seeking, and scoped errors", async ({ page }) => {
+  await useHlsJs(page);
   await openPublic(page);
   const first = page.locator("figure").nth(0);
   const second = page.locator("figure").nth(1);
@@ -40,6 +43,52 @@ test("public HLS films use below controls with real playback, audio, seeking, an
   await first.locator("video").evaluate(v => v.dispatchEvent(new CustomEvent("playback-unavailable", { bubbles: true })));
   await expect(first.locator("[data-playback-error]")).toBeVisible();
   await expect(second.locator("[data-playback-error]")).toBeHidden();
+});
+
+test("quality selection changes the decoded resolution and returns to adaptive playback", async ({ page }) => {
+  await useHlsJs(page);
+  await openPublic(page);
+  const first = page.locator(".video-player").first();
+  const video = first.locator("video");
+  const settings = first.getByRole("button", { name: "Playback settings" });
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(.2);
+  await settings.click();
+  const choice = (label: string) => first.getByRole("menuitemradio", { name: label, exact: true });
+  await expect(choice("Auto")).toBeChecked();
+  await choice("144p").click();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoHeight), { timeout: 9000 }).toBe(144);
+  await settings.click();
+  await expect(choice("144p")).toBeChecked();
+  await choice("270p").click();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoHeight), { timeout: 9000 }).toBe(270);
+  await settings.click();
+  await choice("Auto").click();
+  await settings.click();
+  await expect(choice("Auto")).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeFocused();
+  await expect(video).toHaveJSProperty("muted", true);
+  await expect(video).toHaveJSProperty("paused", false);
+});
+
+test("Auto upgrades the decoded stream when download bandwidth recovers", async ({ page }) => {
+  test.setTimeout(45000);
+  await useHlsJs(page);
+  const network = await page.context().newCDPSession(page);
+  const limitMedia = (kilobitsPerSecond: number) => network.send("Network.emulateNetworkConditionsByRule", {
+    offline: false,
+    matchedNetworkConditions: [{
+      urlPattern: "http://127.0.0.1:54338/media/*", latency: 20,
+      downloadThroughput: kilobitsPerSecond * 1000 / 8, uploadThroughput: -1,
+    }],
+  });
+  await limitMedia(900);
+  await openPublic(page);
+  const video = page.locator(".video-player video").first();
+  const height = () => video.evaluate((v: HTMLVideoElement) => v.videoHeight);
+  await expect.poll(height, { timeout: 12000 }).toBe(144);
+  await limitMedia(25000);
+  await expect.poll(height, { timeout: 22000 }).toBe(270);
 });
 
 test("fullscreen uses the same video and restores the local fullscreen button focus", async ({ page }) => {
@@ -71,8 +120,8 @@ test("mobile controls stay within the film with invisible 44px targets and a tru
     const style = (pseudo: string) => getComputedStyle(range, pseudo);
     const bounds = root.getBoundingClientRect();
     return {
-      targets: [...root.querySelectorAll("button, input")].map(el => ({ width:el.getBoundingClientRect().width, height:el.getBoundingClientRect().height })),
-      clipped: [...root.querySelectorAll("button, input, .video-player__time")].some(el => { const b = el.getBoundingClientRect(); return b.left < bounds.left || b.right > bounds.right; }),
+      targets: [...root.querySelectorAll("button, input")].filter(el => el.getClientRects().length).map(el => ({ width:el.getBoundingClientRect().width, height:el.getBoundingClientRect().height })),
+      clipped: [...root.querySelectorAll("button, input, .video-player__time")].filter(el => el.getClientRects().length).some(el => { const b = el.getBoundingClientRect(); return b.left < bounds.left || b.right > bounds.right; }),
       background: getComputedStyle(root.querySelector(".video-player__controls")!).backgroundColor,
       color: getComputedStyle(root.querySelector(".video-player__controls")!).color,
       // Chromium reports host metrics for native pseudo-elements; CSS source is asserted separately.
@@ -83,6 +132,13 @@ test("mobile controls stay within the film with invisible 44px targets and a tru
   for (const target of dimensions.targets) { expect(target.height).toBeGreaterThanOrEqual(44); expect(target.width).toBeGreaterThanOrEqual(44); }
   expect(dimensions.background).toBe("rgb(255, 255, 255)");
   expect(dimensions.color).toBe("rgb(0, 0, 0)");
+  const settings = player.getByRole("button", { name: "Playback settings" });
+  await expect(settings).toBeEnabled();
+  const visibleOrder = await player.evaluate(root => [...root.querySelectorAll<HTMLElement>("button, .video-player__time")]
+    .filter(el => el.getClientRects().length)
+    .sort((a,b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+    .map(el => el.getAttribute("aria-label") || "Time"));
+  expect(visibleOrder).toEqual(["Pause video", "Playback settings", "Unmute audio", "Time", "Enter fullscreen"]);
   const mute = player.getByRole("button", { name: "Unmute audio", exact: true });
   await mute.focus();
   await expect(mute).toHaveCSS("outline-style", "solid");
@@ -138,6 +194,10 @@ test.describe("touch playback", () => {
     await expect(video).toHaveJSProperty("paused", false);
     await first.evaluate(root => Object.defineProperty(root, "requestFullscreen", { value: undefined }));
     await first.getByRole("button", { name: "Enter fullscreen" }).tap();
+    await expect(first.getByRole("button", { name: "Exit fullscreen" })).toBeVisible();
+    await first.getByRole("button", { name: "Playback settings" }).tap();
+    await expect(first.getByRole("menuitemradio", { name: "Auto", exact: true })).toBeChecked();
+    await page.keyboard.press("Escape");
     await expect(first.getByRole("button", { name: "Exit fullscreen" })).toBeVisible();
     await expect(video).toHaveJSProperty("controls", false);
     const frame = await video.boundingBox();
@@ -197,12 +257,18 @@ test("private refresh preserves paused time/audio, playing intent and drafts wit
   await first.getByRole("button", { name: "Pause video", exact: true }).click();
   await first.getByRole("button", { name: "Unmute audio", exact: true }).click();
   await video.evaluate((v: HTMLVideoElement) => { v.currentTime = 6; });
+  const settings = first.getByRole("button", { name: "Playback settings" });
+  await settings.click();
+  await first.getByRole("menuitemradio", { name: "144p", exact: true }).click();
   const otherSrc = await second.locator("video").getAttribute("src");
   await first.getByRole("button", { name: "Refresh private playback" }).click();
   await expect(first.getByRole("status").last()).toContainText("Your draft and playback position are kept");
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(6, 0);
   await expect(video).toHaveJSProperty("paused", true);
   await expect(video).toHaveJSProperty("muted", false);
+  await settings.click();
+  await expect(first.getByRole("menuitemradio", { name: "144p", exact: true })).toBeChecked();
+  await page.keyboard.press("Escape");
   expect(await second.locator("video").getAttribute("src")).toBe(otherSrc);
   await first.getByRole("button", { name: "Play video", exact: true }).click();
   await first.getByRole("button", { name: "Refresh private playback" }).click();
@@ -211,6 +277,41 @@ test("private refresh preserves paused time/audio, playing intent and drafts wit
   await page.getByRole("button", { name: "Back to writing", exact: true }).click();
   await expect(page.locator("#post-preview-body .video-player")).toHaveCount(0);
   await expect(page.getByLabel("Title", {exact:true})).toHaveValue("Private films");
+});
+
+test("native Safari HLS switches the actual stream and preserves a paused preview across renewal", async ({ playwright, baseURL }) => {
+  const browser = await playwright.webkit.launch();
+  try {
+    const page = await browser.newPage({ baseURL });
+    test.skip(!await page.evaluate(() => document.createElement("video").canPlayType("application/vnd.apple.mpegurl")), "Native HLS is unavailable on this platform.");
+    await page.addInitScript(() => {
+      for (const name of ["MediaSource", "ManagedMediaSource", "WebKitMediaSource"])
+        Object.defineProperty(window, name, { configurable: true, value: undefined });
+    });
+    await openEditor(page);
+    const first = page.locator("#post-preview-body figure").first();
+    const video = first.locator("video");
+    const settings = first.getByRole("button", { name: "Playback settings" });
+    const choice = (label: string) => first.getByRole("menuitemradio", { name: label, exact: true });
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(.2);
+    await settings.click();
+    await expect(choice("Auto")).toBeChecked();
+    await choice("144p").click();
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoHeight)).toBe(144);
+    await first.getByRole("button", { name: "Pause video" }).click();
+    await video.evaluate((v: HTMLVideoElement) => { v.currentTime = 5; });
+    await first.getByRole("button", { name: "Refresh private playback" }).click();
+    await expect(first.getByRole("status").last()).toContainText("Your draft and playback position are kept");
+    await expect(video).toHaveJSProperty("paused", true);
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(5, 0);
+    await expect(video).toHaveAttribute("src", /144p\.m3u8\?fixtureGrant=144p-\d+/);
+    await settings.click();
+    await expect(choice("144p")).toBeChecked();
+    await choice("Auto").click();
+    await expect(video).toHaveAttribute("src", /master\.m3u8\?fresh=/);
+    await expect(video).toHaveJSProperty("paused", true);
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(5, 0);
+  } finally { await browser.close(); }
 });
 
 test("a refresh completing after preview disposal cannot resurrect a player or rewrite the draft", async ({ page }) => {

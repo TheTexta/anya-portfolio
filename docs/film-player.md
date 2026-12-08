@@ -10,6 +10,10 @@ Films start muted inline. Click or tap the picture to pause or resume, or use
 the Play/Pause and Unmute buttons. If the browser blocks autoplay, the viewer
 can still start playback manually.
 
+The project category (for example, **TVM Productions**) appears opposite Anya's
+name at the top of the work page. The name links home; browser Back restores the
+project selection when the visitor arrived through the index.
+
 ## Shared source
 
 `src/lib/shared-video/player.ts` and `player.css` are vendored byte-identically
@@ -36,9 +40,13 @@ video only, so another film's error does not expose the wrong message.
 ## Visual direction
 
 Experience on public film pages; Operate in the private preview. Inherit Anya's
-white reading surface and Inter controls, with the TVM Archive row's play, mute,
-fullscreen, seek and elapsed/duration hierarchy. Do not import its CRT treatment,
-scene, typography, or wider page layout.
+white reading surface and Inter controls. The order is **play/pause, playback
+settings, mute, seek, elapsed/duration, fullscreen**. On narrow films only the
+seek line wraps. The gear opens each film's quality choices. **Auto** (default)
+lets the streaming engine adapt as bandwidth changes. Manual choices are taken
+from the actual renditions in the film's master playlist; switching back to Auto
+resumes adaptation. A private URL renewal keeps the viewer's selection when
+that resolution is still available. A 360p-only master has no 720p option.
 
 The row uses black `#000000` and white `#ffffff`, square controls, a true 1px seek
 line and a 9px square thumb. Every action and seek retain at least 44px invisible
@@ -52,6 +60,7 @@ No new animation, design identity, Figma file or existing-design mutation is nee
 
 ```sh
 npm run check
+npx playwright install webkit
 npx playwright test -c tests/player/playwright.config.ts
 ```
 
@@ -59,11 +68,14 @@ The isolated browser suite runs Astro at `127.0.0.1:4338` and a player-only
 loopback fixture at `127.0.0.1:54338`; it does not use ports 4322 or 54329, live
 credentials, database mutations, upload services, or production media. It needs
 local `ffmpeg` to generate synthetic test-pattern MP4/HLS fixtures in the approved
-temporary directory, and Chrome (or `PLAYWRIGHT_CHANNEL=chromium`).
+temporary directory, Chrome (or `PLAYWRIGHT_CHANNEL=chromium`), and Playwright
+WebKit for the native-HLS check on supported platforms.
 
 Coverage: muted HLS autoplay, picture play/pause, mute/seek, multiple films and scoped errors,
 fullscreen/focus retention, mobile target/layout geometry, no-JS native fallback,
 default overlay, no-control presentation, a viewport fullscreen fallback,
-private paused/playing refresh and disposal during an in-flight refresh.
+private paused/playing refresh and disposal during an in-flight refresh. The
+two-resolution fixture verifies manual switches using decoded dimensions,
+Auto upgrades after a throttled connection recovers, and native HLS switching.
 The fallback can be verified by disabling element fullscreen in the test browser;
 this does not replace a physical iPhone Safari check.
