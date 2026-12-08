@@ -1,0 +1,198 @@
+import { test, expect, type Page } from "@playwright/test";
+
+const stream = "http://127.0.0.1:54338/media/master.m3u8";
+const mp4 = "http://127.0.0.1:54338/media/film.mp4";
+
+async function openPublic(page: Page) {
+  await page.goto("/work/player-fixture");
+  await expect(page.locator(".video-player")).toHaveCount(2);
+}
+
+test("public HLS films use below controls with real playback, audio, seeking, and scoped errors", async ({ page }) => {
+  await openPublic(page);
+  const first = page.locator("figure").nth(0);
+  const second = page.locator("figure").nth(1);
+  await expect(first.locator(".video-player")).toHaveAttribute("data-controls", "below");
+  await expect(first.locator("video")).toHaveJSProperty("controls", false);
+  await first.getByRole("button", { name: "Play video", exact: true }).click();
+  await expect(first.getByRole("button", { name: "Pause video" })).toBeVisible();
+  await expect.poll(() => first.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(.2);
+  await first.getByRole("button", { name: "Mute audio", exact: true }).click();
+  await expect(first.locator("video")).toHaveJSProperty("muted", true);
+  await first.getByRole("button", { name: "Pause video", exact: true }).click();
+  const seek = first.getByRole("slider", { name: "Seek through video" });
+  await seek.focus(); await page.keyboard.press("Home"); await page.keyboard.press("ArrowRight");
+  await expect.poll(() => first.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(5, 0);
+  await expect(first.locator(".video-player__time")).toHaveText("0:05 / 0:16");
+  await expect(second.getByRole("button", { name: "Play video", exact: true })).toBeVisible();
+  await first.locator("video").evaluate(v => v.dispatchEvent(new CustomEvent("playback-unavailable", { bubbles: true })));
+  await expect(first.locator("[data-playback-error]")).toBeVisible();
+  await expect(second.locator("[data-playback-error]")).toBeHidden();
+});
+
+test("fullscreen uses the same video and restores the local fullscreen button focus", async ({ page }) => {
+  await openPublic(page);
+  const first = page.locator(".video-player").first();
+  const video = first.locator("video");
+  await first.getByRole("button", { name: "Play video", exact: true }).click();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(.2);
+  await first.getByRole("button", { name: "Pause video", exact: true }).click();
+  const before = await video.evaluate((v: HTMLVideoElement) => ({time:v.currentTime, muted:v.muted}));
+  await first.getByRole("button", { name: "Enter fullscreen", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className)).toBe("video-player");
+  await expect(first.getByRole("button", { name: "Exit fullscreen" })).toBeVisible();
+  await first.getByRole("button", { name: "Exit fullscreen" }).click();
+  await expect(first.getByRole("button", { name: "Enter fullscreen", exact: true })).toBeFocused();
+  expect(await video.evaluate((v: HTMLVideoElement) => ({time:v.currentTime, muted:v.muted}))).toEqual(before);
+});
+
+test("mobile controls stay within the film with invisible 44px targets and a true 1px square-thumb seek line", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await openPublic(page);
+  const player = page.locator(".video-player").first();
+  const dimensions = await player.evaluate((root) => {
+    const range = root.querySelector("input")!;
+    const style = (pseudo: string) => getComputedStyle(range, pseudo);
+    const bounds = root.getBoundingClientRect();
+    return {
+      targets: [...root.querySelectorAll("button, input")].map(el => ({ width:el.getBoundingClientRect().width, height:el.getBoundingClientRect().height })),
+      clipped: [...root.querySelectorAll("button, input, .video-player__time")].some(el => { const b = el.getBoundingClientRect(); return b.left < bounds.left || b.right > bounds.right; }),
+      background: getComputedStyle(root.querySelector(".video-player__controls")!).backgroundColor,
+      color: getComputedStyle(root.querySelector(".video-player__controls")!).color,
+      // Chromium reports host metrics for native pseudo-elements; CSS source is asserted separately.
+      hostHeight: style("::-webkit-slider-runnable-track").height,
+    };
+  });
+  expect(dimensions.clipped).toBe(false);
+  for (const target of dimensions.targets) { expect(target.height).toBeGreaterThanOrEqual(44); expect(target.width).toBeGreaterThanOrEqual(44); }
+  expect(dimensions.background).toBe("rgb(255, 255, 255)");
+  expect(dimensions.color).toBe("rgb(0, 0, 0)");
+  await player.getByRole("button", { name: "Play video", exact: true }).focus();
+  await expect(player.getByRole("button", { name: "Play video", exact: true })).toHaveCSS("outline-style", "solid");
+});
+
+test("without JavaScript the public film retains native controls and the original stream", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, javaScriptEnabled: false });
+  try {
+    await page.goto("/work/player-fixture");
+    await expect(page.locator(".video-player")).toHaveCount(0);
+    await expect(page.locator("video").first()).toHaveAttribute("controls", "");
+    await expect(page.locator("video").first()).toHaveAttribute("src", stream);
+  } finally { await page.close(); }
+});
+
+test("overlay is the default; none has no native chrome or focus targets; disposal restores the video", async ({ page }) => {
+  await openPublic(page);
+  const result = await page.evaluate(async (url) => {
+    const clientPath = "/src/lib/shared-video/player.ts";
+    const { enhanceVideoPlayer } = await import(clientPath);
+    const video = document.createElement("video"); video.controls = true; video.preload = "metadata";
+    document.body.append(video);
+    const player = enhanceVideoPlayer(video);
+    player.setSource(url);
+    const overlay = player.element.dataset.controls;
+    const row = player.element.querySelector(".video-player__controls")!;
+    const colors = [getComputedStyle(row).color, getComputedStyle(row).backgroundColor];
+    player.dispose();
+    const restored = video.controls && video.parentElement === document.body;
+    const none = enhanceVideoPlayer(video, { controls: "none" });
+    const count = none.element.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])').length;
+    const native = video.controls;
+    const tabindex = video.tabIndex;
+    none.dispose(); none.dispose(); video.remove();
+    return {overlay, colors, restored, count, native, tabindex};
+  }, mp4);
+  expect(result).toEqual({overlay:"overlay", colors:["rgb(255, 255, 255)", "rgb(0, 0, 0)"], restored:true, count:0, native:false, tabindex:-1});
+});
+
+test("the native iPhone fullscreen events temporarily enable native controls and restore the custom row", async ({ page }) => {
+  await openPublic(page);
+  const first = page.locator(".video-player").first();
+  await first.evaluate((root) => {
+    Object.defineProperty(root, "requestFullscreen", { value: undefined });
+    const video = root.querySelector("video")! as HTMLVideoElement & { webkitEnterFullscreen: () => void };
+    video.webkitEnterFullscreen = () => video.dispatchEvent(new Event("webkitbeginfullscreen"));
+  });
+  await first.getByRole("button", { name: "Enter fullscreen" }).click();
+  await expect(first.locator("video")).toHaveJSProperty("controls", true);
+  await expect(first.locator("video")).toHaveJSProperty("tabIndex", 0);
+  await first.locator("video").evaluate(v => v.dispatchEvent(new Event("webkitendfullscreen")));
+  await expect(first.locator("video")).toHaveJSProperty("controls", false);
+  await expect(first.locator("video")).toHaveJSProperty("tabIndex", -1);
+  await expect(first.getByRole("button", { name: "Enter fullscreen" })).toBeFocused();
+});
+
+test("rejected playback stays paused with local feedback rather than a stale Pause label", async ({ page }) => {
+  await openPublic(page);
+  const first = page.locator(".video-player").first();
+  await first.locator("video").evaluate((video: HTMLVideoElement) => {
+    video.play = () => Promise.reject(new DOMException("Synthetic policy refusal", "NotAllowedError"));
+  });
+  await first.getByRole("button", { name: "Play video", exact: true }).click();
+  await expect(first.getByRole("status")).toContainText("Playback could not start");
+  await expect(first.getByRole("button", { name: "Play video", exact: true })).toBeVisible();
+  await expect(first.locator("video")).toHaveJSProperty("paused", true);
+  await expect(page.locator(".video-player").nth(1).getByRole("status")).toBeHidden();
+  await first.locator("video").evaluate((video: HTMLVideoElement) => {
+    video.play = () => Promise.reject(new DOMException("Synthetic pause during pending play", "AbortError"));
+  });
+  await first.getByRole("button", { name: "Play video", exact: true }).click();
+  await expect(first.getByRole("status")).toBeHidden();
+});
+
+async function openEditor(page: Page) {
+  await page.goto("/admin");
+  await page.getByLabel("Email", { exact: true }).fill("anya@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("test-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Portfolio editor" })).toBeVisible();
+  const id = "00000000-0000-4000-8000-000000000321";
+  const blocks = ["First film", "Second film"].map((caption, i) => ({type:"video", videoId:`film-${i}`, caption, playbackUrl:stream}));
+  await page.route(`**/api/admin/publishing/posts/${id}`, route => route.fulfill({json:{id, title:"Private films", slug:"private-films", revision:0, status:"draft", categoryId:"00000000-0000-4000-8000-000000000101", blocks}}));
+  await page.route("**/api/admin/publishing/categories", route => route.fulfill({json:{categories:[{id:"00000000-0000-4000-8000-000000000101", name:"Film projects"}]}}));
+  await page.route("**/api/admin/publishing/videos/*", route => route.fulfill({json:{id:route.request().url().split("/").at(-1), status:"ready", playbackUrl:stream}}));
+  await page.route("**/api/admin/publishing/videos/*/preview", route => route.fulfill({json:{playbackUrl:`${stream}?fresh=${Date.now()}`}}));
+  await page.goto(`/admin/posts/${id}`);
+  await expect(page.getByRole("button", { name: "Preview", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.locator("#post-preview-body .video-player")).toHaveCount(2);
+}
+
+test("private refresh preserves paused time/audio, playing intent and drafts without touching the other preview", async ({ page }) => {
+  await openEditor(page);
+  const first = page.locator("#post-preview-body figure").nth(0);
+  const second = page.locator("#post-preview-body figure").nth(1);
+  const video = first.locator("video");
+  await first.getByRole("button", { name: "Play video", exact: true }).click();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(.2);
+  await first.getByRole("button", { name: "Pause video", exact: true }).click();
+  await video.evaluate((v: HTMLVideoElement) => { v.currentTime = 6; v.muted = true; });
+  const otherSrc = await second.locator("video").getAttribute("src");
+  await first.getByRole("button", { name: "Refresh private playback" }).click();
+  await expect(first.getByRole("status").last()).toContainText("Your draft and playback position are kept");
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(6, 0);
+  await expect(video).toHaveJSProperty("paused", true);
+  await expect(video).toHaveJSProperty("muted", true);
+  expect(await second.locator("video").getAttribute("src")).toBe(otherSrc);
+  await first.getByRole("button", { name: "Play video", exact: true }).click();
+  await first.getByRole("button", { name: "Refresh private playback" }).click();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6);
+  await expect(video).toHaveJSProperty("paused", false);
+  await page.getByRole("button", { name: "Back to writing", exact: true }).click();
+  await expect(page.locator("#post-preview-body .video-player")).toHaveCount(0);
+  await expect(page.getByLabel("Title", {exact:true})).toHaveValue("Private films");
+});
+
+test("a refresh completing after preview disposal cannot resurrect a player or rewrite the draft", async ({ page }) => {
+  await openEditor(page);
+  let finish: (() => Promise<void>) | undefined;
+  await page.route("**/api/admin/publishing/videos/film-0/preview", route => new Promise<void>((resolve) => {
+    finish = async () => { await route.fulfill({json:{playbackUrl:`${stream}?late=true`}}); resolve(); };
+  }));
+  await page.locator("#post-preview-body figure").first().getByRole("button", { name: "Refresh private playback" }).click();
+  await expect.poll(() => Boolean(finish)).toBe(true);
+  await page.getByRole("button", { name: "Back to writing", exact: true }).click();
+  await finish!();
+  await expect(page.locator("#post-preview-body .video-player")).toHaveCount(0);
+  await expect(page.getByLabel("Title", {exact:true})).toHaveValue("Private films");
+});

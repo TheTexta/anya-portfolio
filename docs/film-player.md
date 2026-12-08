@@ -1,0 +1,63 @@
+# Film playback controls
+
+The public `/work/[slug]` films and private editor Preview use the same below-film
+black/white control row. The publication, upload and authentication paths are
+unchanged. Native `controls` remain in the initial public HTML for progressive
+fallback; enhancement replaces them only after the player stylesheet is present.
+Native HLS is preferred; other capable browsers load `hls.js` lazily.
+
+## Shared source
+
+`src/lib/shared-video/player.ts` and `player.css` are vendored byte-identically
+from `dextery-infrastructure/video/client/`. Edit the canonical files, then copy
+and verify both together. Anya's `src/lib/video-playback.ts` is the thin HLS
+adapter and CSS import, not a fork of the UI. The canonical `PLAYER.md` documents
+the API and cleanup contract.
+
+`createFilmPlayer(video, { controls })` accepts `"overlay"` (default), `"below"`,
+or `"none"`; there are no separate public/editor player implementations.
+`none` supplies no native chrome, custom controls, or video tab stop; external
+code can use `player.video.play()`, `.pause()`, `.muted` and `.currentTime`.
+Mount the video in the document before enhancing it.
+
+Private Refresh private playback keeps the original video, paused/playing intent,
+time, mute and volume. Streaming instances, old metadata handlers and late play
+promises cannot update a replacement source. Leaving Preview disposes its
+players; late private refresh responses are ignored rather than resurrecting a
+player or updating the draft. `playback-unavailable` is observed on the affected
+video only, so another film's error does not expose the wrong message.
+
+## Visual direction
+
+Experience on public film pages; Operate in the private preview. Inherit Anya's
+white reading surface and Inter controls, with the TVM Archive row's play, mute,
+fullscreen, seek and elapsed/duration hierarchy. Do not import its CRT treatment,
+scene, typography, or wider page layout.
+
+The row uses black `#000000` and white `#ffffff`, square controls, a true 1px seek
+line and a 9px square thumb. Every action and seek retain at least 44px invisible
+targets. Below is black-on-white; overlay reverses to a solid black backplate so
+bright footage never removes contrast. On narrow films, seek wraps to a full
+second row. Native buttons, visible focus, range semantics and synchronized
+action labels provide keyboard and screen-reader access without global shortcuts.
+No new animation, design identity, Figma file or existing-design mutation is needed.
+
+## Focused local checks
+
+```sh
+npm run check
+npx playwright test -c tests/player/playwright.config.ts
+```
+
+The isolated browser suite runs Astro at `127.0.0.1:4338` and a player-only
+loopback fixture at `127.0.0.1:54338`; it does not use ports 4322 or 54329, live
+credentials, database mutations, upload services, or production media. It needs
+local `ffmpeg` to generate synthetic test-pattern MP4/HLS fixtures in the approved
+temporary directory, and Chrome (or `PLAYWRIGHT_CHANNEL=chromium`).
+
+Coverage: real HLS play/pause/mute/seek, multiple films and scoped errors,
+fullscreen/focus retention, mobile target/layout geometry, no-JS native fallback,
+default overlay, no-control presentation, native iPhone fullscreen event handling,
+private paused/playing refresh and disposal during an in-flight refresh.
+Real iPhone Safari video fullscreen still needs device acceptance; desktop
+synthetic events verify event-state handling, not the iOS system player itself.

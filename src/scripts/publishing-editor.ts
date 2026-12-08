@@ -3,7 +3,7 @@ import {
 } from "@blocknote/core";
 import { SuggestionMenu } from "@blocknote/core/extensions";
 import "@blocknote/core/style.css";
-import { attachVideoPlayback } from "../lib/video-playback";
+import { createFilmPlayer } from "../lib/video-playback";
 import { message, requestPublishing, safeLink, type WorkBlock, type WorkCategory, type WorkPost } from "./publishing-api";
 import { fromBodyBlocks, textToInline, toBodyBlocks, type BodyBlock } from "./publishing-blocks";
 import { VideoUploads, videoContentType, type VideoState } from "./publishing-videos";
@@ -539,46 +539,38 @@ function initialize(root: HTMLElement) {
     const note = document.createElement("p"); note.className = "mt-3 text-sm leading-relaxed"; note.setAttribute("role", "status");
     const renew = document.createElement("button"); renew.type = "button"; renew.className = "publishing-button mt-3";
     renew.textContent = "Refresh private playback"; renew.setAttribute("aria-label", `Refresh private playback${block.caption ? `: ${block.caption}` : ""}`);
-    let cleanup: (() => void) | undefined;
-    let restore: (() => void) | undefined;
+    figure.append(video);
+    const player = createFilmPlayer(video, { controls: "below" });
+    let disposed = false;
     let hasSource = false;
     function setSource(playbackUrl: string, posterUrl?: string, preserve = false) {
-      const time = preserve ? video.currentTime : 0;
-      const resume = preserve && !video.paused;
-      if (restore) video.removeEventListener("loadedmetadata", restore);
-      cleanup?.();
-      if (posterUrl) video.poster = posterUrl;
-      video.hidden = false; hasSource = true;
-      restore = () => {
-        if (time > 0) video.currentTime = Number.isFinite(video.duration) ? Math.min(time, Math.max(0, video.duration - .05)) : time;
-        if (resume) void video.play().catch(() => { note.textContent = "Private playback refreshed. Press Play to continue."; });
-      };
-      video.addEventListener("loadedmetadata", restore, { once: true });
-      cleanup = attachVideoPlayback(video, playbackUrl);
-      if (resume) void video.play().catch(() => { /* The metadata callback resumes once the new stream is attached. */ });
+      player.element.hidden = false; hasSource = true;
+      player.setSource(playbackUrl, { preserve, poster: posterUrl || "" });
       note.textContent = preserve ? "Private playback refreshed. Your draft and playback position are kept." : "";
     }
-    video.addEventListener("playback-unavailable", () => {
+    const unavailable = () => {
       note.textContent = "Private playback may have expired. Choose Refresh private playback to continue without reloading or losing your draft.";
-    });
+    };
+    video.addEventListener("playback-unavailable", unavailable);
     renew.addEventListener("click", async () => {
       renew.disabled = true; note.textContent = "Refreshing private playback…";
       try {
         const fresh = await requestPublishing<{ playbackUrl: string; posterUrl?: string }>(`/videos/${encodeURIComponent(block.videoId)}/preview`);
+        if (disposed) return;
         const current = editor.document.find((item) => item.type === "video" && item.props.videoId === block.videoId);
         if (current) editor.updateBlock(current.id, { type: "video", props: { playbackUrl: fresh.playbackUrl, posterUrl: fresh.posterUrl || "" } });
         setSource(fresh.playbackUrl, fresh.posterUrl, true);
-      } catch (error) { note.textContent = `${message(error)} Check the processing status below, then try Refresh private playback again.`; }
-      finally { renew.disabled = false; }
+      } catch (error) { if (!disposed) note.textContent = `${message(error)} Check the processing status below, then try Refresh private playback again.`; }
+      finally { if (!disposed) renew.disabled = false; }
     });
     if (block.playbackUrl) setSource(block.playbackUrl, block.posterUrl);
-    else { video.hidden = true; note.textContent = "Video is uploading or processing. When it is ready, choose Refresh private playback."; }
+    else { player.element.hidden = true; note.textContent = "Video is uploading or processing. When it is ready, choose Refresh private playback."; }
     previewVideoUpdates.set(block.videoId, (state) => {
       // Background processing checks never rebuild or reset an already playing preview.
       if (!hasSource && state.playbackUrl) setSource(state.playbackUrl, state.posterUrl);
     });
-    figure.append(video, note, renew);
-    previewCleanups.push(() => { if (restore) video.removeEventListener("loadedmetadata", restore); cleanup?.(); });
+    figure.append(player.element, note, renew);
+    previewCleanups.push(() => { disposed = true; video.removeEventListener("playback-unavailable", unavailable); player.dispose(); });
   }
   function renderPreview() {
     clearPreview();
@@ -598,12 +590,12 @@ function initialize(root: HTMLElement) {
         body.append(element);
       } else {
         const figure = document.createElement("figure");
+        body.append(figure);
         if (block.type === "image") {
           if (block.url) { const image = document.createElement("img"); image.src = block.url; image.alt = block.alt; figure.append(image); }
           else { const note = document.createElement("p"); note.textContent = "Image attached. Preview is temporarily unavailable."; figure.append(note); }
         } else videoPreview(block, figure);
         if (block.caption) { const caption = document.createElement("figcaption"); caption.textContent = block.caption; figure.append(caption); }
-        body.append(figure);
       }
     }
   }
