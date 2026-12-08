@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fromBodyBlocks, inlineToText, textToInline, toBodyBlocks } from "../src/scripts/publishing-blocks";
 import { safeLink, type WorkBlock } from "../src/scripts/publishing-api";
-import { fingerprintVideo, sameVideoFile } from "../src/scripts/publishing-videos";
+import { fingerprintVideo, sameVideoFile, videoContentType } from "../src/scripts/publishing-videos";
 import { transferVideo, type MultipartVideoState } from "../src/lib/shared-video/upload";
 
 test("BlockNote adapters round-trip ordered text, UTF-16 links, and media metadata", () => {
@@ -55,6 +55,26 @@ test("video resumption verifies sampled bytes as well as file metadata", async (
   assert.equal(await fingerprintVideo(first), await fingerprintVideo(matching));
   assert.notEqual(await fingerprintVideo(first), await fingerprintVideo(changed));
   assert.match(await fingerprintVideo(first), /^sha256:[a-f0-9]{64}$/);
+});
+
+test("the video picker normalizes known MIME aliases and generic originals against its policy", () => {
+  const policy = ["video/mp4", "video/quicktime", "video/x-matroska", "video/webm"];
+  for (const [name, type, expected] of [
+    ["film.MOV", "", "video/quicktime"],
+    ["film.mov", "application/octet-stream", "video/quicktime"],
+    ["film.m4v", "video/x-m4v", "video/mp4"],
+    ["film.mkv", "binary/octet-stream", "video/x-matroska"],
+    ["film.mkv", "video/mkv", "video/x-matroska"],
+    ["film.webm", "video/webm", "video/webm"],
+    ["film.mp4", "image/png", undefined],
+    ["film.mov", "text/plain", undefined],
+    ["film.unknown", "", undefined],
+  ] as const) assert.equal(videoContentType({ name, type }, policy), expected, `${name}: ${type}`);
+  assert.equal(videoContentType({ name: "film.mov", type: "" }, ["video/mp4"]), undefined);
+  const original = new File(["original"], "film.m4v", { type: "video/x-m4v", lastModified: 42 });
+  assert.equal(videoContentType(original, policy), "video/mp4");
+  assert.equal(original.type, "video/x-m4v");
+  assert.equal(original.lastModified, 42);
 });
 
 test("shared multipart transfer resumes confirmed parts, retries fresh URLs, and completes without ETags", async () => {

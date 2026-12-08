@@ -1,8 +1,24 @@
 import { message, requestPublishing } from "./publishing-api";
 import { fingerprintVideo, sameVideoFile, transferVideo, videoFileIdentity as identity,
-  type MultipartVideoState as VideoState, type VideoFileIdentity as FileIdentity } from "../lib/shared-video/upload";
+  type MultipartVideoState, type VideoFileIdentity as FileIdentity } from "../lib/shared-video/upload";
 export { fingerprintVideo, sameVideoFile } from "../lib/shared-video/upload";
-export type { MultipartVideoState as VideoState } from "../lib/shared-video/upload";
+export type VideoState = MultipartVideoState & { retryable?: boolean };
+
+/** Normalize browser MIME aliases without changing the original's recovery identity. */
+export function videoContentType(file: Pick<File, "name" | "type">, allowed: readonly string[]): string | undefined {
+  const types: Record<string, string> = {
+    mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska",
+  };
+  const aliases: Record<string, string> = {
+    "video/x-m4v": "video/mp4", "video/m4v": "video/mp4", "video/x-quicktime": "video/quicktime",
+    "video/mov": "video/quicktime", "video/mkv": "video/x-matroska",
+  };
+  const reported = file.type.toLowerCase();
+  const generic = !reported || reported === "application/octet-stream" || reported === "binary/octet-stream";
+  const canonical = generic ? types[file.name.split(".").at(-1)?.toLowerCase() || ""] : aliases[reported] || reported;
+  return canonical && allowed.includes(canonical) ? canonical : undefined;
+}
+
 interface VideoJob {
   id: string;
   postId: string;
@@ -10,11 +26,13 @@ interface VideoJob {
   status: VideoState["status"];
   progress: number;
   error?: string;
+  retryable?: boolean;
   pendingAttachment?: boolean;
   pendingCreation?: boolean;
   detached?: boolean;
   fingerprint?: string;
   idempotencyKey?: string;
+  contentType?: string;
 }
 export class VideoUploads {
   private jobs: VideoJob[] = [];
@@ -60,7 +78,7 @@ export class VideoUploads {
     await Promise.allSettled(this.jobs.filter((job) => !job.pendingCreation && !this.active.has(job.id)).map(async (job) => {
       try {
         const state = await requestPublishing<VideoState>(`/videos/${encodeURIComponent(job.id)}`);
-        job.status = state.status; job.error = state.error;
+        job.status = state.status; job.error = state.error; job.retryable = state.retryable;
         if (state.status === "ready" || state.status === "published") {
           const preview = await requestPublishing<{ playbackUrl: string; posterUrl?: string }>(`/videos/${encodeURIComponent(job.id)}/preview`);
           this.onVideo({ ...state, ...preview });
@@ -77,7 +95,7 @@ export class VideoUploads {
     this.persist(); this.render();
   }
 
-  async upload(file: File, resumeId?: string) {
+  async upload(file: File, resumeId?: string, options: { contentType?: string; onAttach?: (id: string) => void } = {}) {
     if (!file.size || !(file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name))) {
       throw new Error("Choose an original video file, such as MP4, MOV, or WebM.");
     }
@@ -91,11 +109,12 @@ export class VideoUploads {
     if (!job) {
       const idempotencyKey = crypto.randomUUID();
       job = { id: `pending-${idempotencyKey}`, postId: this.postId, file: identity(file), status: "uploading", progress: 0,
-        pendingCreation: true, fingerprint, idempotencyKey };
+        pendingCreation: true, fingerprint, idempotencyKey, contentType: options.contentType };
       this.jobs.push(job);
       // Persist the retry key BEFORE creation; a lost response must not create a duplicate upload.
       this.persist();
     }
+    if (job.pendingCreation && !job.contentType) job.contentType = options.contentType;
     const current = job;
     const controller = new AbortController();
     this.transfers.set(current.id, controller);
@@ -108,7 +127,7 @@ export class VideoUploads {
         current.id = created.id; current.pendingCreation = false; current.pendingAttachment = !current.detached;
         this.active.add(current.id); this.transfers.set(current.id, controller);
         this.persist();
-        if (!current.detached) this.onAttach(current.id);
+        if (!current.detached) (options.onAttach || this.onAttach)(current.id);
       }
       const state = await transferVideo({
         file, videoId: current.id, signal: controller.signal,
@@ -132,7 +151,7 @@ export class VideoUploads {
   private createJob(job: VideoJob) {
     this.persist(true);
     return requestPublishing<{ id: string }>("/videos", "POST", {
-      filename: job.file.name, size: job.file.size, contentType: job.file.type || "video/mp4",
+      filename: job.file.name, size: job.file.size, contentType: job.contentType || job.file.type || "video/mp4",
       fingerprint: job.fingerprint, idempotencyKey: job.idempotencyKey,
     });
   }
@@ -195,18 +214,18 @@ export class VideoUploads {
       const title = document.createElement("p"); title.className = "break-words text-sm font-medium"; title.textContent = job.file.name;
       const status = document.createElement("p"); status.className = "mt-2 text-sm leading-relaxed"; status.setAttribute("role", "status");
       status.dataset.progress = "";
-      status.textContent = job.pendingCreation ? "Upload creation is not confirmed. Reselect the original to safely resume with the saved creation key."
+      status.textContent = job.pendingCreation ? this.active.has(job.id) ? "Starting upload…" : "Upload not confirmed. Reselect the original to resume safely."
         : job.status === "uploading" ? this.active.has(job.id) ? `Uploading original — ${job.progress}%` : "Upload interrupted. Reselect the same original to resume."
-        : job.status === "processing" ? "Processing video. You can keep writing and save your draft."
-          : job.status === "failed" ? "Video processing failed. Retry processing the retained original, or upload a replacement."
-            : "Ready for playback and publication.";
+         : job.status === "processing" ? "Processing…"
+           : job.status === "failed" ? "Processing failed."
+             : "Ready";
       row.append(title, status);
-      if (job.detached) { const note = document.createElement("p"); note.className = "mt-2 text-sm"; note.textContent = "Removed from this draft. This upload will not be added again automatically."; row.append(note); }
-      if (job.error) { const error = document.createElement("p"); error.className = "mt-2 text-sm leading-relaxed"; error.textContent = job.error; row.append(error); }
+      if (job.detached) { const note = document.createElement("p"); note.className = "mt-2 text-sm"; note.textContent = "Removed from this draft."; row.append(note); }
+      if (job.error) { const error = document.createElement("p"); error.className = "mt-2 text-sm leading-relaxed"; error.setAttribute("role", "alert"); error.textContent = job.error; row.append(error); }
       const progress = document.createElement("progress"); progress.max = 100; progress.value = job.progress;
       progress.className = "mt-3"; progress.setAttribute("aria-label", `Upload progress for ${job.file.name}`);
       progress.hidden = !this.active.has(job.id); row.append(progress);
-      if (!this.active.has(job.id) && (job.status === "uploading" || job.status === "failed" || job.error)) {
+      if (job.retryable !== false && !this.active.has(job.id) && (job.status === "uploading" || job.status === "failed" || job.error)) {
         const retry = document.createElement("button"); retry.type = "button"; retry.className = "publishing-button mt-3";
         retry.textContent = job.status === "uploading" ? "Reselect original to resume" : job.status === "failed" ? "Retry processing" : "Check status again";
         retry.addEventListener("click", () => job.status === "uploading" ? this.onReselect(job.id)

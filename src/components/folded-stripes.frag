@@ -37,7 +37,7 @@ vec2 pullInk(vec2 uv, vec2 centre, vec2 radii, float turn) {
 }
 
 #ifdef DISC_FINISH
-vec3 discFinish(vec3 ink, float level, float lettering, float hover) {
+vec3 discHighlight(vec3 ink, float level, float hover) {
   // Concentric tracks extend from a hub just outside the print. Use paper
   // proportions so they remain circular when the viewport crops the sheet.
   vec2 radial = (vUv - vec2(-0.16, 0.30 + 0.09*uFoldSeed.y)) * vec2(682.0/1200.0, 1.0);
@@ -46,16 +46,15 @@ vec3 discFinish(vec3 ink, float level, float lettering, float hover) {
   float resolved = 1.0 - smoothstep(0.22, 0.5, fwidth(track));
   float grooves = resolved * cos(TAU*track);
 
-  // The marbling bends the reflection; the lettering catches it at a different angle.
+  // The marbling bends one reflection shared by the paper and its palette negative.
   float tilt = 0.54 + 0.32*sin(6.7*level) + 0.19*sin(0.24*uTime + uFoldSeed.x)
-             + 0.12*hover + 0.46*lettering;
+             + 0.12*hover;
   float sweep = dot(radial/radius, vec2(-sin(tilt), cos(tilt)));
   // Only pale ink catches the light. Keep the colour split within the glint.
   float brightness = dot(ink, vec3(0.2126, 0.7152, 0.0722));
   float highlight = smoothstep(0.37, 0.49, brightness);
   vec3 offset = (sweep - vec3(0.018, 0.0, -0.018)) / 0.045;
-  vec3 glint = exp(-offset*offset) * highlight * (0.58 + 0.025*grooves);
-  return mix(ink, vec3(1.0, 0.98, 1.0), glint);
+  return exp(-offset*offset) * highlight * (0.58 + 0.025*grooves);
 }
 #endif
 
@@ -88,12 +87,23 @@ vec3 marbledInk(float hover) {
   vec3 ink = mix(mix(violet, red, pool), rose, blush);
   ink = mix(ink, red, lip);
   vec3 negative = mix(mix(rose, violet, pool), red, blush);
-  float lettering = glyphCoverage();
-  vec3 print = mix(mix(ink, indigo, vein), mix(negative, rose, vein), lettering);
 
 #ifdef DISC_FINISH
-  print = discFinish(print, level, lettering, hover);
+  // Remap every paper pigment, including the red lip (red → violet).
+  // C keeps its original palette; D's negative follows the complete ink field.
+  negative = mix(negative, violet, lip);
 #endif
+  ink = mix(ink, indigo, vein);
+  negative = mix(negative, rose, vein);
+#ifdef DISC_FINISH
+  // Derive the light from the unmasked paper, never from the glyph's remapped
+  // brightness. The same colour split, tracks and sweep continue through letters.
+  vec3 glint = discHighlight(ink, level, hover);
+  ink = mix(ink, vec3(1.0, 0.98, 1.0), glint);
+  // The pearly stop also has a palette negative, so the brightest glint stays ink.
+  negative = mix(negative, indigo, glint);
+#endif
+  vec3 print = mix(ink, negative, glyphCoverage());
   // Fixed to the paper rather than the moving dye so the grain never flickers.
   vec2 paper = floor(vUv * vec2(682.0, 1200.0));
   float grain = fract(52.9829189 * fract(dot(paper, vec2(0.06711056, 0.00583715)))) - 0.5;

@@ -1,11 +1,12 @@
 import {
-  BlockNoteEditor, BlockNoteSchema, createBlockSpec, createHeadingBlockSpec, createParagraphBlockSpec,
+  BlockNoteEditor, BlockNoteSchema, createBlockSpec, createHeadingBlockSpec, createParagraphBlockSpec, filterSuggestionItems,
 } from "@blocknote/core";
+import { SuggestionMenu } from "@blocknote/core/extensions";
 import "@blocknote/core/style.css";
 import { attachVideoPlayback } from "../lib/video-playback";
 import { message, requestPublishing, safeLink, type WorkBlock, type WorkCategory, type WorkPost } from "./publishing-api";
 import { fromBodyBlocks, textToInline, toBodyBlocks, type BodyBlock } from "./publishing-blocks";
-import { VideoUploads, type VideoState } from "./publishing-videos";
+import { VideoUploads, videoContentType, type VideoState } from "./publishing-videos";
 
 const imageSpec = createBlockSpec({
   type: "image",
@@ -19,7 +20,7 @@ const imageSpec = createBlockSpec({
     if (block.props.url) {
       const image = document.createElement("img"); image.src = block.props.url; image.alt = block.props.alt; figure.append(image);
     } else {
-      const missing = document.createElement("p"); missing.textContent = "Image attached. Preview will be available when the image service responds."; figure.append(missing);
+      const missing = document.createElement("p"); missing.textContent = "Image preview unavailable."; figure.append(missing);
     }
     if (block.props.caption) { const caption = document.createElement("figcaption"); caption.textContent = block.props.caption; figure.append(caption); }
     const select = () => editor.setTextCursorPosition(block.id);
@@ -39,7 +40,7 @@ const videoSpec = createBlockSpec({
       const poster = document.createElement("img"); poster.src = block.props.posterUrl; poster.alt = ""; figure.append(poster);
     }
     const label = document.createElement("p"); label.className = "text-sm";
-    label.textContent = block.props.playbackUrl ? "Video ready — choose Preview to play." : "Original video attached — upload and processing status below.";
+    label.textContent = "Video";
     figure.append(label);
     if (block.props.caption) { const caption = document.createElement("figcaption"); caption.textContent = block.props.caption; figure.append(caption); }
     const select = () => editor.setTextCursorPosition(block.id);
@@ -58,6 +59,8 @@ const schema = BlockNoteSchema.create({
 });
 type BodyEditor = BlockNoteEditor<typeof schema.blockSchema, typeof schema.inlineContentSchema, typeof schema.styleSchema>;
 type PartialBodyBlock = Parameters<BodyEditor["insertBlocks"]>[0][number];
+type InsertionPoint = { id: string; replaceEmpty: boolean };
+type VideoPolicy = { maxBytes: number; contentTypes: string[]; maxDurationSeconds?: number };
 
 const root = document.getElementById("publishing-editor");
 if (root) initialize(root);
@@ -87,9 +90,13 @@ function initialize(root: HTMLElement) {
   let mediaBlockId: string | undefined;
   let previewCleanups: (() => void)[] = [];
   let previewVideoUpdates = new Map<string, (state: Pick<VideoState, "playbackUrl" | "posterUrl">) => void>();
-  let videoPolicy: { maxBytes: number; contentTypes: string[] } | undefined;
+  let videoPolicy: VideoPolicy | undefined;
   let mediaPanelRequest = 0;
-  let lastMessage = "Draft saved. Publish when you’re ready.";
+  let mediaInsertion: InsertionPoint | undefined;
+  let lastMessage = "";
+  let successMessage = false;
+  let closeCommands = () => {};
+  let destroyCommands = () => {};
   let linkSelection: ReturnType<BodyEditor["prosemirrorState"]["selection"]["getBookmark"]> | undefined;
   let linkDocument: BodyEditor["prosemirrorState"]["doc"] | undefined;
   let attachedVideoIds = new Set<string>();
@@ -102,6 +109,12 @@ function initialize(root: HTMLElement) {
     },
     (videoId) => openMedia("video", videoId), refresh);
 
+  function showStatus(value: string) {
+    lastMessage = value; successMessage = false; status.textContent = value; status.hidden = !value;
+  }
+  function mediaStatus(value: string) {
+    const element = get("media-upload-status"); element.textContent = value; element.hidden = !value;
+  }
   function bodyBlocks() {
     return fromBodyBlocks(editor.document as BodyBlock[]).filter((block) => !(block.type === "paragraph" || block.type === "heading") || block.text.trim());
   }
@@ -138,9 +151,8 @@ function initialize(root: HTMLElement) {
     title.disabled = busy; category.disabled = busy;
     editor.isEditable = !busy;
     get("post-state").textContent = `${post.status === "published" ? "Published" : "Draft"}${changed ? " · Unsaved changes" : " · Saved"}`;
-    status.textContent = busy ? "Saving your changes…" : !category.value ? "Choose a category before saving or publishing this post."
-      : changed ? "Unsaved changes. Save your draft to keep them private."
-      : lastMessage;
+    const feedback = busy ? "Saving…" : (changed && successMessage ? "" : lastMessage) || (!category.value ? "Choose a category to save or publish." : "");
+    status.textContent = feedback; status.hidden = !feedback;
     get("body-toolbar").querySelectorAll<HTMLButtonElement>("button").forEach((button) => {
       button.disabled = busy || (imageUploading && (button.id === "block-image" || button.id === "block-video"));
     });
@@ -188,9 +200,108 @@ function initialize(root: HTMLElement) {
     editor.setTextCursorPosition(inserted.id, "end"); editor.focus(); refresh();
     return inserted;
   }
+  function insertionPoint(replaceEmpty = false): InsertionPoint {
+    return { id: editor.getTextCursorPosition().block.id, replaceEmpty };
+  }
+  function insertMedia(block: PartialBodyBlock, point: InsertionPoint) {
+    const anchor = editor.getBlock(point.id);
+    if (!anchor) throw new Error("The insertion block was removed. Choose Add image or Add video again at the new position.");
+    // A slash-only paragraph becomes the media block; never leave its empty query block behind.
+    const replace = point.replaceEmpty && (anchor.type === "paragraph" || anchor.type === "heading")
+      && !anchor.content.length && !anchor.children.length;
+    const inserted = replace
+      ? editor.replaceBlocks([anchor.id], [{ ...block, id: anchor.id }]).insertedBlocks[0]!
+      : editor.insertBlocks([block], anchor.id, "after")[0]!;
+    refresh();
+    return inserted;
+  }
+  function installCommands() {
+    const suggestions = editor.getExtension(SuggestionMenu)!;
+    const menu = get("block-command-menu");
+    const input = editor.domElement!;
+    const commands = [
+      { title: "Paragraph", type: "paragraph", aliases: ["text"] },
+      { title: "Heading (H2)", type: "heading", aliases: ["heading", "h2"] },
+      { title: "Image", type: "image", aliases: ["photo", "picture"] },
+      { title: "Video", type: "video", aliases: ["film"] },
+    ] as const;
+    let items = [...commands] as (typeof commands)[number][];
+    let active = 0;
+    let query = "";
+    function highlight() {
+      menu.querySelectorAll("button").forEach((button, index) => button.setAttribute("aria-selected", String(index === active)));
+      if (items.length) input.setAttribute("aria-activedescendant", `block-command-${items[active]!.type}`);
+      else input.removeAttribute("aria-activedescendant");
+    }
+    function position() {
+      const state = suggestions.store.state;
+      if (!state?.show || menu.hidden) return;
+      const viewportHeight = window.visualViewport?.height || innerHeight;
+      const below = state.referencePos.bottom + 6;
+      menu.style.left = `${Math.max(8, Math.min(state.referencePos.left, innerWidth - menu.offsetWidth - 8))}px`;
+      menu.style.top = `${Math.max(8, below + menu.offsetHeight <= viewportHeight - 8 ? below : state.referencePos.top - menu.offsetHeight - 6)}px`;
+    }
+    closeCommands = () => {
+      suggestions.closeMenu(); menu.hidden = true;
+      input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
+    };
+    function choose(index: number) {
+      const command = items[index];
+      if (!command || busy || (imageUploading && (command.type === "image" || command.type === "video"))) return;
+      const point = insertionPoint(true);
+      // BlockNote 0.57 clearQuery dispatches its own TipTap chain; do not nest it in transact.
+      suggestions.clearQuery(); closeCommands();
+      if (command.type === "paragraph" || command.type === "heading") {
+        editor.updateBlock(point.id, command.type === "heading" ? { type: "heading", props: { level: 2 } } : { type: "paragraph" });
+        editor.setTextCursorPosition(point.id, "end");
+      }
+      if (command.type === "image" || command.type === "video") void openMedia(command.type, undefined, point);
+      else editor.focus();
+    }
+    suggestions.addSuggestionMenu({
+      triggerCharacter: "/",
+      shouldOpen: () => ready && !busy && ["paragraph", "heading"].includes(editor.getTextCursorPosition().block.type),
+    });
+    input.setAttribute("aria-controls", menu.id); input.setAttribute("aria-haspopup", "listbox");
+    input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-expanded", "false");
+    const unsubscribe = suggestions.store.subscribe(({ currentVal: state }) => {
+      if (!state?.show || state.triggerCharacter !== "/" || busy) {
+        menu.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); return;
+      }
+      if (menu.hidden || query !== state.query) active = 0;
+      query = state.query; items = filterSuggestionItems([...commands], query.trim());
+      menu.replaceChildren();
+      items.forEach((command, index) => {
+        const option = document.createElement("button"); option.type = "button"; option.tabIndex = -1;
+        option.id = `block-command-${command.type}`; option.setAttribute("role", "option"); option.textContent = command.title;
+        option.disabled = imageUploading && (command.type === "image" || command.type === "video");
+        option.addEventListener("click", () => choose(index)); menu.append(option);
+      });
+      if (!items.length) { const note = document.createElement("p"); note.setAttribute("role", "status"); note.textContent = "No matching blocks"; menu.append(note); }
+      menu.hidden = false; input.setAttribute("aria-expanded", "true"); highlight(); position();
+    });
+    menu.addEventListener("pointerdown", (event) => event.preventDefault());
+    get("post-body").addEventListener("keydown", (event) => {
+      if (menu.hidden || event.isComposing) return;
+      if (event.key === "Tab") { closeCommands(); return; }
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeCommands(); return; }
+      if (!items.length) return;
+      if (["ArrowDown", "ArrowUp", "Home", "End", "Enter"].includes(event.key)) {
+        event.preventDefault(); event.stopPropagation();
+        if (event.key === "Enter") choose(active);
+        else {
+          active = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+            : (active + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+          highlight(); menu.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+        }
+      }
+    }, true);
+    window.addEventListener("resize", position);
+    destroyCommands = () => { unsubscribe(); window.removeEventListener("resize", position); suggestions.removeSuggestionMenu("/"); };
+  }
   async function load() {
     get("post-retry").hidden = true;
-    status.textContent = "Loading your draft…";
+    showStatus("Loading draft…");
     try {
       const [postResult, categoryResult] = await Promise.all([
         requestPublishing<WorkPost>(path), requestPublishing<{ categories: WorkCategory[] }>("/categories"),
@@ -202,16 +313,17 @@ function initialize(root: HTMLElement) {
       editor = BlockNoteEditor.create({
         schema,
         initialContent: (post.blocks.length ? toBodyBlocks(post.blocks) : [{ type: "paragraph", content: [] }]) as PartialBodyBlock[],
-        domAttributes: { editor: { role: "textbox", "aria-label": "Post body", "aria-multiline": "true", spellcheck: "true" } },
+        domAttributes: { editor: { role: "textbox", "aria-label": "Post body", "aria-describedby": "body-help", "aria-multiline": "true", spellcheck: "true" } },
         linkOptions: { isValidLink: (href: string) => Boolean(safeLink(href)) },
         pasteHandler: ({ event, defaultPasteHandler }) => {
-          if (event.clipboardData?.files.length) { status.textContent = "Use Add image or Add video to upload a file."; return true; }
+          if (event.clipboardData?.files.length) { showStatus("Use Add image or Add video to upload a file."); return true; }
           return defaultPasteHandler({ prioritizeMarkdownOverHTML: false, plainTextAsMarkdown: false });
         },
       });
       editor.mount(get("post-body"));
-      ["body-toolbar", "block-controls", "media-details", "post-link-form", "media-upload-panel"].forEach((name) => editor.registerPortalElement(get(name)));
+      ["body-toolbar", "block-controls", "media-details", "post-link-form", "media-upload-panel", "block-command-menu"].forEach((name) => editor.registerPortalElement(get(name)));
       ready = true; saved = JSON.stringify(payload());
+      installCommands();
       editor.onChange(() => refresh()); editor.onSelectionChange(() => updateSelection());
       for (const block of post.blocks) if (block.type === "video") videos.track(block.videoId);
       for (const job of videos.recovered) {
@@ -219,20 +331,18 @@ function initialize(root: HTMLElement) {
           insert({ type: "video", props: { videoId: job.id } });
         }
       }
-      lastMessage = post.status === "published"
-        ? "Published. Save edits privately, then choose Update published post to make them live."
-        : "Draft saved. It is private until you publish.";
+      lastMessage = videos.recovered.length ? "Recovered video upload. Save draft to keep it." : "";
       get("post-writing").hidden = false; refresh();
       void videos.refresh();
-    } catch (error) { status.textContent = message(error); get("post-retry").hidden = false; }
+    } catch (error) { showStatus(message(error)); get("post-retry").hidden = false; }
   }
   async function saveDraft(): Promise<boolean> {
     if (!dirty()) return true;
     const value = payload();
-    if (!value.title) { status.textContent = "Add a title before saving."; title.focus(); return false; }
-    if (!value.categoryId) { status.textContent = "Choose a category before saving your draft."; category.focus(); return false; }
+    if (!value.title) { showStatus("Add a title before saving."); title.focus(); return false; }
+    if (!value.categoryId) { showStatus("Choose a category before saving your draft."); category.focus(); return false; }
     if (value.blocks.some((block) => block.type === "image" && !block.alt.trim())) {
-      status.textContent = "Add an image description to every image before saving."; return false;
+      showStatus("Add an image description to every image before saving."); return false;
     }
     busy = true; refresh();
     try {
@@ -240,33 +350,36 @@ function initialize(root: HTMLElement) {
       post.revision = result.revision; post.title = value.title; post.categoryId = value.categoryId; post.blocks = value.blocks;
       saved = JSON.stringify(value);
       videos.draftSaved();
-      lastMessage = post.status === "published" ? "Draft changes saved. Update the published post when you’re ready." : "Draft saved. It is private until you publish.";
+      lastMessage = post.status === "published" ? "Draft saved. Published version unchanged." : "Draft saved. Not published.";
+      successMessage = true;
       busy = false; refresh(); return true;
-    } catch (error) { busy = false; refresh(); status.textContent = message(error); return false; }
+    } catch (error) { busy = false; showStatus(message(error)); refresh(); return false; }
   }
   saveButton.addEventListener("click", () => { if (!busy && !imageUploading) void saveDraft(); });
   publishButton.addEventListener("click", async () => {
     if (busy || !canPublish()) return;
     const missingAlt = payload().blocks.some((block) => block.type === "image" && !block.alt.trim());
-    if (missingAlt) { status.textContent = "Add an image description to every image before publishing."; return; }
+    if (missingAlt) { showStatus("Add an image description to every image before publishing."); return; }
     if (!(await saveDraft())) return;
-    busy = true; refresh(); status.textContent = "Publishing your saved post…";
+    busy = true; closeCommands(); refresh(); showStatus("Publishing…");
     try {
       const result = await requestPublishing<{ revision: number }>(`${path}/publish`, "POST", { revision: post.revision });
       post.revision = result.revision; post.status = "published";
-      lastMessage = "Published. Your post is live on the site.";
+      lastMessage = "Published.";
+      successMessage = true;
       busy = false; refresh();
-    } catch (error) { busy = false; refresh(); status.textContent = message(error); }
+    } catch (error) { busy = false; showStatus(message(error)); refresh(); }
   });
   unpublishButton.addEventListener("click", async () => {
     if (busy || !window.confirm("Unpublish this post? It will disappear from the public site, but your draft and media will be kept.")) return;
-    busy = true; refresh(); status.textContent = "Unpublishing your post…";
+    busy = true; closeCommands(); refresh(); showStatus("Unpublishing…");
     try {
       const result = await requestPublishing<{ revision: number }>(`${path}/unpublish`, "POST", { revision: post.revision });
       post.revision = result.revision; post.status = "draft";
-      lastMessage = "Unpublished. Your draft and media are still here.";
+      lastMessage = "Unpublished. Draft kept.";
+      successMessage = true;
       busy = false; refresh();
-    } catch (error) { busy = false; refresh(); status.textContent = message(error); }
+    } catch (error) { busy = false; showStatus(message(error)); refresh(); }
   });
   title.addEventListener("input", refresh); category.addEventListener("change", refresh);
   get("post-retry").addEventListener("click", () => void load());
@@ -295,21 +408,21 @@ function initialize(root: HTMLElement) {
     if (block?.type === "image" || block?.type === "video") editor.updateBlock(mediaBlockId, { type: block.type, props: { caption: get<HTMLTextAreaElement>("media-caption").value } });
   });
   get("post-body").addEventListener("drop", (event) => {
-    if (event.dataTransfer?.files.length) { event.preventDefault(); event.stopPropagation(); status.textContent = "Use Add image or Add video to upload a file."; }
+    if (event.dataTransfer?.files.length) { event.preventDefault(); event.stopPropagation(); showStatus("Use Add image or Add video to upload a file."); }
   }, true);
   // Tab moves to the next actual control instead of silently indenting an ordered body.
   get("post-body").addEventListener("keydown", (event) => { if (event.key === "Tab") event.stopPropagation(); }, true);
   get("block-link").addEventListener("click", () => {
     const selection = editor.prosemirrorState.selection;
     const existing = editor.getSelectedLinkUrl();
-    if (selection.empty && !existing) { status.textContent = "Select the words you want to link, then choose Add or edit link."; editor.focus(); return; }
+    if (selection.empty && !existing) { showStatus("Select the words to link first."); editor.focus(); return; }
     linkSelection = selection.getBookmark(); linkDocument = editor.prosemirrorState.doc;
     get<HTMLInputElement>("post-link-url").value = existing || "";
     get("post-link-form").hidden = false; get<HTMLInputElement>("post-link-url").focus();
   });
   function restoreLinkSelection() {
     if (!linkSelection || !linkDocument?.eq(editor.prosemirrorState.doc)) {
-      status.textContent = "The text changed while editing this link. Select the words and try again."; return false;
+      showStatus("The text changed. Select the words and try again."); return false;
     }
     editor.prosemirrorView.dispatch(editor.prosemirrorState.tr.setSelection(linkSelection.resolve(editor.prosemirrorState.doc)));
     return true;
@@ -317,7 +430,7 @@ function initialize(root: HTMLElement) {
   get<HTMLFormElement>("post-link-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const value = get<HTMLInputElement>("post-link-url").value.trim();
-    if (!safeLink(value)) { status.textContent = "Use a full https:// or http:// link without credentials."; return; }
+    if (!safeLink(value)) { showStatus("Use a full https:// or http:// link without credentials."); return; }
     if (!restoreLinkSelection()) return;
     if (editor.prosemirrorState.selection.empty) {
       const mark = editor.getLinkMarkAtPos(editor.prosemirrorState.selection.anchor);
@@ -334,34 +447,45 @@ function initialize(root: HTMLElement) {
   });
   get("post-link-cancel").addEventListener("click", () => { get("post-link-form").hidden = true; editor.focus(); });
 
-  async function openMedia(kind: "image" | "video", resumeId?: string) {
+  async function openMedia(kind: "image" | "video", resumeId?: string, point = insertionPoint(true)) {
     const request = ++mediaPanelRequest;
-    mediaKind = kind; resumeVideoId = resumeId;
+    closeCommands();
+    mediaKind = kind; resumeVideoId = resumeId; mediaInsertion = point;
     get("media-upload-panel").hidden = false;
-    get("media-upload-heading").textContent = resumeId ? "Resume original video" : kind === "image" ? "Add image" : "Add original video";
-    get("media-upload-help").textContent = kind === "image"
-      ? "Choose a JPEG, PNG, or WebP image up to 4 MiB. It stays private until you publish."
-      : resumeId ? "Reselect the exact original file used for this draft. Completed parts will not be uploaded again."
-        : "Upload the original video, not an embed. The transfer can resume after an interruption; keep writing while it processes.";
+    get("media-upload-heading").textContent = resumeId ? "Resume video" : kind === "image" ? "Add image" : "Add video";
+    const help = get("media-upload-help");
+    help.textContent = kind === "image" ? "JPEG, PNG or WebP · up to 4 MiB"
+      : resumeId ? "Choose the same original file to resume." : "";
+    help.hidden = !help.textContent;
     const input = get<HTMLInputElement>("post-media-file");
     input.accept = kind === "image" ? "image/jpeg,image/png,image/webp" : "video/*,.mov,.mp4,.m4v,.mkv,.webm";
-    input.value = ""; get("media-upload-status").textContent = "";
+    input.value = ""; mediaStatus("");
     const start = get<HTMLButtonElement>("media-upload-start");
     start.disabled = kind === "video"; input.disabled = kind === "video"; videoPolicy = undefined;
     if (kind === "video") {
-      get("media-upload-status").textContent = "Checking configured video formats and upload limit…";
+      mediaStatus("Checking upload limits…");
       try {
-        const policy = await requestPublishing<{ maxBytes: number; contentTypes: string[] }>("/video-policy");
+        const policy = await requestPublishing<VideoPolicy>("/video-policy");
         if (request !== mediaPanelRequest) return;
         if (!Number.isSafeInteger(policy.maxBytes) || policy.maxBytes <= 0 || !Array.isArray(policy.contentTypes) || !policy.contentTypes.length) {
           throw new Error("Video upload limits are unavailable. Ask the site owner to check the video service configuration.");
         }
-        videoPolicy = policy; input.accept = policy.contentTypes.join(",");
-        const unit = policy.maxBytes >= 1024 ** 3 ? "GiB" : "MiB";
-        const size = new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(policy.maxBytes / (unit === "GiB" ? 1024 ** 3 : 1024 ** 2));
-        get("media-upload-status").textContent = `Up to ${size} ${unit}. Accepted formats: ${policy.contentTypes.join(", ")}.`;
+        videoPolicy = policy;
+        // Include extensions because some browsers report empty or generic MIME types for originals.
+        const extensions = [".mp4", ".m4v", ".mov", ".mkv", ".webm"].filter((extension) =>
+          videoContentType({ name: `original${extension}`, type: "" }, policy.contentTypes));
+        input.accept = [...policy.contentTypes, ...extensions].join(",");
+        const unit = policy.maxBytes >= 1024 ** 3 ? "GiB" : policy.maxBytes >= 1024 ** 2 ? "MiB" : "bytes";
+        const size = new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(policy.maxBytes / (unit === "GiB" ? 1024 ** 3 : unit === "MiB" ? 1024 ** 2 : 1));
+        const names: Record<string, string> = { "video/mp4": "MP4", "video/quicktime": "MOV", "video/x-matroska": "MKV", "video/webm": "WebM" };
+        const formats = policy.contentTypes.map((type) => names[type] || type).join(", ");
+        const duration = policy.maxDurationSeconds;
+        const durationLimit = duration && Number.isFinite(duration) && duration > 0
+          ? ` · ${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(duration >= 60 ? duration / 60 : duration)} ${duration >= 60 ? "min" : "sec"} max` : "";
+        help.textContent = `${resumeId ? "Choose the same original file. " : ""}${formats} · ${size} ${unit}${durationLimit}`;
+        help.hidden = false; mediaStatus("");
         start.disabled = false; input.disabled = false; input.focus();
-      } catch (error) { if (request === mediaPanelRequest) get("media-upload-status").textContent = message(error); }
+      } catch (error) { if (request === mediaPanelRequest) mediaStatus(message(error)); }
     } else input.focus();
   }
   get("block-image").addEventListener("click", () => openMedia("image"));
@@ -369,35 +493,43 @@ function initialize(root: HTMLElement) {
   get("media-upload-cancel").addEventListener("click", () => { mediaPanelRequest++; get("media-upload-panel").hidden = true; editor.focus(); });
   get("media-upload-start").addEventListener("click", async () => {
     const file = get<HTMLInputElement>("post-media-file").files?.[0];
-    if (!file || imageUploading) { get("media-upload-status").textContent = "Choose a file first."; return; }
+    if (!file || imageUploading) { mediaStatus("Choose a file first."); return; }
+    const point = mediaInsertion!;
+    const request = mediaPanelRequest;
+    const resumeId = resumeVideoId;
     const start = get<HTMLButtonElement>("media-upload-start");
     start.disabled = true;
     if (mediaKind === "image") {
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || !file.size || file.size > 4 * 1024 * 1024) {
-        get("media-upload-status").textContent = "Choose a JPEG, PNG, or WebP image no larger than 4 MiB."; start.disabled = false; return;
+        mediaStatus("Choose a JPEG, PNG, or WebP image no larger than 4 MiB."); start.disabled = false; return;
       }
-      imageUploading = true; refresh(); get("media-upload-status").textContent = "Uploading and checking your image…";
+      imageUploading = true; refresh(); mediaStatus("Uploading image…");
       try {
         const body = new FormData(); body.set("file", file);
         const result = await requestPublishing<{ id: string; url: string }>("/images", "POST", body);
-        insert({ type: "image", props: { assetId: result.id, url: result.url } });
-        get("media-upload-status").textContent = "Image added. Give it an image description below the editor before publishing.";
-        get<HTMLInputElement>("media-alt").focus();
-      } catch (error) { get("media-upload-status").textContent = message(error); }
-      finally { imageUploading = false; start.disabled = false; refresh(); }
+        const inserted = insertMedia({ type: "image", props: { assetId: result.id, url: result.url } }, point);
+        if (request === mediaPanelRequest) {
+          get("media-upload-panel").hidden = true;
+          editor.setTextCursorPosition(inserted.id); updateSelection(); get<HTMLInputElement>("media-alt").focus();
+        }
+        showStatus("Add an image description before saving.");
+      } catch (error) { if (request === mediaPanelRequest) mediaStatus(message(error)); else showStatus(message(error)); }
+      finally { imageUploading = false; if (request === mediaPanelRequest) start.disabled = false; refresh(); }
     } else {
-      if (!videoPolicy || file.size > videoPolicy.maxBytes || !videoPolicy.contentTypes.includes(file.type)) {
-        get("media-upload-status").textContent = "Choose a video within the configured size limit and accepted formats shown above.";
+      const contentType = videoPolicy && videoContentType(file, videoPolicy.contentTypes);
+      if (!videoPolicy || !file.size || file.size > videoPolicy.maxBytes || !contentType) {
+        mediaStatus("Choose a video within the configured size limit and accepted formats shown above.");
         start.disabled = false; return;
       }
-      get("media-upload-status").textContent = "Starting the original-video upload. You can keep writing.";
+      mediaStatus("");
       try {
         // The manager attaches a durable video block before transferring the original bytes.
-        await videos.upload(file, resumeVideoId);
-        get("media-upload-status").textContent = "Original uploaded. Processing continues below; you can save your draft now.";
-        resumeVideoId = undefined;
-      } catch (error) { get("media-upload-status").textContent = message(error); }
-      finally { start.disabled = false; refresh(); }
+        await videos.upload(file, resumeId, {
+          contentType, onAttach: (videoId) => insertMedia({ type: "video", props: { videoId } }, point),
+        });
+        if (request === mediaPanelRequest) { get("media-upload-panel").hidden = true; resumeVideoId = undefined; }
+      } catch (error) { if (request === mediaPanelRequest) mediaStatus(message(error)); else showStatus(message(error)); }
+      finally { if (request === mediaPanelRequest) start.disabled = false; refresh(); }
     }
   });
   function clearPreview() { previewCleanups.forEach((cleanup) => cleanup()); previewCleanups = []; previewVideoUpdates.clear(); }
@@ -476,6 +608,7 @@ function initialize(root: HTMLElement) {
     }
   }
   previewButton.addEventListener("click", () => {
+    closeCommands();
     preview = !preview; previewButton.setAttribute("aria-pressed", String(preview));
     previewButton.textContent = preview ? "Back to writing" : "Preview";
     get("post-writing").hidden = preview; get("post-preview").hidden = !preview;
@@ -483,6 +616,6 @@ function initialize(root: HTMLElement) {
     if (preview) renderPreview(); else { clearPreview(); editor.focus(); }
   });
   window.addEventListener("beforeunload", (event) => { if (dirty() || busy || imageUploading || videos.uploading) event.preventDefault(); });
-  window.addEventListener("pagehide", () => { clearPreview(); videos.destroy(); editor?.unmount(); });
+  window.addEventListener("pagehide", () => { clearPreview(); destroyCommands(); videos.destroy(); editor?.unmount(); });
   void load();
 }

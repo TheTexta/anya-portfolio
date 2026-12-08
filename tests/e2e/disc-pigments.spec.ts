@@ -1,0 +1,138 @@
+import { readFile } from "node:fs/promises";
+import { test, expect, type Page } from "@playwright/test";
+import sharp from "sharp";
+
+test.use({launchOptions: {args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]}});
+
+const fragment = await readFile(new URL("../../src/components/folded-stripes.frag", import.meta.url), "utf8");
+
+// Independently remap the complete pigment weights, but reuse the actual light
+// field instead of duplicating its math. Its mask independence is checked below.
+const start = fragment.indexOf("  vec3 violet = vec3(");
+const end = fragment.indexOf("  // Fixed to the paper", start);
+if (start < 0 || end < 0) throw new Error("Cannot locate the marbled pigment block");
+const reference = fragment.slice(0, start) + `
+  vec3 violet = vec3(0.69, 0.07, 0.76), red = vec3(0.95, 0.055, 0.23);
+  vec3 rose = vec3(1.0, 0.36, 0.56), indigo = vec3(0.48, 0.10, 0.70);
+  vec4 weights = vec4((1.0 - pool)*(1.0 - blush), pool*(1.0 - blush), blush, 0.0);
+  weights *= 1.0 - lip;
+  weights.y += lip;
+  weights *= 1.0 - vein;
+  weights.w = vein;
+  vec3 paperInk = mat4x3(violet, red, rose, indigo) * weights;
+  vec3 nameInk = mat4x3(rose, violet, red, rose) * weights;
+
+  vec3 glint = discHighlight(paperInk, level, hover);
+  vec3 print = mix(mix(paperInk, vec3(1.0, 0.98, 1.0), glint), mix(nameInk, indigo, glint), glyphCoverage());
+` + fragment.slice(end);
+const grainReturn = "  return print + (0.035 + 0.030*bleed)*grain;";
+if (!fragment.includes(grainReturn)) throw new Error("Cannot locate the final grain mixture");
+const lightField = fragment.replace(grainReturn, "  return glint;");
+
+const still = {width: 682, height: 1200, time: 0, seed: [0, 0, 0, 0], hover: 0};
+
+async function render(page: Page, source: string, frame: typeof still, masks: number[]) {
+  return page.evaluate(({source, frame, masks}) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = frame.width;
+    canvas.height = frame.height;
+    const gl = canvas.getContext("webgl2", {alpha: false, antialias: false, preserveDrawingBuffer: true});
+    if (!gl) throw new Error("The deterministic disc regression requires WebGL2");
+    const program = gl.createProgram()!;
+    const attach = (type: number, source: string) => {
+      const shader = gl.createShader(type)!;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader)!);
+      gl.attachShader(program, shader);
+    };
+    attach(gl.VERTEX_SHADER, `#version 300 es
+      out vec2 vUv; out vec2 vScreenUv;
+      void main() {
+        vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2);
+        vUv = p; vScreenUv = vec2(p.x, 1.0-p.y);
+        gl_Position = vec4(p*2.0-1.0, 0.0, 1.0);
+      }`);
+    attach(gl.FRAGMENT_SHADER, `#version 300 es
+      precision highp float;
+      #define varying in
+      #define texture2D texture
+      #define MARBLED_INK 1
+      #define DISC_FINISH 1
+      out vec4 fragColor;
+      #define gl_FragColor fragColor
+      ${source}`);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)!);
+    gl.useProgram(program);
+    const location = (name: string) => gl.getUniformLocation(program, name);
+    gl.uniform1f(location("uTime"), frame.time);
+    gl.uniform4fv(location("uFoldSeed"), frame.seed);
+    gl.uniform2f(location("uBufferSize"), frame.width, frame.height);
+    gl.uniform2f(location("uVisibleArea"), 1, 1);
+    gl.uniform4f(location("uHeadingRect"), 0, 0, 1, 1);
+    gl.uniform2f(location("uPointer"), 0.4, 0.6);
+    gl.uniform1f(location("uHover"), frame.hover);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    const images = masks.map(alpha => {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, alpha]));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return canvas.toDataURL().split(",")[1]!;
+    });
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return images;
+  }, {source, frame, masks});
+}
+
+async function pixelDifference(left: Buffer, right: Buffer) {
+  const decode = (image: Buffer) => sharp(image).removeAlpha().raw().toBuffer();
+  const [a, b] = await Promise.all([decode(left), decode(right)]);
+  expect(a.length).toBe(b.length);
+  let max = 0, total = 0;
+  for (let i = 0; i < a.length; i++) {
+    const difference = Math.abs(a[i]! - b[i]!);
+    max = Math.max(max, difference);
+    total += difference;
+  }
+  return {max, mean: total / a.length};
+}
+
+test("D remaps every pigment and pearl to indigo using one mask-independent reflection", async ({ page }) => {
+  const frames = [
+    still,
+    {width: 341, height: 600, time: 2.3, seed: [-0.7, 0.4, 0.8, -0.2], hover: 0.75},
+    {width: 341, height: 600, time: 8.1, seed: [0.6, -0.8, -0.5, 0.9], hover: 0.5},
+  ];
+  let brightest = 0;
+  for (const frame of frames) {
+    const glints = await render(page, lightField, frame, [0, 255, 128]);
+    expect(glints[1]).toBe(glints[0]);
+    expect(glints[2]).toBe(glints[0]);
+    const {channels} = await sharp(Buffer.from(glints[0]!, "base64")).stats();
+    brightest = Math.max(brightest, ...channels.slice(0, 3).map(channel => channel.max));
+    const actual = await render(page, fragment, frame, [0, 255, 128]);
+    const expected = await render(page, reference, frame, [0, 255, 128]);
+    for (let mask = 0; mask < actual.length; mask++) {
+      const {max} = await pixelDifference(Buffer.from(actual[mask]!, "base64"), Buffer.from(expected[mask]!, "base64"));
+      expect(max, `seed=${frame.seed}, time=${frame.time}, mask=${[0, 255, 128][mask]}`).toBeLessThanOrEqual(1);
+    }
+  }
+  expect(brightest, "exercise a strong glint, not only unlit pigment").toBeGreaterThan(128);
+});
+
+test("D's fallback pair is encoded from the same corrected zero-time artwork", async ({ page }) => {
+  const images = await render(page, fragment, still, [0, 255]);
+  for (const [index, suffix] of ["", "-name"].entries()) {
+    const asset = await readFile(new URL(`../../src/assets/marbled-disc${suffix}.webp`, import.meta.url));
+    // Apply the documented encoding settings before comparing decoded pixels.
+    const encoded = await sharp(Buffer.from(images[index]!, "base64")).webp({quality: 90}).toBuffer();
+    const metadata = await sharp(asset).metadata();
+    expect([metadata.width, metadata.height]).toEqual([still.width, still.height]);
+    const {max, mean} = await pixelDifference(asset, encoded);
+    // Allow tiny renderer/encoder rounding differences, not stale artwork.
+    expect(max, suffix || "paper").toBeLessThanOrEqual(12);
+    expect(mean, suffix || "paper").toBeLessThan(0.5);
+  }
+});

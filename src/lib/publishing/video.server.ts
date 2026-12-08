@@ -7,9 +7,9 @@ import { databaseError } from "./database.server";
 export type VideoState = {
   id: string; status: "uploading" | "processing" | "ready" | "published" | "failed";
   partSize?: number; parts?: { partNumber: number; etag: string }[];
-  playbackUrl?: string; posterUrl?: string; error?: string;
+  playbackUrl?: string; posterUrl?: string; error?: string; retryable?: boolean;
 };
-export type VideoPolicy = { maxBytes: number; contentTypes: string[] };
+export type VideoPolicy = { maxBytes: number; contentTypes: string[]; maxDurationSeconds?: number };
 export type VideoPreview = { playbackUrl: string; posterUrl?: string; expiresAt?: string | number };
 const CONTENT_TYPE = /^[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]{0,126}\/[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]{0,126}$/;
 
@@ -40,7 +40,8 @@ export async function videoRequest(path: string, method = "GET", body?: unknown,
     });
     if (!response.ok) {
       if (response.status === 404) throw new HttpError(404, "Video not found.");
-      if (response.status === 413) throw new HttpError(413, "This original exceeds the video size limit configured for this project. Choose a smaller file.");
+      if (response.status === 413) throw new HttpError(413, "Video too large. Choose a smaller file.");
+      if (response.status === 429) throw new HttpError(429, "Upload limit reached. Finish or cancel an existing upload.");
       if ([400, 409, 415, 422].includes(response.status)) throw new HttpError(response.status, "The video service could not accept this operation. Check the upload state and try again.");
       throw new HttpError(502, "The video service is temporarily unavailable. Try again.");
     }
@@ -63,7 +64,12 @@ export async function loadVideoPolicy(): Promise<VideoPolicy> {
       policy.contentTypes.some((value) => typeof value !== "string" || !CONTENT_TYPE.test(value))) {
     throw new HttpError(502, "The video service returned an invalid upload policy.");
   }
-  return { maxBytes: policy.maxBytes as number, contentTypes: policy.contentTypes };
+  const duration = policy.maxDurationSeconds;
+  if (duration !== undefined && (typeof duration !== "number" || !Number.isSafeInteger(duration) || duration <= 0)) {
+    throw new HttpError(502, "The video service returned an invalid upload policy.");
+  }
+  return { maxBytes: policy.maxBytes as number, contentTypes: policy.contentTypes,
+    ...(typeof duration === "number" ? { maxDurationSeconds: duration } : {}) };
 }
 
 export function parseVideoPreview(preview: Record<string, unknown>): VideoPreview {
@@ -94,7 +100,14 @@ export function parseVideoState(data: Record<string, unknown>): VideoState {
   if (data.parts !== undefined) result.parts = parseParts(data.parts);
   if (data.playbackUrl) result.playbackUrl = deliveryUrl(data.playbackUrl);
   if (data.posterUrl) result.posterUrl = deliveryUrl(data.posterUrl);
-  if (result.status === "failed") result.error = "The original video could not be processed. Try another file.";
+  if (result.status === "failed") {
+    // The service retains original files, but retrying an overlength original can't fix it.
+    // Only translate its known duration refusal; never return arbitrary upstream messages.
+    const overlength = typeof data.error === "string" &&
+      /^Video exceeds this project's [1-9]\d{0,4}-second duration limit\. Upload a shorter video\.$/.test(data.error);
+    if (overlength) result.retryable = false;
+    result.error = overlength ? "Video too long. Upload a shorter version." : "The original video could not be processed. Try another file.";
+  }
   return result;
 }
 
@@ -118,13 +131,13 @@ export async function requireVideo(client: SupabaseClient, id: string): Promise<
 }
 
 export async function createVideo(client: SupabaseClient, userId: string, input: Record<string, unknown>, idempotencyKey?: string) {
-  const filename = text(input.filename, "Filename", 240);
-  if (/[/\\]/.test(filename) || typeof input.contentType !== "string" || !CONTENT_TYPE.test(input.contentType) ||
+  const filename = text(input.filename, "Filename", 255);
+  if (/[\u0000-\u001f/\\]/.test(filename) || typeof input.contentType !== "string" || !CONTENT_TYPE.test(input.contentType) ||
       !Number.isSafeInteger(input.size) || (input.size as number) < 1) {
     throw new HttpError(400, "Choose a valid original video file.");
   }
   for (const key of [idempotencyKey, input.idempotencyKey]) {
-    if (key !== undefined && (typeof key !== "string" || !/^[\x21-\x7e]{1,200}$/.test(key))) {
+    if (key !== undefined && (typeof key !== "string" || !/^[A-Za-z0-9:_-]{8,128}$/.test(key))) {
       throw new HttpError(400, "Invalid upload idempotency key.");
     }
   }
@@ -132,7 +145,7 @@ export async function createVideo(client: SupabaseClient, userId: string, input:
     throw new HttpError(400, "The upload idempotency keys do not match.");
   }
   const uploadKey = idempotencyKey ?? input.idempotencyKey as string | undefined;
-  const fingerprint = input.fingerprint === undefined ? undefined : text(input.fingerprint, "File fingerprint", 512);
+  const fingerprint = input.fingerprint === undefined ? undefined : text(input.fingerprint, "File fingerprint", 200);
   const state = parseVideoState(await videoRequest("/videos", "POST", {
     filename, size: input.size, contentType: input.contentType, ...(fingerprint === undefined ? {} : { fingerprint }),
   }, uploadKey));

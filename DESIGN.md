@@ -74,7 +74,7 @@ The homepage always uses the original print (A). `/?variant=a` and `/?variant=b`
 
 `/?variant=c` generates a fresh marbling on each load. The two main ink pulls vary in position, width, curl direction and strength. Some sheets develop a third curl where the streams meet; others leave a broad pool. Scarlet, violet and rose retain feathered edges and fine stationary grain. The name uses a palette negative of the same pools.
 
-`/?variant=d` keeps C’s ink and grain. Only the palest parts of a curl catch a brief pearly glint when they line up with the light. A faint colour fringe and fine concentric tracks are confined to that highlight. Reduced motion holds the reflection still.
+`/?variant=d` keeps C’s paper ink and grain. Only the palest parts of a curl catch a brief pearly glint when they line up with the light. A faint colour fringe and fine concentric tracks are confined to that highlight. The name remaps the same pigment weights, including the scarlet lip, to its palette negative. Both share the paper’s reflection field: no separate glyph angle or brightness test shifts the glint at a letter edge. The pearly highlight stop maps to the existing deep indigo inside letters, retaining contrast at the brightest glint. Reduced motion holds the reflection still.
 
 On D, text has no shadow, including the menu and résumé link.
 

@@ -20,4 +20,4 @@ Both 682 × 1200 stills are renders of `src/components/folded-stripes.frag`, whi
 
 `marbled-ink.webp` and `marbled-ink-name.webp` use the same render settings with `MARBLED_INK` defined. Their ribbons and grain are procedural; no reference-image pixels are used.
 
-`marbled-disc.webp` and `marbled-disc-name.webp` use the same settings with both `MARBLED_INK` and `DISC_FINISH` defined. The shader renders the concentric tracks and split-colour reflections into both stills.
+`marbled-disc.webp` and `marbled-disc-name.webp` use the same settings with both `MARBLED_INK` and `DISC_FINISH` defined. Both use the paper's pigment weights, including the red lip, and the same paper-derived concentric tracks and split-colour reflection. The name remaps the pigment palette, including pearl → deep indigo, not the reflection's angle or brightness. Only `marbled-disc-name.webp` was regenerated for that highlight-stop correction. Both are encoded as WebP at quality 90; the paper render is unchanged.

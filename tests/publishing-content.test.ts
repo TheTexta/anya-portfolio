@@ -64,6 +64,9 @@ test("published views use server URLs and do not accept credential-bearing deliv
   assert.deepEqual(parseVideoState({ id: "video", status: "failed", error: "secret service failure", internalToken: "secret" }), {
     id: "video", status: "failed", error: "The original video could not be processed. Try another file.",
   });
+  assert.deepEqual(parseVideoState({ id: "video", status: "failed", error: "Video exceeds this project's 1800-second duration limit. Upload a shorter video." }), {
+    id: "video", status: "failed", error: "Video too long. Upload a shorter version.", retryable: false,
+  });
   assert.throws(() => parseParts([{ partNumber: 1, etag: "a" }, { partNumber: 1, etag: "b" }]));
 });
 
@@ -154,9 +157,11 @@ test("video reservation retries forward identity and register the same ID withou
     await createVideo(client, "editor", input);
     await createVideo(client, "editor", input, "original-fingerprint");
     await assert.rejects(createVideo(client, "editor", input, "different-key"), /do not match/);
-    for (const idempotencyKey of ["", "\r\ninjected", 123, null, "x".repeat(201)]) {
+    for (const idempotencyKey of ["", "short", "bad/key@example", "\r\ninjected", 123, null, "x".repeat(129)]) {
       await assert.rejects(createVideo(client, "editor", { ...input, idempotencyKey }), /Invalid upload idempotency key/);
     }
+    await assert.rejects(createVideo(client, "editor", { ...input, fingerprint: "x".repeat(201) }), /fingerprint/i);
+    await assert.rejects(createVideo(client, "editor", { ...input, filename: "first\nsecond.mov" }), /valid original video/);
     assert.equal(calls, 2);
   } finally {
     globalThis.fetch = originalFetch;
@@ -185,18 +190,24 @@ test("video policy comes from the project service and size refusals are clear wi
       return Response.json({ error: "private service configuration server-token" }, { status: 413 });
     };
     assert.deepEqual(await loadVideoPolicy(), { maxBytes: 20 * 1024 ** 3, contentTypes: ["video/mp4", "video/quicktime"] });
+    policy = { maxBytes: 2 * 1024 ** 3, maxDurationSeconds: 1800, contentTypes: ["video/mp4"] };
+    assert.deepEqual(await loadVideoPolicy(), policy);
     for (policy of [
       { maxBytes: -1, contentTypes: ["video/mp4"] }, { maxBytes: 1024, contentTypes: [] },
       { maxBytes: 1024, contentTypes: ["video/mp4\r\ninjected"] },
+      { maxBytes: 1024, contentTypes: ["video/mp4"], maxDurationSeconds: -1 },
     ]) await assert.rejects(loadVideoPolicy(), /invalid upload policy/);
     const client = { from: () => { throw new Error("Rejected uploads must never be registered."); } } as unknown as SupabaseClient;
     await assert.rejects(createVideo(client, "editor", { filename: "large.mov", size: 150 * 1024 ** 3, contentType: "video/quicktime" }),
       (error: unknown) => {
         const failure = error as { status: number; message: string };
-        return failure.status === 413 && /size limit configured for this project/.test(failure.message) &&
+        return failure.status === 413 && /choose a smaller file/i.test(failure.message) &&
           !/100|20|server-token|private service/.test(failure.message);
       });
-    assert.equal(requests, 5);
+    assert.equal(requests, 7);
+    globalThis.fetch = async () => Response.json({ error: "private service configuration server-token" }, { status: 429 });
+    await assert.rejects(createVideo(client, "editor", { filename: "film.mp4", size: 1000, contentType: "video/mp4" }),
+      (error: unknown) => (error as { status: number }).status === 429 && /finish or cancel an existing upload/i.test((error as Error).message));
   } finally {
     globalThis.fetch = originalFetch;
     if (before.url === undefined) delete process.env.ANYA_VIDEO_API_URL; else process.env.ANYA_VIDEO_API_URL = before.url;

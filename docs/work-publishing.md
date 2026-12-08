@@ -17,6 +17,10 @@ to render the bundled homepage.
 - **Blog posts:** create a draft, select a category, then write in ordered
   paragraph, heading, image and video blocks. Give images descriptions. Saving
   a draft or privately previewing it does not update the public page.
+  Type `/` to filter **Paragraph**, **Heading (H2)**, **Image** and **Video**;
+  use arrow keys and Enter, or tap a choice. Escape closes the menu and leaves
+  unchosen text literal. Chosen commands remove the query; media stays anchored
+  to the chosen block while uploading, even if the caret moves.
 - **Publish / Update published post** commits a snapshot. A post has one stable
   `/work/<slug>` address regardless of title or category changes. Unpublishing
   removes it from the index and that address, while keeping the draft.
@@ -24,6 +28,10 @@ to render the bundled homepage.
   can be edited and saved while processing. Its video blocks must be ready to
   play before publication. If a long private preview expires, use **Refresh
   private playback** to continue from the same position without reloading the draft.
+  The picker displays the service's formats, size and optional duration limit.
+  Known MIME aliases and generic/empty browser types for supported extensions
+  resolve against that policy; the original file identity and fingerprint remain
+  unchanged for recovery. Duration metadata in the browser is not a prerequisite.
 
 ## Service and storage
 
@@ -46,6 +54,11 @@ The film service, worker and canonical browser upload code live in the private
 bucket dedicated to Anya. The browser receives only per-part upload URLs,
 short-lived private preview URLs, and published playback URLs. It does not send
 large original files through Vercel.
+
+For Anya, `ANYA_VIDEO_API_URL=https://media.dextery.dev`. Signed previews and
+published HLS use that same host. Direct multipart PUTs go to Anya's private R2
+bucket. The launch policy is 2 GiB and 30 minutes per film; overlength originals
+must be replaced with a shorter file.
 
 The browser transfer code is vendored so this site can build from a standalone
 checkout. When adopting an SDK change, copy `video/client/upload.ts` into
