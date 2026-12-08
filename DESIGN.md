@@ -1,6 +1,6 @@
 ---
 name: Anya Kasuri
-description: An Instrument Serif Italic name woven into folded stripes, with a white Inter introduction.
+description: An Instrument Serif Italic name woven into folded stripes, with a white introduction in the same face.
 colors:
   black: "#000000"
   white: "#ffffff"
@@ -11,22 +11,26 @@ typography:
     fontStyle: italic
     fontWeight: 400
   introduction:
-    fontFamily: '"Inter Variable", sans-serif'
+    fontFamily: '"Instrument Serif", serif'
+    fontStyle: italic
     fontSize: "1.25rem"
     fontWeight: 400
     lineHeight: 1.625
   introduction-sm:
-    fontFamily: '"Inter Variable", sans-serif'
+    fontFamily: '"Instrument Serif", serif'
+    fontStyle: italic
     fontSize: "1.5rem"
     fontWeight: 400
     lineHeight: 1.625
   preview:
-    fontFamily: '"Inter Variable", sans-serif'
+    fontFamily: '"Instrument Serif", serif'
+    fontStyle: italic
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.5
   preview-title:
-    fontFamily: '"Inter Variable", sans-serif'
+    fontFamily: '"Instrument Serif", serif'
+    fontStyle: italic
     fontSize: "0.875rem"
     fontWeight: 500
     lineHeight: 1.5
@@ -41,6 +45,7 @@ typography:
     lineHeight: 1.7
 rounded:
   square: "0px"
+  menu-stroke: "1px"
 spacing:
   "1": "0.25rem"
   "3": "0.75rem"
@@ -61,23 +66,31 @@ components:
 
 ## Overview
 
-The homepage places an Inter biography above an Instrument Serif Italic name set into the folded-stripes artwork. Project and organisation links reveal compact, factual previews.
+The homepage places a white biography above Anya's name set into the folded-stripes artwork. Project and organisation links reveal compact, factual previews.
 
 ## Colors
+
+The homepage always uses the original print (A). `/?variant=a` and `/?variant=b` preview the same fold for comparison; B is only shown when explicitly requested. Its raspberry and rose-pink line layers bloom into pale lilac and warm ivory at their crests.
+
+`/?variant=c` generates a fresh marbling on each load. The two main ink pulls vary in position, width, curl direction and strength. Some sheets develop a third curl where the streams meet; others leave a broad pool. Scarlet, violet and rose retain feathered edges and fine stationary grain. The name uses a palette negative of the same pools.
+
+`/?variant=d` keeps C’s ink and grain. Only the palest parts of a curl catch a brief pearly glint when they line up with the light. A faint colour fringe and fine concentric tracks are confined to that highlight. Reduced motion holds the reflection still.
+
+On D, text has no shadow, including the menu and résumé link.
 
 The biography, links, preview borders and focus outlines are white. The shader computes pink, scarlet and violet stripes on a warped sheet, using the print as a visual reference. The inks drift independently and fade into a red midtone where the fold compresses. Inside the name the same ink proportions map to a palette negative (pink → violet, scarlet → pink, violet → scarlet), preserving fine transitions. A translucent violet stripe crosses the letters. The pointer shift tapers to zero at its radius. Reduced motion and browsers without WebGL show stills rendered from the same shader. Previews use opaque plum.
 
 ## Typography
 
-The visible H1 uses locally bundled Instrument Serif Italic at weight 400. Inter Variable is locally bundled for the biography and links; `font-sans` is defined in `src/styles/global.css`. The introduction uses `text-xl leading-relaxed sm:text-2xl`: 20px/32.5px below `sm`, 24px/39px from `sm`. Preview text uses `text-sm leading-normal` (14px/21px); only its title uses `font-medium`.
+The visible H1, biography and inline links use locally bundled Instrument Serif Italic at weight 400 across all homepage variants. The project index and résumé link use Inter Variable. The introduction uses `text-xl leading-relaxed`; preview text uses `text-sm leading-normal` (14px/21px), with `font-medium` for its title.
 
 ## Layout
 
 The white biography and the non-selectable name share the viewport centre. The name stays fixed inside the artwork; the biography paints in front and can scroll when it is longer than the screen. The biography has 24px mobile gutters, a 70vw measure from 640px, and a 40vw measure from 1024px.
 
-The project index occupies the desktop left gutter and starts at the upper left on mobile. The same category labels are visible on both, without arrows or underlines. Hover, tap or keyboard activation reveals indented titles in place. Motion opens them over 220 ms and closes them in 140 ms; reduced motion changes state immediately. A bottom-right `resume` link downloads the current published PDF or shows its availability. Each `/work/` page uses a white reading surface, a serif title, Inter text, and media at its natural proportions. Returning to the index restores the selected title.
+The desktop project index sits in the left gutter. Hover, tap or keyboard activation reveals indented titles without arrows or underlines; Motion opens each disclosure over 220 ms and closes it in 140 ms. Below 64rem, the upper-left hamburger opens a full-screen index over the current folded artwork. A 7px backdrop blur softens the folds, 1.2× brightness lifts the exposure, and a static grain tile blends in screen mode. The wipe travels down over 320 ms, revealing stationary white headings, titles and the bottom-right `resume` link, as the white outer bars meet in an X and the middle bar shrinks to a centred dot. Every category is expanded. Closing reverses the wipe; reduced motion changes state immediately. On desktop `resume` stays visible. Each `/work/` page uses a white reading surface, a serif title, Inter text, and media at its natural proportions. Returning to the index restores the selected title.
 
-Fold positions, widths and strengths vary once per document; navigation within the index and resizing keep the composition stable. Reduced motion renders a static seeded frame. Without WebGL, both the stripe poster and the name fill use the same per-load crop.
+Fold positions, widths and strengths vary once per document; navigation within the index and resizing keep the composition stable. The artwork holds its current frame during the mobile menu wipe and resumes from the same phase when the wipe settles. Reduced motion renders a static seeded frame. Without WebGL, both the stripe poster and the name fill use the same per-load crop.
 
 ## Elevation & Depth
 

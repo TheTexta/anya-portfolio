@@ -1,0 +1,182 @@
+---
+import type { WorkIndex } from "../lib/publishing/public.server";
+import WorkPostLinks from "./WorkPostLinks.astro";
+
+interface Props extends WorkIndex {
+  unavailable: boolean;
+}
+const { categories, unavailable } = Astro.props;
+---
+<details id="mobile-work" class="fixed z-40 text-white lg:hidden">
+  <summary aria-controls="mobile-projects" class="work-toggle relative z-10 grid size-12 cursor-pointer place-items-center focus-visible:outline-offset-2">
+    <span class="sr-only">Work index</span>
+    <span class="bars grid size-6 place-items-center" aria-hidden="true">
+      <span class="top"></span><span class="middle"></span><span class="bottom"></span>
+    </span>
+  </summary>
+  <div class="sheet fixed inset-0 flex flex-col">
+    <nav id="mobile-projects" aria-label="Projects" class="overflow-y-auto overscroll-contain px-8 py-2 text-sm">
+      {unavailable && <p>The project index is temporarily unavailable.</p>}
+      {categories.map((category) => (
+        <section class="mb-5">
+          <h2 class="text-base font-medium wrap-anywhere">{category.name}</h2>
+          <WorkPostLinks posts={category.posts} idPrefix="mobile-work-" />
+        </section>
+      ))}
+    </nav>
+    <a href="/resume" class="absolute right-10 bottom-8 font-medium underline-offset-2 hover:underline focus-visible:outline-offset-2">resume</a>
+  </div>
+</details>
+
+<style>
+  #mobile-work {
+    top: max(0.75rem, env(safe-area-inset-top));
+    left: max(1.25rem, env(safe-area-inset-left));
+  }
+  .work-toggle { list-style: none; }
+  .work-toggle::-webkit-details-marker { display: none; }
+  .bars > span {
+    grid-area: 1 / 1;
+    width: 24px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+  .top {
+    --closed: translateY(-7px) rotate(0deg);
+    --open: translateY(0px) rotate(45deg);
+  }
+  .bottom {
+    --closed: translateY(7px) rotate(0deg);
+    --open: translateY(0px) rotate(-45deg);
+  }
+  .top, .bottom { transform: var(--closed); }
+  #mobile-work[open] :is(.top, .bottom) { transform: var(--open); }
+  .middle {
+    --closed: inset(0 0 round 1px);
+    --open: inset(0 11px round 1px);
+  }
+  #mobile-work[open] .middle { clip-path: var(--open); }
+  .sheet {
+    padding-top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem);
+    padding-bottom: calc(max(2rem, env(safe-area-inset-bottom)) + 2rem);
+    -webkit-backdrop-filter: blur(7px) brightness(1.2);
+    backdrop-filter: blur(7px) brightness(1.2);
+    clip-path: inset(0);
+  }
+  .sheet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: url("../assets/work-index-grain.svg") repeat;
+    mix-blend-mode: screen;
+    opacity: 0.2;
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .sheet { background: #280a20; }
+  }
+  @media (width < 64rem) {
+    :global(html:has(#mobile-work[open])) { overflow: hidden; }
+    :global(body:has(#mobile-work[open]) main) { interactivity: inert; }
+    :global(body:has(#mobile-work[open]) main > p) { opacity: 0; }
+  }
+  @media (forced-colors: active) {
+    .sheet { background: Canvas; color: CanvasText; backdrop-filter: none; }
+    .sheet::before { content: none; }
+    .bars > span { background: ButtonText; forced-color-adjust: none; }
+  }
+</style>
+
+<script>
+  import { animate } from "motion/mini";
+
+  const menu = document.querySelector<HTMLDetailsElement>("#mobile-work")!;
+  const toggle = menu.querySelector("summary")!;
+  const sheet = menu.querySelector<HTMLElement>(".sheet")!;
+  const main = document.querySelector("main")!;
+  const desktop = matchMedia("(min-width: 64rem)");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  type Track = { element: HTMLElement; property: "transform" | "clipPath" | "opacity"; closed: string; open: string };
+  const tracks: Track[] = [
+    { element: sheet, property: "clipPath", closed: "inset(0 0 100% 0)", open: "inset(0 0 0% 0)" },
+    { element: main.querySelector("p")!, property: "opacity", closed: "1", open: "0" },
+  ];
+  for (const bar of toggle.querySelectorAll<HTMLElement>(".bars > span")) {
+    // Resolve the native disclosure's poses once; animate real properties, not an inherited variable.
+    const style = getComputedStyle(bar);
+    tracks.push({
+      element: bar, property: bar.classList.contains("middle") ? "clipPath" : "transform",
+      closed: style.getPropertyValue("--closed").trim(), open: style.getPropertyValue("--open").trim(),
+    });
+  }
+  let expanded = menu.open;
+  let transition: ReturnType<typeof animate>[] | undefined;
+
+  function settle() {
+    transition?.forEach(animation => animation.cancel());
+    transition = undefined;
+    menu.open = expanded;
+    main.inert = expanded;
+    for (const {element, property} of tracks) element.style[property] = "";
+    menu.removeAttribute("data-transitioning");
+  }
+
+  function show(open: boolean, instant = false) {
+    const wasOpen = expanded;
+    expanded = open;
+    toggle.setAttribute("aria-expanded", String(open));
+    sheet.inert = !open;
+    if (instant || reduce.matches || !sheet.animate) {
+      settle();
+      return;
+    }
+    if (open === wasOpen) return;
+    if (transition) {
+      for (const animation of transition) animation.speed *= -1;
+      return;
+    }
+    // Keep native details open until the exit finishes. Without JS it remains
+    // a working disclosure whose CSS poses match these two endpoints.
+    menu.open = true;
+    main.inert = true;
+    menu.setAttribute("data-transitioning", "");
+    const animations = tracks.map(track => animate(track.element, {
+      [track.property]: open ? [track.closed, track.open] : [track.open, track.closed],
+    }, { duration: 0.32, ease: [0.45, 0, 0.55, 1] }));
+    transition = animations;
+    void Promise.all(animations.map(animation => animation.finished)).then(() => {
+      if (transition === animations) settle();
+    });
+  }
+
+  toggle.addEventListener("click", (event) => {
+    event.preventDefault();
+    show(!expanded);
+    toggle.focus({ preventScroll: true });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !expanded) return;
+    show(false);
+    toggle.focus({ preventScroll: true });
+  });
+  desktop.addEventListener("change", () => { if (desktop.matches) show(false, true); });
+  reduce.addEventListener("change", () => { if (reduce.matches) settle(); });
+
+  menu.querySelector("nav")!.addEventListener("click", (event) => {
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (link) history.replaceState({ ...history.state, workLink: link.id.slice("mobile-".length) }, "");
+  });
+  function restore() {
+    if (desktop.matches) return;
+    const id = history.state?.workLink || location.hash.slice(1);
+    if (typeof id !== "string" || !id.startsWith("work-")) return;
+    const link = document.getElementById(`mobile-${id}`);
+    if (!link) return;
+    show(true, true);
+    link.focus();
+  }
+  window.addEventListener("pageshow", restore);
+  restore();
+</script>

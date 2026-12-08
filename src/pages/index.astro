@@ -1,7 +1,10 @@
 ---
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
-import nameInk from "../assets/folded-stripes-name.webp";
+import originalNameInk from "../assets/folded-stripes-name.webp";
+import infraredNameInk from "../assets/folded-stripes-infrared-name.webp";
+import marbledNameInk from "../assets/marbled-ink-name.webp";
+import discNameInk from "../assets/marbled-disc-name.webp";
 import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import "../styles/global.css";
 import FoldedStripes from "../components/FoldedStripes.astro";
@@ -22,9 +25,13 @@ try {
   });
 }
 Astro.response.headers.set("Cache-Control", "no-store");
-// Vary the crop of both matching stills together when WebGL is unavailable.
-const stillZoom = 1 + Math.random() * 0.16;
-const stillPosition = `${35 + Math.random() * 30}% ${40 + Math.random() * 20}%`;
+const requested = Astro.url.searchParams.get("variant");
+const variant = requested === "b" || requested === "c" || requested === "d" ? requested : "a";
+const fixedComparison = requested === "a" || requested === "b";
+const nameInk = { a: originalNameInk, b: infraredNameInk, c: marbledNameInk, d: discNameInk }[variant];
+// A/B compare a fixed fold. Generative views also vary the crop of both fallback inks together.
+const stillZoom = fixedComparison ? 1 : 1 + Math.random() * (variant === "a" ? 0.16 : 0.4);
+const stillPosition = fixedComparison ? "50% 50%" : `${35 + Math.random() * 30}% ${40 + Math.random() * 20}%`;
 ---
 
 <!doctype html>
@@ -47,6 +54,7 @@ const stillPosition = `${35 + Math.random() * 30}% ${40 + Math.random() * 20}%`;
     <title>Anya Kasuri</title>
   </head>
   <body
+    data-variant={variant}
     style={{ "--still-size": `max(${stillZoom * 100}vw, ${682 / 1200 * stillZoom * 100}dvh) auto`, "--still-position": stillPosition }}
     class="isolate bg-[#280a20] font-sans text-white antialiased selection:bg-white selection:text-black max-lg:grid max-lg:min-h-dvh max-lg:grid-cols-[minmax(0,1fr)] max-lg:grid-rows-[minmax(max-content,1fr)_auto_minmax(4rem,1fr)]"
   >
@@ -57,11 +65,28 @@ const stillPosition = `${35 + Math.random() * 30}% ${40 + Math.random() * 20}%`;
       <h1
         id="portfolio-name"
         style={{ backgroundImage: `url("${nameInk.src}")`, backgroundSize: "var(--still-size)", backgroundPosition: "var(--still-position)" }}
-        class="pointer-events-none fixed inset-0 m-auto h-fit w-fit select-none bg-[#ff5791] bg-cover bg-fixed bg-center bg-clip-text px-[0.12em] py-[0.1em] text-center font-['Instrument_Serif',serif] text-[clamp(2.75rem,min(25vw,25dvh),32rem)] leading-none whitespace-nowrap text-transparent italic forced-colors:sr-only"
+        class="pointer-events-none fixed inset-0 m-auto h-fit w-fit max-w-full select-none bg-[#ff5791] bg-cover bg-fixed bg-center bg-clip-text py-[0.1em] text-center leading-none whitespace-nowrap text-transparent forced-colors:sr-only"
       >Anya Kasuri<span aria-hidden="true" class="inline-block w-0"></span></h1>
       <PortfolioParagraph document={portfolio.document} />
     </main>
-    <FoldedStripes />
-    <a href="/resume" class="fixed right-4 bottom-4 z-20 p-3 text-sm underline decoration-dotted underline-offset-4 focus-visible:outline-offset-2 lg:right-8 lg:bottom-6">resume</a>
+    <FoldedStripes variant={variant} comparison={fixedComparison} />
+    <a href="/resume" class="fixed hidden font-medium right-10 bottom-8 z-20 underline-offset-2 hover:underline focus-visible:outline-offset-2 lg:block">resume</a>
   </body>
 </html>
+
+<style>
+  /* Give the white copy a local edge where a pale ridge passes underneath. */
+  body[data-variant="b"] :global(:is(main > p, nav, a[href="/resume"])) {
+    text-shadow: 0 1px 2px #650e44, 0 0 2px #650e44;
+  }
+  main {
+    font-family: "Instrument Serif", serif;
+    font-style: italic;
+  }
+  #portfolio-name {
+    font-size: min(21vw, clamp(2.75rem, 25dvh, 32rem));
+    /* Balance the ink, not just the advance: the italic A overhangs by .074em
+       and the final i leaves .015em of space on the right. */
+    padding-inline: .189em .1em;
+  }
+</style>

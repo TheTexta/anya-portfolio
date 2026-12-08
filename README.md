@@ -55,8 +55,8 @@ and required test ports. These local tests do not replace approved backend accep
 
 - Astro server rendering on Vercel, using TypeScript and vanilla JavaScript
   rather than a frontend framework.
-- The homepage layers a white Inter biography over an Instrument Serif Italic
-  heading and procedural Three.js stripes. Both fonts are self-hosted.
+- The homepage layers a white biography over the name and procedural Three.js
+  stripes. Both the biography and name use self-hosted Instrument Serif Italic.
 - The optional CMS uses Supabase Auth/Postgres with site-specific editor access
   and separate private/published R2 image storage.
 

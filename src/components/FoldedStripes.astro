@@ -1,9 +1,18 @@
 ---
-import poster from "../assets/folded-stripes.webp";
+import originalPoster from "../assets/folded-stripes.webp";
+import infraredPoster from "../assets/folded-stripes-infrared.webp";
+import marbledPoster from "../assets/marbled-ink.webp";
+import discPoster from "../assets/marbled-disc.webp";
+interface Props {
+  variant: "a" | "b" | "c" | "d";
+  comparison: boolean;
+}
+const { variant, comparison } = Astro.props;
+const poster = { a: originalPoster, b: infraredPoster, c: marbledPoster, d: discPoster }[variant];
 ---
 
 <div aria-hidden="true" style={{ backgroundImage: `url("${poster.src}")`, backgroundSize: "var(--still-size)", backgroundPosition: "var(--still-position)" }} class="pointer-events-none fixed inset-0 -z-10 bg-no-repeat forced-colors:hidden"></div>
-<canvas id="folded-stripes" aria-hidden="true" class="pointer-events-none invisible fixed inset-0 z-10 size-full forced-colors:hidden"></canvas>
+<canvas id="folded-stripes" data-fold-variant={variant} data-comparison={comparison ? "" : undefined} aria-hidden="true" class="pointer-events-none invisible fixed inset-0 z-10 size-full forced-colors:hidden"></canvas>
 
 <script>
   import fragmentShader from "./folded-stripes.frag?raw";
@@ -18,24 +27,36 @@ import poster from "../assets/folded-stripes.webp";
     const context = canvas.getContext("webgl2", { alpha: false, depth: false, powerPreference: "low-power" });
     if (!context) return;
     const heading = document.querySelector<HTMLHeadingElement>("#portfolio-name")!;
+    const mobileMenu = document.querySelector<HTMLDetailsElement>("#mobile-work")!;
     const baseline = heading.querySelector("span")!;
     const [three] = await Promise.all([import("three"), document.fonts.load('italic 400 1em "Instrument Serif"')]);
-    const { Camera, CanvasTexture, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderer } = three;
+    const { Camera, CanvasTexture, LinearFilter, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderer } = three;
     const renderer = new WebGLRenderer({ canvas, context });
     const lettering = document.createElement("canvas");
     const pen = lettering.getContext("2d")!;
+    const glyphMask = new CanvasTexture(lettering);
+    glyphMask.minFilter = LinearFilter;
+    glyphMask.generateMipmaps = false;
     const uniforms = {
       uTime: { value: 0 },
       // One composition per document, stable across draws, resizes and back/forward cache.
-      uFoldSeed: { value: new Vector4(...Array.from({length: 4}, () => Math.random() * 2 - 1)) },
+      uFoldSeed: { value: canvas.hasAttribute("data-comparison")
+        ? new Vector4(0, 0, 0, 0)
+        : new Vector4(...Array.from({length: 4}, () => Math.random() * 2 - 1)) },
       uBufferSize: { value: new Vector2() },
       uVisibleArea: { value: new Vector2() },
       uPointer: { value: new Vector2() },
       uHover: { value: 0 },
-      uLettering: { value: new CanvasTexture(lettering) },
+      uLettering: { value: glyphMask },
       uHeadingRect: { value: new Vector4() },
     };
+    const defines: Record<string, number> = {};
+    const variant = canvas.dataset.foldVariant;
+    if (variant === "b") defines.INFRARED_PINK = 1;
+    if (variant === "c" || variant === "d") defines.MARBLED_INK = 1;
+    if (variant === "d") defines.DISC_FINISH = 1;
     const material = new ShaderMaterial({
+      defines,
       uniforms, fragmentShader, depthTest: false, depthWrite: false,
       vertexShader: `
         uniform vec2 uVisibleArea;
@@ -69,14 +90,17 @@ import poster from "../assets/folded-stripes.webp";
       uniforms.uHeadingRect.value.set(rect.left / width, rect.top / height, rect.width / width, rect.height / height);
       const style = getComputedStyle(heading);
       // Resizing a canvas does not reallocate its existing GPU texture.
-      uniforms.uLettering.value.dispose();
+      glyphMask.dispose();
       lettering.width = Math.ceil(rect.width * pixelRatio);
       lettering.height = Math.ceil(rect.height * pixelRatio);
       pen.scale(lettering.width / rect.width, lettering.height / rect.height);
       pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      pen.textAlign = "center";
-      pen.fillText(heading.textContent.trim(), rect.width / 2, baseline.getBoundingClientRect().top - rect.top);
-      uniforms.uLettering.value.needsUpdate = true;
+      // The inline marker is the DOM title's right edge and baseline, including
+      // its optical centring. Place the mask on the very same two coordinates.
+      const end = baseline.getBoundingClientRect();
+      pen.textAlign = "right";
+      pen.fillText(heading.textContent.trim(), end.left - rect.left, end.top - rect.top);
+      glyphMask.needsUpdate = true;
       draw();
     }
     let previousTime: number | undefined;
@@ -89,7 +113,9 @@ import poster from "../assets/folded-stripes.webp";
       const showCanvas = !forcedColors.matches && !renderer.getContext().isContextLost();
       canvas.classList.toggle("invisible", !showCanvas);
       previousTime = undefined;
-      renderer.setAnimationLoop(showCanvas && !document.hidden && !reducedMotion.matches ? animate : null);
+      // Hold the current frame while the menu wipes so the backdrop blur can reuse it.
+      const playing = showCanvas && !document.hidden && !reducedMotion.matches && !mobileMenu.hasAttribute("data-transitioning");
+      renderer.setAnimationLoop(playing ? animate : null);
       if (showCanvas && reducedMotion.matches) {
         uniforms.uTime.value = 0;
         uniforms.uHover.value = 0;
@@ -116,6 +142,7 @@ import poster from "../assets/folded-stripes.webp";
     forcedColors.addEventListener("change", updatePlayback);
     reducedMotion.addEventListener("change", updatePlayback);
     document.addEventListener("visibilitychange", updatePlayback);
+    new MutationObserver(updatePlayback).observe(mobileMenu, { attributeFilter: ["data-transitioning"] });
     canvas.addEventListener("webglcontextlost", updatePlayback);
     canvas.addEventListener("webglcontextrestored", () => { resize(); updatePlayback(); });
     const observer = new ResizeObserver(resize);

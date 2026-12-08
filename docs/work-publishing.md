@@ -79,6 +79,40 @@ access. A separate browser run created, saved, reopened, published and withdrew
 a two-block post. These were loopback checks, not a production or physical-device
 trial.
 
+### Production activation — 2026-12-08 UTC
+
+Work publishing is enabled on `https://anya-portfolio-liard.vercel.app`.
+Migration `202612070001` (`anya_work_publishing`) and its exact source were
+committed together in the existing migration ledger, followed by a PostgREST
+schema reload. Source SHA-256:
+`43fcb1007ce2f004742a502d8b3ceae04c3a2a99c074ec52ce81c3d60176f6bd`.
+Do not replay this migration. An Anya-only backup was restored and compared
+against the existing biography, asset records and editor memberships before
+activation. No accounts or grants of editor membership were changed.
+
+The production-only `ANYA_PUBLISHING_ENABLED=true` setting took effect in
+`dpl_Ux5EgmpQPc6VW2BXuMX5rUX4KSMc` (Git `801f38f`). The previous deployment
+was `dpl_DyjfE6BVoZFKHiHz42y8bMYXGxiF`. To roll back the app feature, disable
+the flag and redeploy; retain the schema, content, and existing biography CMS.
+If any films have since been published, reconcile their grants first as described below.
+
+Verified on production:
+
+- All nine new tables have RLS enabled. The site-server PostgREST reads for
+  categories and posts returned `200` (three seeded categories, initially no posts).
+  Direct anonymous access to these admin reads was denied.
+- The two site admin endpoints changed from setup `503` to signed-out `401`.
+  The homepage rendered the database-backed categories, and `/resume` rendered
+  its empty state. No real editor browser session was available for this check.
+- A transaction exercised draft creation, save, publish, public snapshot read,
+  and withdrawal on the production database. It was rolled back; no verification
+  post was visible to visitors or retained.
+
+The shared film API, encoder and public film delivery were **not** part of this
+activation. Production image/PDF uploads were not exercised during these checks.
+
+### Rollout procedure
+
 For an approved rollout:
 
 1. Back up and verify the Anya database, apply only the work-publishing migration

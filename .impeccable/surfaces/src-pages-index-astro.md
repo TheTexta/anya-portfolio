@@ -14,12 +14,12 @@ Mode: Experience. Scope: the introduction, its contextual link previews, the pro
 
 THESIS: The introduction stays at the centre of the folded print. A left-hand text index opens published work without reflowing the biography.
 
-OWN-WORLD: The Instrument Serif Italic H1 sits between the independently drifting stripe layers. Its ink is the inverted colour beneath each letter, mapped back to the study's palette. The white Inter biography stays in front. The background responds to the pointer; reduced motion uses the same composition as a still. Links keep dotted underlines and previews have an opaque plum surface with a square 1px white border.
+OWN-WORLD: The Instrument Serif Italic H1 sits between the independently drifting stripe layers. Its ink is the inverted colour beneath each letter, mapped back to the study's palette. The white biography in the same typeface stays in front. The background responds to the pointer; reduced motion uses the same composition as a still. Links keep dotted underlines and previews have an opaque plum surface with a square 1px white border.
 
 STORY: Read Anya's introduction, explore its contextual links, or open a category and follow a title to the project page. Return to the same title.
 
 FIRST VIEWPORT: The non-selectable name is fixed at the viewport centre, directly behind the centred biography. Longer biographies scroll across the artwork. The paragraph uses 40% of the desktop viewport width. Previews sit above their links on spacious desktops when they fit, and at the viewport bottom otherwise.
 
-FORM: A left-hand text index with directly visible categories on phones and desktop, no underlines or arrows in the accordion, and a persistent bottom-right `resume` link.
+FORM: Desktop uses a left-hand text accordion without underlines or arrows and a persistent bottom-right `resume` link. On mobile, three strokes at the upper left open a full-screen index over the blurred, brighter folded artwork with fine screen-blended grain; the outer strokes form an X around a centred dot. The wipe reveals stationary white category headings, project titles and the bottom-right `resume` link.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.

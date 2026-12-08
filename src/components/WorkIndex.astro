@@ -1,23 +1,21 @@
 ---
-interface Props {
-  categories: { id: string; name: string; posts: { slug: string; title: string }[] }[];
+import MobileWorkIndex from "./MobileWorkIndex.astro";
+import WorkPostLinks from "./WorkPostLinks.astro";
+import type { WorkIndex } from "../lib/publishing/public.server";
+
+interface Props extends WorkIndex {
   unavailable: boolean;
 }
 const { categories, unavailable } = Astro.props;
 ---
-<nav id="work-index" aria-label="Projects" class="relative z-30 row-start-1 mx-4 mt-4 max-h-[40svh] self-start justify-self-start overflow-y-auto overscroll-contain p-2 text-sm text-white lg:fixed lg:top-[40dvh] lg:left-8 lg:m-0 lg:max-h-[56dvh] lg:w-[min(21vw,18rem)]">
+<MobileWorkIndex categories={categories} unavailable={unavailable} />
+<nav id="work-index" aria-label="Projects" class="fixed top-4 left-8 z-30 hidden max-h-[56dvh] w-[min(21vw,18rem)] overflow-y-auto overscroll-contain p-2 text-sm text-white lg:block">
   {unavailable && <p>The project index is temporarily unavailable.</p>}
   {categories.map((category) => (
     <details name="project-category" data-work-category class="py-1">
-      <summary class="w-fit cursor-pointer text-base font-medium [overflow-wrap:anywhere] focus-visible:outline-offset-2 max-lg:py-2.5">{category.name}</summary>
+      <summary class="w-fit text-base font-medium wrap-anywhere focus-visible:outline-offset-2">{category.name}</summary>
       <div data-fold-panel>
-        {category.posts.length ? (
-          <ul class="space-y-1 px-1 pt-2 pb-1 pl-4">
-            {category.posts.map((post) => (
-              <li><a id={`work-${post.slug}`} href={`/work/${encodeURIComponent(post.slug)}`} class="block py-1 [overflow-wrap:anywhere] focus-visible:outline-offset-2 max-lg:py-3">{post.title}</a></li>
-            ))}
-          </ul>
-        ) : <p class="py-2 pl-4">No published projects yet.</p>}
+        <WorkPostLinks posts={category.posts} idPrefix="work-" />
       </div>
     </details>
   ))}
@@ -125,7 +123,8 @@ const { categories, unavailable } = Astro.props;
     if (link) history.replaceState({ ...history.state, workLink: link.id }, "");
   });
   function restore() {
-    const id = location.hash.slice(1) || history.state?.workLink;
+    if (!menu.getClientRects().length) return;
+    const id = history.state?.workLink || location.hash.slice(1);
     if (typeof id !== "string" || !id.startsWith("work-")) return;
     const link = document.getElementById(id);
     const category = link?.closest<HTMLDetailsElement>("[data-work-category]");

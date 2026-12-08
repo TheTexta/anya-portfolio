@@ -12,4 +12,12 @@ Retrieved from the organisations' public websites and linked YouTube videos on 2
 
 ## Homepage background
 
+The violet follows the curved stripes to the edges. Its strength eases down over the outer 10% at the top and bottom, retaining 45% of each stripe’s local violet at the edge.
+
 Both 682 × 1200 stills are renders of `src/components/folded-stripes.frag`, which adapts the fold geometry of the supplied `folded-stripes.html` study. Render at time zero with `uFoldSeed=vec4(0)`, the pointer off, `uVisibleArea=(1,1)` and `uBufferSize=(682,1200)`. `folded-stripes.webp` uses zero glyph coverage; `folded-stripes-name.webp` uses full glyph coverage and is clipped to the H1 by CSS. Both receive the same crop in the no-WebGL fallback. The supplied PNG informed the colours, fold density and ink fading; its pixels are not used in either render. Instrument Serif Italic is self-hosted from `@fontsource/instrument-serif`.
+
+`folded-stripes-infrared.webp` and `folded-stripes-infrared-name.webp` use the same render settings and glyph masks with `INFRARED_PINK` defined. The bloom is sampled from the shader's own bright ridges and is baked into both fallback images.
+
+`marbled-ink.webp` and `marbled-ink-name.webp` use the same render settings with `MARBLED_INK` defined. Their ribbons and grain are procedural; no reference-image pixels are used.
+
+`marbled-disc.webp` and `marbled-disc-name.webp` use the same settings with both `MARBLED_INK` and `DISC_FINISH` defined. The shader renders the concentric tracks and split-colour reflections into both stills.
