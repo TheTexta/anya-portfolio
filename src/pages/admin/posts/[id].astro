@@ -1,0 +1,22 @@
+---
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import AdminHeader from "../../../components/admin/AdminHeader.astro";
+import PostEditor from "../../../components/admin/PostEditor.astro";
+import { requireEditor } from "../../../lib/cms/backend.server";
+import { HttpError } from "../../../lib/cms/http.server";
+let errorMessage = "";
+try { await requireEditor(Astro.cookies, Astro.request); }
+catch (error) {
+  if (error instanceof HttpError && error.status === 401) return Astro.redirect("/admin");
+  Astro.response.status = error instanceof HttpError ? error.status : 503;
+  errorMessage = error instanceof HttpError ? error.message : "The editor is temporarily unavailable. Try again shortly.";
+}
+---
+<AdminLayout title="Edit blog post">
+  <div class="mx-auto max-w-6xl px-6 py-8 sm:px-10 sm:py-12">
+    <AdminHeader title="Edit blog post" description="Write in blocks. Save privately, then publish when you’re ready." section="posts" />
+    <main id="admin-main" class="pt-8">
+      {errorMessage ? <p role="alert" class="border border-black p-4 text-sm">{errorMessage}</p> : <PostEditor id={Astro.params.id!} />}
+    </main>
+  </div>
+</AdminLayout>

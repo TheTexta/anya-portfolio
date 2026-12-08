@@ -1,0 +1,35 @@
+---
+---
+<div id="publishing-home" class="mt-14 grid items-start gap-12 border-t border-black pt-9 lg:grid-cols-2">
+  <section aria-labelledby="resume-heading" class="min-w-0">
+    <h2 id="resume-heading" class="text-lg font-medium">Résumé</h2>
+    <p class="mt-2 max-w-prose text-sm leading-relaxed">Choose a PDF, review it locally, then publish it for the résumé link on your homepage. Replacing it does not change your biography.</p>
+    <p id="resume-state" role="status" class="mt-5 text-sm">Checking the current résumé…</p>
+    <a id="resume-preview" href="/api/publishing/resume" hidden class="mt-3 inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">Download current PDF</a>
+    <form id="resume-form" class="mt-5">
+      <label for="resume-file" class="block text-sm font-medium">Choose a PDF</label>
+      <input id="resume-file" name="file" type="file" accept="application/pdf,.pdf" required class="publishing-file mt-2" />
+      <p class="mt-2 text-sm">PDF only, up to 4 MiB. Selecting a file does not publish it.</p>
+      <a id="resume-selected-preview" hidden target="_blank" rel="noopener" class="mt-3 inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">Review selected PDF<span class="sr-only"> (opens a new tab)</span></a>
+      <button id="resume-upload" class="publishing-button mt-4" type="submit" disabled>Publish résumé</button>
+      <p id="resume-status" role="status" aria-live="polite" class="mt-3 text-sm leading-relaxed"></p>
+    </form>
+  </section>
+  <section aria-labelledby="categories-heading" class="min-w-0">
+    <h2 id="categories-heading" class="text-lg font-medium">Work categories</h2>
+    <p class="mt-2 max-w-prose text-sm leading-relaxed">Name and order the categories shown on the site. Drag a category or use Up and Down. When removing a used category, choose where to move all its draft and published posts.</p>
+    <form id="categories-form" class="mt-5">
+      <div id="category-rows" class="space-y-3"></div>
+      <div id="category-removals" class="mt-5 space-y-4" hidden></div>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <button id="category-add" type="button" class="publishing-button">Add category</button>
+        <button id="category-save" type="submit" class="publishing-button publishing-primary" disabled>Save categories</button>
+        <button id="category-reload" type="button" class="publishing-button" hidden>Reload latest categories</button>
+      </div>
+      <p id="category-status" role="status" aria-live="polite" class="mt-3 text-sm leading-relaxed">Loading categories…</p>
+    </form>
+  </section>
+</div>
+<script>
+  import "../../scripts/publishing-home";
+</script>

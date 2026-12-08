@@ -1,0 +1,168 @@
+import { createHash, randomUUID } from "node:crypto";
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { env } from "../cms/config.server";
+import { HttpError } from "../cms/http.server";
+import { IMAGE_TYPES, normalizePreview } from "../cms/images.server";
+import { databaseError } from "./database.server";
+import { identifier } from "./content";
+
+export const MAX_FILE_BYTES = 4 * 1024 * 1024;
+type Asset = { id: string; kind: "image" | "pdf"; storage_key: string; sha256: string; size: number; content_type: string };
+
+function storage() {
+  const localEndpoint = localS3Endpoint();
+  if (!["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_STAGING_BUCKET", ...(localEndpoint ? [] : ["R2_ACCOUNT_ID"])].every((key) => env(key))) {
+    throw new HttpError(503, "Private work uploads are not configured yet.");
+  }
+  if (env("R2_STAGING_BUCKET") === env("R2_PUBLISHED_BUCKET")) throw new HttpError(503, "Work uploads require private staging storage.");
+  return {
+    bucket: env("R2_STAGING_BUCKET")!,
+    client: new S3Client({
+      region: localEndpoint ? "us-east-1" : "auto",
+      endpoint: localEndpoint || `https://${env("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com`,
+      forcePathStyle: Boolean(localEndpoint),
+      credentials: { accessKeyId: env("R2_ACCESS_KEY_ID")!, secretAccessKey: env("R2_SECRET_ACCESS_KEY")! },
+      requestChecksumCalculation: "WHEN_REQUIRED", responseChecksumValidation: "WHEN_REQUIRED",
+    }),
+  };
+}
+
+export function localS3Endpoint(): string | undefined {
+  const value = env("ANYA_PUBLISHING_LOCAL_S3_ENDPOINT");
+  if (!value) return undefined;
+  if (import.meta.env?.PROD || !["development", "test"].includes(env("NODE_ENV") || "")) {
+    throw new HttpError(503, "Local work storage is only available in development and tests.");
+  }
+  let url: URL;
+  try { url = new URL(value); } catch { throw new HttpError(503, "Invalid local work storage endpoint."); }
+  if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname) || !url.port ||
+      url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new HttpError(503, "Local work storage must use an HTTP loopback endpoint with an explicit port.");
+  }
+  return url.origin;
+}
+
+function sha256(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+async function readVerified(key: string, size: number, hash: string): Promise<Uint8Array> {
+  const { client, bucket } = storage();
+  const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+  if (size < 1 || size > MAX_FILE_BYTES || head.ContentLength !== size) throw new HttpError(503, "The stored file could not be verified.");
+  const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  if (!object.Body) throw new HttpError(503, "The stored file could not be read.");
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for await (const chunk of object.Body as AsyncIterable<Uint8Array>) {
+    length += chunk.length;
+    if (length > size) throw new HttpError(503, "The stored file could not be verified.");
+    chunks.push(chunk);
+  }
+  const bytes = Buffer.concat(chunks);
+  if (bytes.length !== size || sha256(bytes) !== hash) throw new HttpError(503, "The stored file could not be verified.");
+  return bytes;
+}
+
+async function putVerified(key: string, bytes: Uint8Array, contentType: string) {
+  const { client, bucket } = storage();
+  const hash = sha256(bytes);
+  await client.send(new PutObjectCommand({
+    Bucket: bucket, Key: key, Body: bytes, ContentType: contentType,
+    CacheControl: "private, no-store", Metadata: { sha256: hash },
+  }));
+  await readVerified(key, bytes.length, hash);
+  return hash;
+}
+
+/** Bound the body before multipart parsing, including requests without Content-Length. */
+export async function readUpload(request: Request): Promise<File> {
+  const contentType = request.headers.get("content-type") || "";
+  const limit = MAX_FILE_BYTES + 64 * 1024;
+  if (!/^multipart\/form-data;/.test(contentType)) throw new HttpError(415, "Send the file as multipart form data.");
+  if (Number(request.headers.get("content-length")) > limit) throw new HttpError(413, "Choose a file no larger than 4 MB.");
+  const reader = request.body?.getReader();
+  if (!reader) throw new HttpError(400, "Choose a file first.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) { await reader.cancel(); throw new HttpError(413, "Choose a file no larger than 4 MB."); }
+    chunks.push(value);
+  }
+  try {
+    const form = await new Response(Buffer.concat(chunks), { headers: { "Content-Type": contentType } }).formData();
+    const file = form.get("file");
+    if (!(file instanceof File) || !file.size || file.size > MAX_FILE_BYTES || form.getAll("file").length !== 1) {
+      throw new HttpError(400, "Choose one file no larger than 4 MB.");
+    }
+    return file;
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(400, "The upload could not be read. Choose the file again.");
+  }
+}
+
+export function validatePdf(bytes: Uint8Array): void {
+  const header = Buffer.from(bytes.slice(0, 16)).toString("latin1");
+  const tail = Buffer.from(bytes.slice(-2048)).toString("latin1");
+  // Structural checks, not a claim to disinfect arbitrary PDFs. Never render this
+  // user file inline: the response is attachment-only, nosniff, and sandboxed.
+  if (!bytes.length || bytes.length > MAX_FILE_BYTES || !/^%PDF-(1\.[0-7]|2\.0)[\r\n]/.test(header) ||
+      !/%%EOF[\s\0]*$/.test(tail) || /\/(?:JavaScript|JS|Launch|EmbeddedFile|RichMedia|OpenAction|AA)\b/.test(Buffer.from(bytes).toString("latin1"))) {
+    throw new HttpError(400, "Choose a valid PDF resume without embedded scripts or attachments, no larger than 4 MB.");
+  }
+}
+
+export async function uploadAsset(client: SupabaseClient, userId: string, file: File, kind: "image" | "pdf") {
+  storage();
+  const original = new Uint8Array(await file.arrayBuffer());
+  if (!original.length || original.length > MAX_FILE_BYTES) throw new HttpError(413, "Choose a file no larger than 4 MB.");
+  const id = randomUUID();
+  let bytes: Uint8Array;
+  if (kind === "image") {
+    if (!IMAGE_TYPES.includes(file.type as typeof IMAGE_TYPES[number])) throw new HttpError(415, "Choose a JPEG, PNG, or WebP image.");
+    const normalized = await normalizePreview(original);
+    bytes = normalized.bytes;
+    await putVerified(`work/originals/${id}`, original, file.type);
+  } else {
+    if (file.type !== "application/pdf") throw new HttpError(415, "Choose a PDF resume.");
+    validatePdf(original);
+    bytes = original;
+  }
+  const contentType = kind === "image" ? "image/webp" : "application/pdf";
+  const key = kind === "image" ? `work/images/${id}.webp` : `work/resumes/${id}.pdf`;
+  const hash = await putVerified(key, bytes, contentType);
+  const { error } = await client.from("anya_work_assets").insert({
+    id, kind, storage_key: key, sha256: hash, size: bytes.length, content_type: contentType, created_by: userId,
+  });
+  // Orphaned verified objects are retained, never broadly deleted on failure.
+  databaseError(error);
+  return { id, url: `/api/admin/publishing/images/${id}` };
+}
+
+export async function readAsset(client: SupabaseClient, id: string, kind: "image" | "pdf") {
+  identifier(id);
+  const { data, error } = await client.from("anya_work_assets").select("id, kind, storage_key, sha256, size, content_type")
+    .eq("id", id).eq("kind", kind).maybeSingle();
+  databaseError(error);
+  if (!data) throw new HttpError(404, "File not found.");
+  const asset = data as Asset;
+  const expectedKey = kind === "image" ? `work/images/${id}.webp` : `work/resumes/${id}.pdf`;
+  if (asset.storage_key !== expectedKey) throw new HttpError(503, "The stored file could not be verified.");
+  return { asset, bytes: await readVerified(asset.storage_key, asset.size, asset.sha256) };
+}
+
+export function assetResponse(bytes: Uint8Array, kind: "image" | "pdf"): Response {
+  return new Response(Buffer.from(bytes), { headers: {
+    "Content-Type": kind === "pdf" ? "application/pdf" : "image/webp",
+    "Content-Length": String(bytes.length),
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "sandbox; default-src 'none'",
+    ...(kind === "pdf" ? { "Content-Disposition": 'attachment; filename="Anya-Kasuri-Resume.pdf"' } : {}),
+  } });
+}

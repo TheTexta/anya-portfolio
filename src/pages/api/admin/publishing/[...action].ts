@@ -1,0 +1,137 @@
+import { randomUUID } from "node:crypto";
+import type { APIRoute } from "astro";
+import { requireEditor, serviceClient } from "../../../../lib/cms/backend.server";
+import { env } from "../../../../lib/cms/config.server";
+import { HttpError, assertSameOrigin, json } from "../../../../lib/cms/http.server";
+import { requirePublishing } from "../../../../lib/publishing/config.server";
+import { identifier, revision, text } from "../../../../lib/publishing/content";
+import { databaseError, rpc } from "../../../../lib/publishing/database.server";
+import { createPost, getPost, publishPost, reconcileVideoReferences, savePost } from "../../../../lib/publishing/operations.server";
+import { readPublishingJson as readJson } from "../../../../lib/publishing/http.server";
+import { assetResponse, readAsset, readUpload, uploadAsset } from "../../../../lib/publishing/storage.server";
+import { createVideo, deliveryUrl, loadVideoPolicy, parseVideoPreview, parseVideoState, requireVideo, videoRequest } from "../../../../lib/publishing/video.server";
+
+function fail(error: unknown): Response {
+  if (error instanceof HttpError) return json({ error: error.message }, error.status);
+  // Never echo upstream errors, credentials, content, or signed URLs to logs.
+  return json({ error: "Work publishing is temporarily unavailable. Reload to check the saved state, then try again." }, 503);
+}
+
+export const ALL: APIRoute = async ({ request, cookies, params }) => {
+  try {
+    requirePublishing();
+    const method = request.method;
+    if (!["GET", "POST", "PUT"].includes(method)) throw new HttpError(405, "Method not allowed.");
+    if (method !== "GET") assertSameOrigin(request, env("SITE_URL"));
+    const { user } = await requireEditor(cookies, request);
+    const client = serviceClient();
+    const parts = (params.action || "").split("/");
+    const [resource, id, action] = parts;
+    if (parts.length > 3) throw new HttpError(404, "Route not found.");
+
+    if (resource === "categories" && !id) {
+      if (method === "PUT") {
+        const input = await readJson(request);
+        if (!Array.isArray(input.categories) || input.categories.length < 1 || input.categories.length > 30) {
+          throw new HttpError(400, "Use between 1 and 30 categories.");
+        }
+        const categories = input.categories.map((category) => {
+          if (!category || typeof category !== "object" || Array.isArray(category)) throw new HttpError(400, "Invalid category.");
+          return {
+            id: category.id === undefined ? randomUUID() : identifier(category.id),
+            name: text(category.name, "Category name", 100).trim(),
+          };
+        });
+        const replacements: Record<string, string> = {};
+        if (input.replacements !== undefined) {
+          if (!input.replacements || typeof input.replacements !== "object" || Array.isArray(input.replacements) ||
+              Object.keys(input.replacements).length > 30) throw new HttpError(400, "Invalid category replacements.");
+          for (const [oldId, keptId] of Object.entries(input.replacements)) replacements[identifier(oldId)] = identifier(keptId);
+        }
+        await rpc(client, "anya_work_set_categories", {
+          p_categories: categories, p_revision: revision(input.revision), p_replacements: replacements,
+        });
+      } else if (method !== "GET") throw new HttpError(405, "Method not allowed.");
+      // One SQL snapshot binds the category list to its revision, so a concurrent
+      // save cannot return an old list paired with a newer revision.
+      return json(await rpc(client, "anya_work_get_categories"));
+    }
+    if (resource === "posts") {
+      if (!id && method === "GET") {
+        const mediaCleanupPending = await reconcileVideoReferences(client);
+        const { data, error } = await client.from("anya_work_posts")
+          .select("id, title, slug, category_id, published_revision").order("updated_at", { ascending: false });
+        databaseError(error);
+        return json({ posts: (data || []).map((post) => ({
+          id: post.id, title: post.title, slug: post.slug, categoryId: post.category_id,
+          status: post.published_revision === null ? "draft" : "published",
+        })), mediaCleanupPending });
+      }
+      if (!id && method === "POST") return json(await createPost(client, user.id, await readJson(request)), 201);
+      if (id && !action && method === "GET") return json(await getPost(client, id));
+      if (id && !action && method === "PUT") {
+        await rpc(client, "anya_work_expire_publications");
+        return json(await savePost(client, id, await readJson(request)));
+      }
+      if (id && ["publish", "unpublish"].includes(action || "") && method === "POST") {
+        await rpc(client, "anya_work_expire_publications");
+        return json(await publishPost(client, id, await readJson(request), action as "publish" | "unpublish"));
+      }
+    }
+    if (resource === "images") {
+      if (!id && method === "POST") return json(await uploadAsset(client, user.id, await readUpload(request), "image"), 201);
+      if (id && !action && method === "GET") {
+        const { bytes } = await readAsset(client, identifier(id), "image");
+        return assetResponse(bytes, "image");
+      }
+    }
+    if (resource === "resume" && !id) {
+      if (method === "GET") return json({ hasResume: await rpc<boolean>(client, "anya_work_has_resume") });
+      if (method === "POST") {
+        const asset = await uploadAsset(client, user.id, await readUpload(request), "pdf");
+        await rpc(client, "anya_work_replace_resume", { p_asset: asset.id });
+        return json({ ok: true });
+      }
+    }
+    if (resource === "video-policy" && !id && method === "GET") return json(await loadVideoPolicy());
+    if (resource === "videos") {
+      if (!id && method === "POST") return json(await createVideo(
+        client, user.id, await readJson(request), request.headers.get("idempotency-key") ?? undefined,
+      ), 201);
+      if (id) {
+        await requireVideo(client, id);
+        const path = `/videos/${encodeURIComponent(id)}`;
+        if (!action && method === "GET") {
+          const state = parseVideoState(await videoRequest(path));
+          if (state.id !== id) throw new HttpError(502, "The video service returned a different upload.");
+          return json(state);
+        }
+        if (action === "preview" && method === "GET") {
+          const preview = await videoRequest(`${path}/preview`);
+          return json(parseVideoPreview(preview));
+        }
+        if (action === "parts" && method === "POST") {
+          const { partNumber } = await readJson(request);
+          if (!Number.isInteger(partNumber) || (partNumber as number) < 1 || (partNumber as number) > 10_000) {
+            throw new HttpError(400, "Invalid upload part number.");
+          }
+          const part = await videoRequest(`${path}/parts`, "POST", { partNumber });
+          return json({ url: deliveryUrl(part.url) });
+        }
+        if (["complete", "retry", "abort"].includes(action || "") && method === "POST") {
+          await readJson(request);
+          // The worker lists uploaded parts itself. Never forward a potentially
+          // multi-megabyte client part list across its small JSON request limit.
+          const completed = await videoRequest(`${path}/${action}`, "POST", {});
+          if (action === "abort") return json({ ok: true });
+          // Some workers acknowledge completion with no body; re-read the state.
+          const state = parseVideoState(completed.id ? completed : await videoRequest(path));
+          if (state.id !== id) throw new HttpError(502, "The video service returned a different upload.");
+          return json(state);
+        }
+      }
+    }
+    if (resource === "reconcile" && !id && method === "POST") return json({ mediaCleanupPending: await reconcileVideoReferences(client) });
+    throw new HttpError(404, "Route not found.");
+  } catch (error) { return fail(error); }
+};

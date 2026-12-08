@@ -10,12 +10,12 @@ related_targets:
 
 # Portfolio editor
 
-Mode: Operate. Audience: Anya, making occasional paragraph/link-preview edits without code.
-Scope: protected sign-in, one visual editing page, optional preview-image uploads, and explicit publication.
+Mode: Operate. Audience: Anya, maintaining the homepage and publishing her work without code.
+Scope: protected sign-in, Homepage and Blog posts navigation, biography/link previews, résumé replacement, and ordered category controls.
 
 ## Direction contract
 
-THESIS: The paragraph is the task. Show its editable text directly, with contextual link details instead of a dashboard, sidebar navigation, or page builder.
+THESIS: Separate the two editing jobs. Homepage presents the biography and its link details first, with résumé and categories below. Blog posts opens a dedicated writing workspace.
 
 OWN-WORLD: Inherit the portfolio's white ground, black text, self-hosted Inter, dotted links, square 1px borders, and no decorative effects. Inputs and actions have explicit labels and keyboard focus; primary buttons and form fields have 44px minimum heights. Inline linked phrases retain the paragraph's natural line boxes.
 
@@ -29,4 +29,4 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Boundaries and states
 
-The public paragraph-only composition remains unchanged. The CMS-disabled state is a setup message, never a bypass. Handle absent selection, no links, invalid destinations, upload validation/failure, session expiry, publishing, revision conflict, and success. See `docs/admin-cms.md` for operational boundaries and verification evidence.
+The CMS-disabled state is a setup message, never a bypass. Handle absent selection, no links, invalid destinations, upload validation/failure, session expiry, publishing, revision conflict, and success. See `docs/admin-cms.md` and `docs/work-publishing.md` for the two publishing workflows.

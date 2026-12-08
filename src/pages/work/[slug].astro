@@ -1,0 +1,77 @@
+---
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource/instrument-serif/latin-400-italic.css";
+import "../../styles/global.css";
+import { loadPublishedPost } from "../../lib/publishing/public.server";
+
+let post;
+try {
+  post = await loadPublishedPost(Astro.params.slug ?? "");
+} catch {
+  return new Response("This project is temporarily unavailable. Please try again shortly.", {
+    status: 503, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
+Astro.response.status = post ? 200 : 404;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+function runs(text: string, links: { start: number; end: number; href: string }[] = []) {
+  const spans: { text: string; href?: string }[] = [];
+  let offset = 0;
+  for (const {start, end, href} of links) {
+    spans.push({text: text.slice(offset, start)}, {text: text.slice(start, end), href});
+    offset = end;
+  }
+  spans.push({text: text.slice(offset)});
+  return spans;
+}
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <link rel="icon" href="data:," />
+    <title>{post?.title ?? "Project not found"} — Anya Kasuri</title>
+  </head>
+  <body class="bg-white font-sans text-[#280a20] antialiased selection:bg-[#280a20] selection:text-white">
+    <main class="mx-auto max-w-6xl px-6 py-6 sm:px-12 sm:py-10">
+      <nav aria-label="Portfolio" class="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+        <a href="/" class="font-['Instrument_Serif',serif] text-3xl italic">Anya Kasuri</a>
+        <a href={post ? `/#work-${post.slug}` : "/"} class="text-sm underline decoration-dotted underline-offset-4">Back to projects</a>
+      </nav>
+      <article class="pb-16">
+        <header class="mt-12 mb-10 sm:mt-20">
+          <h1 class="max-w-[20ch] font-['Instrument_Serif',serif] text-[clamp(3rem,8vw,6rem)] leading-none [overflow-wrap:anywhere] italic">{post?.title ?? "Project not found"}</h1>
+          {post && <p class="mt-4 text-base">{post.categoryName}</p>}
+        </header>
+        <div class="space-y-7">
+          {post?.blocks.map((block) => {
+            if (block.type === "paragraph" || block.type === "heading") {
+              const Tag = block.type === "heading" ? "h2" : "p";
+              return <Tag class={block.type === "heading" ? "mt-12 max-w-[40ch] text-2xl font-medium text-balance [overflow-wrap:anywhere]" : "max-w-[68ch] text-lg leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]"}>
+                {runs(block.text, block.links).map((run) => run.href ? <a href={run.href} class="underline decoration-dotted underline-offset-4">{run.text}</a> : run.text)}
+              </Tag>;
+            }
+            if (block.type === "image") return <figure><img src={block.url} alt={block.alt} loading="lazy" class="max-h-[85dvh] max-w-full object-contain" />{block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}</figure>;
+            if (block.type === "video" && block.playbackUrl) return <figure>
+              <video controls playsinline preload="none" poster={block.posterUrl} data-stream={block.playbackUrl} aria-label={block.caption || post.title} class="aspect-video max-h-[85dvh] w-full bg-black object-contain"><source src={block.playbackUrl} type="application/vnd.apple.mpegurl" /></video>
+              <p hidden data-playback-error role="status" class="mt-2 text-sm">This browser could not play the film. <a href={block.playbackUrl} class="underline">Open the video stream</a>.</p>
+              {block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}
+            </figure>;
+          })}
+        </div>
+      </article>
+    </main>
+    <script>
+      import { attachVideoPlayback } from "../../lib/video-playback";
+      for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-stream]")) {
+        video.addEventListener("playback-unavailable", () => {
+          video.parentElement?.querySelector("[data-playback-error]")?.removeAttribute("hidden");
+        });
+        attachVideoPlayback(video, video.dataset.stream!);
+      }
+    </script>
+  </body>
+</html>

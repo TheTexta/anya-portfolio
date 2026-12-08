@@ -3,6 +3,8 @@ import type { PortfolioRecord } from "../lib/cms/content";
 import { serializedForHtml } from "../lib/cms/content";
 import { bundledImages } from "../lib/cms/bundled-images";
 import { publicImageUrl } from "../lib/cms/config.server";
+import AdminHeader from "./admin/AdminHeader.astro";
+import HomepageSettings from "./admin/HomepageSettings.astro";
 
 interface Props { record: PortfolioRecord; canUpload: boolean }
 const { record, canUpload } = Astro.props;
@@ -16,17 +18,9 @@ const button = "min-h-11 cursor-pointer border border-black px-4 py-2 text-sm ho
 const field = "mt-2 block min-h-11 w-full border border-black bg-white px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:opacity-50";
 ---
 <div id="portfolio-editor" class="mx-auto max-w-6xl px-6 py-8 sm:px-10 sm:py-12">
-  <header class="flex flex-wrap items-start justify-between gap-6 border-b border-black pb-7">
-    <div>
-      <h1 class="text-2xl font-medium">Portfolio editor</h1>
-      <p class="mt-2 max-w-prose text-sm leading-relaxed">Your paragraph, links, and the previews behind them.</p>
-    </div>
-    <nav aria-label="Editor actions" class="flex flex-wrap items-center gap-3">
-      <a href="/" target="_blank" rel="noopener" class="px-2 py-3 text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">View site<span class="sr-only"> (opens a new tab)</span></a>
-      <form action="/api/admin/logout" method="post"><button class={button} type="submit">Sign out</button></form>
+  <AdminHeader title="Portfolio editor" description="Your homepage biography, linked previews, résumé, and work categories." section="homepage">
       <button id="publish" class={`${button} bg-black text-white disabled:bg-white disabled:text-black`} type="button" disabled>Publish changes</button>
-    </nav>
-  </header>
+  </AdminHeader>
   <main id="admin-main" class="pt-8">
     <p id="editor-status" role="status" aria-live="polite" class="mb-8 min-h-6 max-w-prose text-sm leading-relaxed">Loading the editor…</p>
     <noscript><p class="mb-8 border border-black p-4">Enable JavaScript to edit your paragraph. The public portfolio works without it.</p></noscript>
@@ -100,6 +94,7 @@ const field = "mt-2 block min-h-11 w-full border border-black bg-white px-3 py-2
         </div>
       </section>
     </div>
+    <HomepageSettings />
   </main>
 </div>
 <script id="editor-data" type="application/json" set:html={serializedForHtml(initial)} />

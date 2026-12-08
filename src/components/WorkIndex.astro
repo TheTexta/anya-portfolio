@@ -1,0 +1,138 @@
+---
+interface Props {
+  categories: { id: string; name: string; posts: { slug: string; title: string }[] }[];
+  unavailable: boolean;
+}
+const { categories, unavailable } = Astro.props;
+---
+<nav id="work-index" aria-label="Projects" class="relative z-30 row-start-1 mx-4 mt-4 max-h-[40svh] self-start justify-self-start overflow-y-auto overscroll-contain p-2 text-sm text-white lg:fixed lg:top-[40dvh] lg:left-8 lg:m-0 lg:max-h-[56dvh] lg:w-[min(21vw,18rem)]">
+  {unavailable && <p>The project index is temporarily unavailable.</p>}
+  {categories.map((category) => (
+    <details name="project-category" data-work-category class="py-1">
+      <summary class="w-fit cursor-pointer text-base font-medium [overflow-wrap:anywhere] focus-visible:outline-offset-2 max-lg:py-2.5">{category.name}</summary>
+      <div data-fold-panel>
+        {category.posts.length ? (
+          <ul class="space-y-1 px-1 pt-2 pb-1 pl-4">
+            {category.posts.map((post) => (
+              <li><a id={`work-${post.slug}`} href={`/work/${encodeURIComponent(post.slug)}`} class="block py-1 [overflow-wrap:anywhere] focus-visible:outline-offset-2 max-lg:py-3">{post.title}</a></li>
+            ))}
+          </ul>
+        ) : <p class="py-2 pl-4">No published projects yet.</p>}
+      </div>
+    </details>
+  ))}
+</nav>
+
+<style>
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  [data-fold-panel] { display: flow-root; }
+</style>
+
+<script>
+  import { animate } from "motion/mini";
+
+  const menu = document.querySelector<HTMLElement>("#work-index")!;
+  const categories = Array.from(menu.querySelectorAll<HTMLDetailsElement>("[data-work-category]"));
+  const hover = matchMedia("(hover: hover) and (pointer: fine)");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const animations = new Map<HTMLDetailsElement, ReturnType<typeof animate>>();
+  let openedByHover: HTMLDetailsElement | undefined;
+
+  function expanded(details: HTMLDetailsElement) {
+    return details.querySelector("summary")!.getAttribute("aria-expanded") === "true";
+  }
+
+  function reveal(details: HTMLDetailsElement, open: boolean, instant = false) {
+    const summary = details.querySelector("summary")!;
+    if (!instant && summary.getAttribute("aria-expanded") === String(open)) return;
+    const panel = details.querySelector<HTMLElement>(":scope > [data-fold-panel]")!;
+    const height = details.open ? panel.getBoundingClientRect().height : 0;
+    animations.get(details)?.stop();
+    animations.delete(details);
+    summary.setAttribute("aria-expanded", String(open));
+    panel.inert = !open;
+    function finish() {
+      details.open = open;
+      panel.style.removeProperty("height");
+      panel.style.removeProperty("overflow");
+    }
+    if (instant || reduce.matches || !panel.animate) { finish(); return; }
+
+    // Leave the native disclosure open during its exit. Reversals start at
+    // the current rendered height, including when the pointer crosses rows.
+    details.open = true;
+    panel.style.height = "auto";
+    const end = open ? panel.scrollHeight : 0;
+    panel.style.overflow = "hidden";
+    const animation = animate(panel, { height: [`${height}px`, `${end}px`] }, {
+      duration: open ? 0.22 : 0.14, ease: [0.2, 0.8, 0.25, 1],
+    });
+    animations.set(details, animation);
+    void animation.finished.then(() => {
+      if (animations.get(details) !== animation) return;
+      animations.delete(details);
+      finish();
+    });
+  }
+
+  function choose(category: HTMLDetailsElement, open: boolean, instant = false) {
+    if (open) for (const other of categories) {
+      if (other !== category && expanded(other)) reveal(other, false, instant);
+    }
+    reveal(category, open, instant);
+  }
+  reduce.addEventListener("change", () => {
+    if (reduce.matches) for (const details of animations.keys()) reveal(details, expanded(details), true);
+  });
+  for (const category of categories) {
+    // Native exclusive disclosure is the no-JS fallback. Motion controls when
+    // closing panels actually leave the layout after enhancement.
+    category.removeAttribute("name");
+    reveal(category, category.open, true);
+    category.addEventListener("pointerenter", (event) => {
+      if (!hover.matches || event.pointerType === "touch") return;
+      // Keep a keyboard user's active link visible if the pointer crosses the rail.
+      if (menu.querySelector("a:focus-visible")) return;
+      if (!expanded(category)) {
+        choose(category, true);
+        openedByHover = category;
+      }
+    });
+    category.querySelector("summary")!.addEventListener("click", (event) => {
+      // Clicking a transient hover disclosure pins it instead of immediately closing.
+      event.preventDefault();
+      if (!(event.detail && expanded(category) && openedByHover === category)) choose(category, !expanded(category));
+      openedByHover = undefined;
+    });
+  }
+  menu.addEventListener("pointerleave", () => {
+    if (openedByHover && !openedByHover.contains(document.activeElement)) {
+      reveal(openedByHover, false);
+      openedByHover = undefined;
+    }
+  });
+  menu.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const active = categories.find(expanded);
+    if (active) {
+      reveal(active, false);
+      active.querySelector("summary")?.focus();
+    }
+  });
+  menu.addEventListener("click", (event) => {
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (link) history.replaceState({ ...history.state, workLink: link.id }, "");
+  });
+  function restore() {
+    const id = location.hash.slice(1) || history.state?.workLink;
+    if (typeof id !== "string" || !id.startsWith("work-")) return;
+    const link = document.getElementById(id);
+    const category = link?.closest<HTMLDetailsElement>("[data-work-category]");
+    if (!link || !category) return;
+    choose(category, true, true);
+    link.focus();
+  }
+  window.addEventListener("pageshow", restore);
+  restore();
+</script>

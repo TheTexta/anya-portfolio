@@ -6,19 +6,25 @@ import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.
 import "../styles/global.css";
 import FoldedStripes from "../components/FoldedStripes.astro";
 import PortfolioParagraph from "../components/PortfolioParagraph.astro";
+import WorkIndex from "../components/WorkIndex.astro";
 import { loadPortfolio } from "../lib/cms/backend.server";
+import { loadWorkIndex } from "../lib/publishing/public.server";
 
 // Always render published content on request; an enabled CMS never silently falls
 // back to obsolete source copy if the database is unavailable.
 let portfolio;
+let index;
 try {
-  portfolio = await loadPortfolio();
+  [portfolio, index] = await Promise.all([loadPortfolio(), loadWorkIndex().catch(() => null)]);
 } catch {
   return new Response("The portfolio is temporarily unavailable. Please try again shortly.", {
     status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
   });
 }
 Astro.response.headers.set("Cache-Control", "no-store");
+// Vary the crop of both matching stills together when WebGL is unavailable.
+const stillZoom = 1 + Math.random() * 0.16;
+const stillPosition = `${35 + Math.random() * 30}% ${40 + Math.random() * 20}%`;
 ---
 
 <!doctype html>
@@ -41,18 +47,21 @@ Astro.response.headers.set("Cache-Control", "no-store");
     <title>Anya Kasuri</title>
   </head>
   <body
-    class="isolate bg-[#280a20] font-sans text-white antialiased selection:bg-white selection:text-black"
+    style={{ "--still-size": `max(${stillZoom * 100}vw, ${682 / 1200 * stillZoom * 100}dvh) auto`, "--still-position": stillPosition }}
+    class="isolate bg-[#280a20] font-sans text-white antialiased selection:bg-white selection:text-black max-lg:grid max-lg:min-h-dvh max-lg:grid-cols-[minmax(0,1fr)] max-lg:grid-rows-[minmax(max-content,1fr)_auto_minmax(4rem,1fr)]"
   >
+    <WorkIndex categories={index?.categories ?? []} unavailable={index === null} />
     <main
-      class="flex min-h-dvh items-center justify-center px-6 py-16 sm:px-[15vw] lg:px-[30vw]"
+      class="row-start-2 flex items-center justify-center px-6 py-4 sm:px-[15vw] lg:min-h-dvh lg:px-[30vw] lg:py-16"
     >
       <h1
         id="portfolio-name"
-        style={{ backgroundImage: `url("${nameInk.src}")` }}
+        style={{ backgroundImage: `url("${nameInk.src}")`, backgroundSize: "var(--still-size)", backgroundPosition: "var(--still-position)" }}
         class="pointer-events-none fixed inset-0 m-auto h-fit w-fit select-none bg-[#ff5791] bg-cover bg-fixed bg-center bg-clip-text px-[0.12em] py-[0.1em] text-center font-['Instrument_Serif',serif] text-[clamp(2.75rem,min(25vw,25dvh),32rem)] leading-none whitespace-nowrap text-transparent italic forced-colors:sr-only"
       >Anya Kasuri<span aria-hidden="true" class="inline-block w-0"></span></h1>
       <PortfolioParagraph document={portfolio.document} />
     </main>
     <FoldedStripes />
+    <a href="/resume" class="fixed right-4 bottom-4 z-20 p-3 text-sm underline decoration-dotted underline-offset-4 focus-visible:outline-offset-2 lg:right-8 lg:bottom-6">resume</a>
   </body>
 </html>

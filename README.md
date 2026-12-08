@@ -1,14 +1,14 @@
 # Anya portfolio
 
-A minimal personal portfolio introducing Anya Kasuri and linking to her media work
-and organisations, with an optional protected paragraph editor at `/admin`.
+Anya Kasuri’s portfolio introduces her work and organisations, with project pages
+and an optional protected publishing workspace at `/admin`.
 
 ## Features
 
 - A responsive, typography-led introduction with direct project links.
 - Hover and keyboard-focus previews; links also work without JavaScript.
-- An optional protected editor for text, links, and preview images, with explicit
-  publication.
+- A category index with individual project pages, and a résumé download when a PDF is published.
+- Protected Homepage and Blog posts workspaces for text, images and original films, with private drafts and explicit publication.
 
 ## Run locally
 
@@ -64,5 +64,6 @@ and required test ports. These local tests do not replace approved backend accep
 
 - [CMS guide](docs/admin-cms.md): editing, authorization, uploads, setup gates,
   recovery, and recorded deployment/acceptance evidence.
+- [Project publishing](docs/work-publishing.md): categories, résumé, post editor, shared film service and rollout.
 - [Design system](DESIGN.md) and [product scope](PRODUCT.md).
 - [Image sources and attribution](src/assets/SOURCES.md).

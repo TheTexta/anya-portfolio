@@ -1,0 +1,145 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { env } from "../cms/config.server";
+import { HttpError } from "../cms/http.server";
+import { VIDEO_ID, text } from "./content";
+import { databaseError } from "./database.server";
+
+export type VideoState = {
+  id: string; status: "uploading" | "processing" | "ready" | "published" | "failed";
+  partSize?: number; parts?: { partNumber: number; etag: string }[];
+  playbackUrl?: string; posterUrl?: string; error?: string;
+};
+export type VideoPolicy = { maxBytes: number; contentTypes: string[] };
+export type VideoPreview = { playbackUrl: string; posterUrl?: string; expiresAt?: string | number };
+const CONTENT_TYPE = /^[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]{0,126}\/[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]{0,126}$/;
+
+export function deliveryUrl(value: unknown): string {
+  if (typeof value !== "string" || value.length > 8192 || /[\u0000-\u0020\\]/.test(value)) throw new HttpError(502, "The video service returned an invalid media URL.");
+  let url: URL;
+  try { url = new URL(value); } catch { throw new HttpError(502, "The video service returned an invalid media URL."); }
+  if ((url.protocol !== "https:" && !(url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) &&
+      !import.meta.env?.PROD && env("NODE_ENV") !== "production")) || url.username || url.password ||
+      /^https?:\/\/[^/?#]*@/i.test(value)) throw new HttpError(502, "The video service returned an invalid media URL.");
+  return value;
+}
+
+export async function videoRequest(path: string, method = "GET", body?: unknown, idempotencyKey?: string): Promise<Record<string, unknown>> {
+  const base = env("ANYA_VIDEO_API_URL");
+  const token = env("ANYA_VIDEO_API_TOKEN");
+  if (!base || !token) throw new HttpError(503, "Video uploads are not configured yet.");
+  const checked = new URL(deliveryUrl(base));
+  if (checked.search || checked.hash) throw new HttpError(503, "Video uploads are not configured correctly.");
+  try {
+    const response = await fetch(`${base.replace(/\/$/, "")}${path}`, {
+      method, redirect: "error", signal: AbortSignal.timeout(15_000),
+      headers: {
+        Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (!response.ok) {
+      if (response.status === 404) throw new HttpError(404, "Video not found.");
+      if (response.status === 413) throw new HttpError(413, "This original exceeds the video size limit configured for this project. Choose a smaller file.");
+      if ([400, 409, 415, 422].includes(response.status)) throw new HttpError(response.status, "The video service could not accept this operation. Check the upload state and try again.");
+      throw new HttpError(502, "The video service is temporarily unavailable. Try again.");
+    }
+    const bodyText = await response.text();
+    if (bodyText.length > 4_000_000) throw new Error("Invalid service response");
+    if (!bodyText.trim()) return {};
+    const data = JSON.parse(bodyText);
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid service response");
+    return data;
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(502, "The video service could not be reached. The upload can be retried.");
+  }
+}
+
+export async function loadVideoPolicy(): Promise<VideoPolicy> {
+  const policy = await videoRequest("/policy");
+  if (!Number.isSafeInteger(policy.maxBytes) || (policy.maxBytes as number) < 1 ||
+      !Array.isArray(policy.contentTypes) || !policy.contentTypes.length || policy.contentTypes.length > 128 ||
+      policy.contentTypes.some((value) => typeof value !== "string" || !CONTENT_TYPE.test(value))) {
+    throw new HttpError(502, "The video service returned an invalid upload policy.");
+  }
+  return { maxBytes: policy.maxBytes as number, contentTypes: policy.contentTypes };
+}
+
+export function parseVideoPreview(preview: Record<string, unknown>): VideoPreview {
+  const result: VideoPreview = {
+    playbackUrl: deliveryUrl(preview.playbackUrl),
+    ...(preview.posterUrl ? { posterUrl: deliveryUrl(preview.posterUrl) } : {}),
+  };
+  if (preview.expiresAt !== undefined) {
+    if (!(typeof preview.expiresAt === "number" && Number.isSafeInteger(preview.expiresAt) && preview.expiresAt > 0) &&
+        !(typeof preview.expiresAt === "string" && preview.expiresAt.length <= 64 && Number.isFinite(Date.parse(preview.expiresAt)))) {
+      throw new HttpError(502, "The video service returned an invalid preview expiry.");
+    }
+    result.expiresAt = preview.expiresAt as string | number;
+  }
+  return result;
+}
+
+export function parseVideoState(data: Record<string, unknown>): VideoState {
+  if (typeof data.id !== "string" || !VIDEO_ID.test(data.id) ||
+      !["uploading", "processing", "ready", "published", "failed"].includes(data.status as string)) {
+    throw new HttpError(502, "The video service returned an invalid upload state.");
+  }
+  const result: VideoState = { id: data.id, status: data.status as VideoState["status"] };
+  if (data.partSize !== undefined) {
+    if (!Number.isSafeInteger(data.partSize) || (data.partSize as number) < 1) throw new HttpError(502, "Invalid upload part size.");
+    result.partSize = data.partSize as number;
+  }
+  if (data.parts !== undefined) result.parts = parseParts(data.parts);
+  if (data.playbackUrl) result.playbackUrl = deliveryUrl(data.playbackUrl);
+  if (data.posterUrl) result.posterUrl = deliveryUrl(data.posterUrl);
+  if (result.status === "failed") result.error = "The original video could not be processed. Try another file.";
+  return result;
+}
+
+export function parseParts(value: unknown): { partNumber: number; etag: string }[] {
+  if (!Array.isArray(value) || value.length > 10_000) throw new HttpError(400, "Invalid upload parts.");
+  const seen = new Set<number>();
+  return value.map((part) => {
+    if (!part || !Number.isInteger(part.partNumber) || part.partNumber < 1 || part.partNumber > 10_000 ||
+        seen.has(part.partNumber) || typeof part.etag !== "string" || !part.etag || part.etag.length > 256 ||
+        /[\u0000-\u001f\u007f]/.test(part.etag)) throw new HttpError(400, "Invalid upload part.");
+    seen.add(part.partNumber);
+    return { partNumber: part.partNumber, etag: part.etag };
+  });
+}
+
+export async function requireVideo(client: SupabaseClient, id: string): Promise<void> {
+  if (!VIDEO_ID.test(id)) throw new HttpError(404, "Video not found.");
+  const { data, error } = await client.from("anya_work_videos").select("id").eq("id", id).maybeSingle();
+  databaseError(error);
+  if (!data) throw new HttpError(404, "Video not found.");
+}
+
+export async function createVideo(client: SupabaseClient, userId: string, input: Record<string, unknown>, idempotencyKey?: string) {
+  const filename = text(input.filename, "Filename", 240);
+  if (/[/\\]/.test(filename) || typeof input.contentType !== "string" || !CONTENT_TYPE.test(input.contentType) ||
+      !Number.isSafeInteger(input.size) || (input.size as number) < 1) {
+    throw new HttpError(400, "Choose a valid original video file.");
+  }
+  for (const key of [idempotencyKey, input.idempotencyKey]) {
+    if (key !== undefined && (typeof key !== "string" || !/^[\x21-\x7e]{1,200}$/.test(key))) {
+      throw new HttpError(400, "Invalid upload idempotency key.");
+    }
+  }
+  if (idempotencyKey !== undefined && input.idempotencyKey !== undefined && idempotencyKey !== input.idempotencyKey) {
+    throw new HttpError(400, "The upload idempotency keys do not match.");
+  }
+  const uploadKey = idempotencyKey ?? input.idempotencyKey as string | undefined;
+  const fingerprint = input.fingerprint === undefined ? undefined : text(input.fingerprint, "File fingerprint", 512);
+  const state = parseVideoState(await videoRequest("/videos", "POST", {
+    filename, size: input.size, contentType: input.contentType, ...(fingerprint === undefined ? {} : { fingerprint }),
+  }, uploadKey));
+  if (!state.partSize) throw new HttpError(502, "The video service did not provide an upload part size.");
+  const { error } = await client.from("anya_work_videos").upsert({ id: state.id, created_by: userId }, {
+    onConflict: "id", ignoreDuplicates: true,
+  });
+  databaseError(error);
+  return state;
+}

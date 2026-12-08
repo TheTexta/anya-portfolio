@@ -1,0 +1,98 @@
+---
+interface Props { id: string }
+const { id } = Astro.props;
+---
+<div id="publishing-editor" data-post-id={id}>
+  <a href="/admin/posts" class="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">Back to posts</a>
+  <div class="mt-4 flex flex-wrap items-center justify-between gap-4 border-b border-black pb-6">
+    <p id="post-state" class="text-sm">Loading post…</p>
+    <div class="flex flex-wrap items-center gap-3">
+      <button id="post-preview-toggle" type="button" aria-pressed="false" class="publishing-button" disabled>Preview</button>
+      <button id="post-save" type="button" class="publishing-button" disabled>Save draft</button>
+      <button id="post-publish" type="button" class="publishing-button publishing-primary" disabled>Publish</button>
+      <button id="post-unpublish" type="button" class="publishing-button" hidden disabled>Unpublish</button>
+    </div>
+  </div>
+  <p id="post-status" role="status" aria-live="polite" class="mt-5 min-h-6 text-sm leading-relaxed">Loading your draft…</p>
+  <button id="post-retry" type="button" class="publishing-button mt-3" hidden>Try loading again</button>
+  <noscript><p class="mt-5 border border-black p-4">Enable JavaScript to write and publish posts.</p></noscript>
+  <div id="post-writing" hidden>
+    <div class="mt-7 grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)]">
+      <label for="post-title" class="min-w-0 text-sm font-medium">Title
+        <input id="post-title" type="text" required maxlength="200" class="publishing-field mt-2" />
+      </label>
+      <label for="post-category" class="min-w-0 text-sm font-medium">Category
+        <select id="post-category" required class="publishing-field mt-2"></select>
+      </label>
+    </div>
+    <section aria-labelledby="body-heading" class="mt-8">
+      <h2 id="body-heading" class="text-lg font-medium">Post body</h2>
+      <p id="body-help" class="mt-2 max-w-prose text-sm leading-relaxed">Write directly below. Add text, headings, images, or original videos in reading order. Select a block to move it or edit its media details.</p>
+      <div id="body-toolbar" role="toolbar" aria-label="Post writing tools" class="mt-5 flex flex-wrap gap-2 border border-b-0 border-black p-3">
+        <button id="block-paragraph" type="button" class="publishing-button">Add paragraph</button>
+        <button id="block-heading" type="button" class="publishing-button">Add heading</button>
+        <button id="block-image" type="button" class="publishing-button">Add image</button>
+        <button id="block-video" type="button" class="publishing-button">Add video</button>
+        <button id="block-link" type="button" class="publishing-button">Add or edit link</button>
+        <button id="block-undo" type="button" class="publishing-button">Undo</button>
+        <button id="block-redo" type="button" class="publishing-button">Redo</button>
+      </div>
+      <form id="post-link-form" hidden class="border-x border-t border-black p-4">
+        <label for="post-link-url" class="text-sm font-medium">Link destination
+          <input id="post-link-url" type="url" placeholder="https://" class="publishing-field mt-2" />
+        </label>
+        <p id="post-link-help" class="mt-2 text-sm">Select the words in the editor first. Use a full https:// address.</p>
+        <div class="mt-3 flex flex-wrap gap-3">
+          <button type="submit" class="publishing-button">Apply link</button>
+          <button id="post-link-remove" type="button" class="publishing-button">Remove link</button>
+          <button id="post-link-cancel" type="button" class="publishing-button">Cancel</button>
+        </div>
+      </form>
+      <div id="post-body" class="publishing-editor min-w-0 border border-black" aria-describedby="body-help"></div>
+      <div id="block-controls" class="mt-3 flex flex-wrap items-center gap-2">
+        <p id="block-current" class="mr-2 text-sm">Selected block</p>
+        <button id="block-up" type="button" class="publishing-button">Move up</button>
+        <button id="block-down" type="button" class="publishing-button">Move down</button>
+        <button id="block-remove" type="button" class="publishing-button">Remove block</button>
+      </div>
+    </section>
+    <section id="media-details" hidden aria-labelledby="media-details-heading" class="mt-8 border-t border-black pt-6">
+      <h2 id="media-details-heading" class="text-lg font-medium">Selected media</h2>
+      <div id="media-alt-row" class="mt-4">
+        <label for="media-alt" class="text-sm font-medium">Image description
+          <input id="media-alt" type="text" maxlength="500" class="publishing-field mt-2" />
+        </label>
+        <p class="mt-2 text-sm">Describe the image for people using screen readers.</p>
+      </div>
+      <label for="media-caption" class="mt-4 block text-sm font-medium">Caption (optional)
+        <textarea id="media-caption" rows="2" maxlength="2000" class="publishing-field mt-2"></textarea>
+      </label>
+    </section>
+  </div>
+  <section id="post-preview" hidden aria-labelledby="post-preview-title" class="mx-auto mt-10 max-w-3xl pb-12">
+    <p class="mb-4 text-sm">Private preview — only you can see unpublished changes.</p>
+    <h2 id="post-preview-title" class="break-words text-3xl font-medium"></h2>
+    <p id="post-preview-category" class="mt-3 text-sm"></p>
+    <div id="post-preview-body" class="publishing-prose mt-8"></div>
+  </section>
+  <section id="media-upload-panel" hidden aria-labelledby="media-upload-heading" class="mt-8 border border-black p-5 sm:p-6">
+    <h2 id="media-upload-heading" class="text-lg font-medium">Add media</h2>
+    <p id="media-upload-help" class="mt-2 max-w-prose text-sm leading-relaxed"></p>
+    <label for="post-media-file" class="mt-5 block text-sm font-medium">Choose a file</label>
+    <input id="post-media-file" type="file" class="publishing-file mt-2" />
+    <div class="mt-4 flex flex-wrap gap-3">
+      <button id="media-upload-start" type="button" class="publishing-button">Upload</button>
+      <button id="media-upload-cancel" type="button" class="publishing-button">Close</button>
+    </div>
+    <p id="media-upload-status" role="status" aria-live="polite" class="mt-4 text-sm leading-relaxed"></p>
+    <progress id="media-upload-progress" class="mt-3" max="100" value="0" hidden aria-label="Video upload progress"></progress>
+  </section>
+  <section id="video-jobs" aria-labelledby="video-jobs-heading" hidden class="mt-8 border-t border-black pt-6">
+    <h2 id="video-jobs-heading" class="text-lg font-medium">Video uploads</h2>
+    <p class="mt-2 max-w-prose text-sm leading-relaxed">Keep writing while videos process. If a transfer is interrupted, reselect the same original to resume it. Publishing waits until every included video is ready.</p>
+    <div id="video-job-list" class="mt-4 space-y-4"></div>
+  </section>
+</div>
+<script>
+  import "../../scripts/publishing-editor";
+</script>

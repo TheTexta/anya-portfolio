@@ -1,6 +1,8 @@
 // Procedural folded sheet. The only sampled texture is the H1's glyph mask.
 uniform float uTime;
+uniform vec4 uFoldSeed;
 uniform vec2 uBufferSize;
+uniform vec2 uVisibleArea;
 uniform vec2 uPointer;
 uniform float uHover;
 uniform sampler2D uLettering;
@@ -21,12 +23,14 @@ float glyphCoverage() {
 float stripeCoordinate(vec2 uv, float t) {
   float x = uv.x - 0.5;
   float y = uv.y;
-  float spine = 0.422 + 0.065*sin(5.8*x + 0.3 + 0.19*sin(t)) + 0.032*sin(11.0*x - 1.1);
+  float spine = 0.422 + 0.064*uFoldSeed.y
+              + 0.065*sin(5.8*x + 0.3 + 1.2*uFoldSeed.x + 0.19*sin(t))
+              + 0.032*sin(11.0*x - 1.1 + uFoldSeed.z);
   float d = y - spine;
-  float fold = 1.15 * (2.0 / (1.0 + exp(-2.0*d/0.17)) - 1.0);
-  vec2 left = (uv - vec2(0.22, 0.46 + 0.012*sin(t))) / vec2(0.22, 0.12);
-  vec2 right = (uv - vec2(0.80, 0.43 + 0.013*cos(t))) / vec2(0.19, 0.11);
-  fold += 0.31*exp(-dot(left,left)) - 0.24*exp(-dot(right,right));
+  float fold = 1.15 * (2.0 / (1.0 + exp(-2.0*d/(0.17 + 0.035*uFoldSeed.w))) - 1.0);
+  vec2 left = (uv - vec2(0.22 + 0.17*uFoldSeed.z, 0.46 + 0.07*uFoldSeed.x + 0.012*sin(t))) / vec2(0.22 + 0.06*uFoldSeed.w, 0.12);
+  vec2 right = (uv - vec2(0.80 + 0.16*uFoldSeed.w, 0.43 + 0.08*uFoldSeed.y + 0.013*cos(t))) / vec2(0.19, 0.11 + 0.03*uFoldSeed.z);
+  fold += (0.31 + 0.07*uFoldSeed.y)*exp(-dot(left,left)) - (0.24 + 0.06*uFoldSeed.x)*exp(-dot(right,right));
   fold += 0.090*sin(13.0*x - 22.0*y + 0.2*cos(t))*exp(-d*d/0.034);
   fold += 0.055*sin(9.3*y + 3.4*x + 0.35*sin(t));
   return x + fold;
@@ -34,7 +38,8 @@ float stripeCoordinate(vec2 uv, float t) {
 
 void main() {
   vec2 offsetPx = (vUv - uPointer) * uBufferSize;
-  float radiusPx = 0.23 * min(uBufferSize.x, uBufferSize.y);
+  vec2 viewportPx = uBufferSize * uVisibleArea;
+  float radiusPx = 0.23 * min(viewportPx.x, viewportPx.y);
   float hover = uHover * (1.0 - smoothstep(0.0, radiusPx, length(offsetPx)));
   float phase = 25.0*stripeCoordinate(vUv, uTime) + 0.5*hover;
   float angle = TAU*phase;

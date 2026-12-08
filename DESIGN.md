@@ -30,6 +30,15 @@ typography:
     fontSize: "0.875rem"
     fontWeight: 500
     lineHeight: 1.5
+  form-value:
+    fontFamily: '"Inter Variable", sans-serif'
+    fontSize: "1rem"
+    fontWeight: 400
+  post-body:
+    fontFamily: '"Inter Variable", sans-serif'
+    fontSize: "1.125rem"
+    fontWeight: 400
+    lineHeight: 1.7
 rounded:
   square: "0px"
 spacing:
@@ -66,6 +75,10 @@ The visible H1 uses locally bundled Instrument Serif Italic at weight 400. Inter
 
 The white biography and the non-selectable name share the viewport centre. The name stays fixed inside the artwork; the biography paints in front and can scroll when it is longer than the screen. The biography has 24px mobile gutters, a 70vw measure from 640px, and a 40vw measure from 1024px.
 
+The project index occupies the desktop left gutter and starts at the upper left on mobile. The same category labels are visible on both, without arrows or underlines. Hover, tap or keyboard activation reveals indented titles in place. Motion opens them over 220 ms and closes them in 140 ms; reduced motion changes state immediately. A bottom-right `resume` link downloads the current published PDF or shows its availability. Each `/work/` page uses a white reading surface, a serif title, Inter text, and media at its natural proportions. Returning to the index restores the selected title.
+
+Fold positions, widths and strengths vary once per document; navigation within the index and resizing keep the composition stable. Reduced motion renders a static seeded frame. Without WebGL, both the stripe poster and the name fill use the same per-load crop.
+
 ## Elevation & Depth
 
 Preview overlays use `z-10`, an opaque surface, and a border, with no shadow or animated transition.
@@ -85,6 +98,8 @@ The wrapper is viewport-bottom-fixed by default (`fixed bottom-6 left-1/2 -trans
 Non-touch pointer entry opens one preview unless keyboard-visible focus is active. Focus entering a link opens its preview and closes others; leaving its wrapper closes it. Pointer movement retains an unfocused preview inside the axis-aligned safe corridor spanning the link and tooltip rectangles, including their gap; leaving it closes the preview without a timer. A focused preview remains open during pointer movement. Escape closes all previews. Touch pointer events do not open or dismiss previews; normal link navigation is preserved.
 
 ## Administration
+
+The shared admin header has two destinations: Homepage and Blog posts. Homepage contains the biography editor, résumé replacement and ordered category list. The post workspace uses a separate list and BlockNote writing surface, with distinct Save draft, Preview and Publish actions. Project admins can edit the publication order within their post using the block controls; no admin navigation or authoring library appears on public pages.
 
 `/admin` is an Operate surface within the same visual system, not a dashboard or a separate brand. Its surface brief is `.impeccable/surfaces/src-pages-admin-index-astro.md`. `AdminLayout.astro` keeps self-hosted Inter, black/white selection, and a keyboard skip link. Sign-in is a narrow, vertically centred form; the editor uses a `max-w-6xl` container with a compact action header.
 

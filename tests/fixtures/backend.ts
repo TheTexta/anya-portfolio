@@ -2,10 +2,15 @@
 import { createServer } from "node:http";
 import { defaultDocument } from "../../src/lib/cms/default-content";
 import { parseDocument } from "../../src/lib/cms/content";
+import { DEFAULT_CATEGORIES } from "../../src/lib/publishing/content";
 
 let document = structuredClone(defaultDocument);
 let revision = 0;
 let failPublish = false;
+const sample = {
+  slug: "screen-test", title: "Screen test", category_id: DEFAULT_CATEGORIES[0]!.id,
+  blocks: [{type: "heading", text: "Production notes"}, {type: "paragraph", text: "Read the credits.", links: [{start: 9, end: 16, href: "https://example.test/credits"}]}],
+};
 const editor = "00000000-0000-4000-8000-000000000001";
 const outsider = "00000000-0000-4000-8000-000000000002";
 const token = (id: string) => [
@@ -44,6 +49,16 @@ createServer(async (request, response) => {
   if (url.pathname === "/auth/v1/logout") { response.statusCode = 204; return response.end(); }
   if (url.pathname === "/rest/v1/rpc/anya_is_editor") return send(200, userId === editor);
   if (url.pathname === "/rest/v1/anya_portfolio_content") return send(200, { document, revision, updated_at: new Date().toISOString() });
+  if (url.pathname === "/rest/v1/anya_work_categories") {
+    const id = url.searchParams.get("id");
+    return send(200, id ? DEFAULT_CATEGORIES.find((category) => `eq.${category.id}` === id) : DEFAULT_CATEGORIES);
+  }
+  if (url.pathname === "/rest/v1/rpc/anya_work_has_resume") return send(200, false);
+  if (url.pathname === "/rest/v1/rpc/anya_work_get_categories") return send(200, {categories:DEFAULT_CATEGORIES, revision:0});
+  if (url.pathname === "/rest/v1/anya_work_published_posts") {
+    const slug = url.searchParams.get("slug");
+    return send(200, !slug || slug === `eq.${sample.slug}` ? [sample] : []);
+  }
   if (url.pathname === "/rest/v1/rpc/anya_publish_portfolio") {
     if (userId !== editor) return send(403, { code: "42501" });
     if (failPublish) return send(503, { code: "fixture_unavailable" });

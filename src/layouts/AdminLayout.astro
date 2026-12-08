@@ -18,3 +18,55 @@ const { title } = Astro.props;
     <slot />
   </body>
 </html>
+<style is:global>
+  .publishing-button {
+    display: inline-flex; min-height: 44px; align-items: center; justify-content: center;
+    border: 1px solid #000; padding: 8px 16px; font-size: 14px; line-height: 1.5;
+    cursor: pointer; background: #fff; color: #000; text-align: center;
+  }
+  .publishing-button:hover:not(:disabled), .publishing-primary { background: #000; color: #fff; }
+  .publishing-primary:hover:not(:disabled) { background: #fff; color: #000; }
+  .publishing-button:disabled { cursor: not-allowed; opacity: .4; }
+  .publishing-button:focus-visible, .publishing-file:focus-visible {
+    outline: 2px solid #000; outline-offset: 4px;
+  }
+  .publishing-field {
+    display: block; width: 100%; min-width: 0; min-height: 44px; border: 1px solid #000;
+    background: #fff; color: #000; padding: 8px 12px; font-size: 16px; line-height: 1.5;
+  }
+  .publishing-field:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
+  .publishing-field:disabled { opacity: .5; }
+  .publishing-file { display: block; max-width: 100%; min-width: 0; font-size: 14px; }
+  .publishing-file::file-selector-button {
+    min-height: 44px; margin-right: 12px; border: 1px solid #000; padding: 8px 12px;
+    background: #fff; color: #000; cursor: pointer;
+  }
+  .publishing-file::file-selector-button:hover { background: #000; color: #fff; }
+  .publishing-prose { overflow-wrap: anywhere; }
+  .publishing-prose > * + * { margin-top: 1.5rem; }
+  .publishing-prose p { white-space: pre-wrap; line-height: 1.75; }
+  .publishing-prose h2 { margin-top: 2rem; font-size: 1.5rem; font-weight: 500; }
+  .publishing-prose a { text-decoration: underline; text-underline-offset: 4px; }
+  .publishing-prose img, .publishing-prose video { width: 100%; max-height: 70vh; object-fit: contain; }
+  .publishing-prose figcaption { margin-top: .75rem; font-size: .875rem; line-height: 1.6; }
+  .publishing-editor.bn-editor, .publishing-editor .bn-editor { padding: 24px; background: #fff; color: #000; font-family: inherit; min-height: 320px; }
+  .publishing-editor .bn-block-content { font-size: 18px; line-height: 1.7; }
+  .publishing-editor .bn-block-content[data-content-type="heading"] { font-size: 24px; font-weight: 500; }
+  .publishing-editor [contenteditable="true"]:focus-visible { outline: 2px solid #000; outline-offset: 4px; }
+  .publishing-editor .bn-inline-content a { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+  .publishing-editor .bn-block-content figure { margin: 1rem 0; width: 100%; }
+  .publishing-editor .bn-block-content img { max-height: 420px; width: 100%; object-fit: contain; }
+  .publishing-editor .bn-block-content figcaption { font-size: 14px; }
+  .publishing-editor .bn-block-content.ProseMirror-selectednode > ::after,
+  .publishing-editor .ProseMirror-selectednode > .bn-block-content > ::after,
+  .publishing-editor .bn-block-content .ProseMirror-selectednode::after,
+  .publishing-editor .bn-block-outer[data-drop-target="true"]::after {
+    background: transparent; border: 1px solid #000; border-radius: 0; box-shadow: none;
+  }
+  .publishing-editor .bn-block-outer, .publishing-editor .bn-block-content,
+  .publishing-editor .bn-block-content::before { transition: none; }
+  progress { width: 100%; height: 8px; border: 1px solid #000; accent-color: #000; }
+  progress::-webkit-progress-bar { background: #fff; }
+  progress::-webkit-progress-value { background: #000; }
+  @media (max-width: 639px) { .publishing-editor.bn-editor, .publishing-editor .bn-editor { padding: 16px; } }
+</style>

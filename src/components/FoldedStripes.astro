@@ -2,16 +2,17 @@
 import poster from "../assets/folded-stripes.webp";
 ---
 
-<img src={poster.src} width={poster.width} height={poster.height} alt="" class="pointer-events-none fixed inset-0 -z-10 size-full object-cover forced-colors:hidden" />
+<div aria-hidden="true" style={{ backgroundImage: `url("${poster.src}")`, backgroundSize: "var(--still-size)", backgroundPosition: "var(--still-position)" }} class="pointer-events-none fixed inset-0 -z-10 bg-no-repeat forced-colors:hidden"></div>
 <canvas id="folded-stripes" aria-hidden="true" class="pointer-events-none invisible fixed inset-0 z-10 size-full forced-colors:hidden"></canvas>
 
 <script>
   import fragmentShader from "./folded-stripes.frag?raw";
 
-  const staticBackground = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const forcedColors = matchMedia("(forced-colors: active)");
   async function startBackground() {
-    if (staticBackground.matches) return;
-    staticBackground.removeEventListener("change", startBackground);
+    if (forcedColors.matches) return;
+    forcedColors.removeEventListener("change", startBackground);
 
     const canvas = document.querySelector<HTMLCanvasElement>("#folded-stripes")!;
     const context = canvas.getContext("webgl2", { alpha: false, depth: false, powerPreference: "low-power" });
@@ -25,6 +26,8 @@ import poster from "../assets/folded-stripes.webp";
     const pen = lettering.getContext("2d")!;
     const uniforms = {
       uTime: { value: 0 },
+      // One composition per document, stable across draws, resizes and back/forward cache.
+      uFoldSeed: { value: new Vector4(...Array.from({length: 4}, () => Math.random() * 2 - 1)) },
       uBufferSize: { value: new Vector2() },
       uVisibleArea: { value: new Vector2() },
       uPointer: { value: new Vector2() },
@@ -83,14 +86,19 @@ import poster from "../assets/folded-stripes.webp";
       draw();
     }
     function updatePlayback() {
-      const showCanvas = !staticBackground.matches && !renderer.getContext().isContextLost();
+      const showCanvas = !forcedColors.matches && !renderer.getContext().isContextLost();
       canvas.classList.toggle("invisible", !showCanvas);
       previousTime = undefined;
-      renderer.setAnimationLoop(showCanvas && !document.hidden ? animate : null);
+      renderer.setAnimationLoop(showCanvas && !document.hidden && !reducedMotion.matches ? animate : null);
+      if (showCanvas && reducedMotion.matches) {
+        uniforms.uTime.value = 0;
+        uniforms.uHover.value = 0;
+        draw();
+      }
     }
 
     function updatePointer(event: PointerEvent) {
-      if (staticBackground.matches || !event.isPrimary) return;
+      if (forcedColors.matches || reducedMotion.matches || !event.isPrimary) return;
       const visible = uniforms.uVisibleArea.value;
       uniforms.uPointer.value.set(
         (event.clientX / canvas.clientWidth - 0.5) * visible.x + 0.5,
@@ -105,7 +113,8 @@ import poster from "../assets/folded-stripes.webp";
     window.addEventListener("pointercancel", clearPointer);
     document.documentElement.addEventListener("pointerleave", clearPointer);
     window.addEventListener("blur", clearPointer);
-    staticBackground.addEventListener("change", updatePlayback);
+    forcedColors.addEventListener("change", updatePlayback);
+    reducedMotion.addEventListener("change", updatePlayback);
     document.addEventListener("visibilitychange", updatePlayback);
     canvas.addEventListener("webglcontextlost", updatePlayback);
     canvas.addEventListener("webglcontextrestored", () => { resize(); updatePlayback(); });
@@ -116,6 +125,6 @@ import poster from "../assets/folded-stripes.webp";
     updatePlayback();
   }
 
-  staticBackground.addEventListener("change", startBackground);
+  forcedColors.addEventListener("change", startBackground);
   void startBackground();
 </script>

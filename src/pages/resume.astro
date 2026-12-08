@@ -1,0 +1,37 @@
+---
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource/instrument-serif/latin-400-italic.css";
+import "../styles/global.css";
+import { publishingEnabled } from "../lib/publishing/config.server";
+import { databaseError, publicClient } from "../lib/publishing/database.server";
+
+Astro.response.headers.set("Cache-Control", "no-store");
+let message = "A résumé hasn’t been published yet.";
+if (publishingEnabled()) {
+  try {
+    const { data, error } = await publicClient().rpc("anya_work_has_resume");
+    databaseError(error);
+    if (data === true) {
+      return new Response(null, { status: 302, headers: { Location: "/api/publishing/resume", "Cache-Control": "no-store" } });
+    }
+  } catch {
+    Astro.response.status = 503;
+    message = "The résumé is temporarily unavailable. Please try again shortly.";
+  }
+}
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Résumé — Anya Kasuri</title>
+  </head>
+  <body class="bg-white font-sans text-[#280a20] antialiased">
+    <main class="mx-auto flex min-h-dvh max-w-3xl flex-col items-start justify-center gap-5 px-6">
+      <h1 class="font-['Instrument_Serif',serif] text-5xl italic">Résumé</h1>
+      <p>{message}</p>
+      <a href="/" class="py-2 text-sm underline decoration-dotted underline-offset-4">Back to Anya’s portfolio</a>
+    </main>
+  </body>
+</html>

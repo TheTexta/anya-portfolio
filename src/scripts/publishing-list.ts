@@ -1,0 +1,63 @@
+import { message, requestPublishing, type WorkCategory, type WorkPost } from "./publishing-api";
+
+if (document.getElementById("publishing-list")) initialize();
+
+function initialize() {
+  const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  let posts: WorkPost[] = [];
+  let categories: WorkCategory[] = [];
+  let creating = false;
+  const title = get<HTMLInputElement>("new-post-title");
+  const category = get<HTMLSelectElement>("new-post-category");
+  const create = get<HTMLButtonElement>("new-post-submit");
+  const filter = get<HTMLSelectElement>("post-filter");
+  function render() {
+    const list = get("post-list"); list.replaceChildren();
+    const visible = posts.filter((post) => filter.value === "all" || post.status === filter.value);
+    for (const post of visible) {
+      const row = document.createElement("li"); row.className = "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-5";
+      const link = document.createElement("a"); link.href = `/admin/posts/${encodeURIComponent(post.id)}`;
+      link.className = "min-w-0 flex-1 py-2 text-base font-medium underline underline-offset-4 break-words focus-visible:outline-2 focus-visible:outline-offset-4";
+      link.textContent = post.title || "Untitled post";
+      const info = document.createElement("div"); info.className = "flex flex-wrap items-center gap-x-5 gap-y-2 text-sm";
+      const categoryName = document.createElement("span"); categoryName.textContent = categories.find((item) => item.id === post.categoryId)?.name || "Uncategorised";
+      const state = document.createElement("span"); state.className = "border border-black px-2 py-1";
+      state.textContent = post.status === "published" ? "Published" : "Draft";
+      info.append(categoryName, state); row.append(link, info); list.append(row);
+    }
+    list.hidden = !visible.length;
+    get("posts-status").textContent = visible.length ? `${visible.length} ${visible.length === 1 ? "post" : "posts"}.`
+      : posts.length ? "No posts match this filter." : "No posts yet. Create your first draft above.";
+  }
+  async function load() {
+    get("posts-retry").hidden = true; get("posts-status").textContent = "Loading posts…";
+    try {
+      const [categoryResult, result] = await Promise.all([
+        requestPublishing<{ categories: WorkCategory[] }>("/categories"),
+        requestPublishing<{ posts: WorkPost[] }>("/posts"),
+      ]);
+      categories = categoryResult.categories; posts = result.posts;
+      category.replaceChildren(new Option("Choose a category", ""));
+      categories.forEach((item) => category.append(new Option(item.name, item.id)));
+      category.disabled = !categories.length; create.disabled = !categories.length; render();
+      get("new-post-status").textContent = categories.length ? "Choose a category for your new draft." : "Add a work category in Homepage before creating a post.";
+    } catch (error) { get("posts-status").textContent = message(error); get("posts-retry").hidden = false; }
+  }
+  get("posts-retry").addEventListener("click", () => void load());
+  filter.addEventListener("change", render);
+  category.addEventListener("invalid", () => { get("new-post-status").textContent = "Choose a category before creating your draft."; });
+  category.addEventListener("change", () => { get("new-post-status").textContent = category.value ? "" : "Choose a category before creating your draft."; });
+  get<HTMLFormElement>("new-post-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (creating || !title.value.trim()) return;
+    if (!category.value) { get("new-post-status").textContent = "Choose a category before creating your draft."; category.focus(); return; }
+    creating = true; create.disabled = true; get("new-post-status").textContent = "Creating your private draft…";
+    try {
+      const result = await requestPublishing<{ id: string }>("/posts", "POST", { title: title.value.trim(), categoryId: category.value || null });
+      window.location.assign(`/admin/posts/${encodeURIComponent(result.id)}`);
+    } catch (error) {
+      get("new-post-status").textContent = message(error); creating = false; create.disabled = false;
+    }
+  });
+  void load();
+}
