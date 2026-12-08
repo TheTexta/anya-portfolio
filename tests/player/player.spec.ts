@@ -124,19 +124,31 @@ test("overlay is the default; none has no native chrome or focus targets; dispos
   expect(result).toEqual({overlay:"overlay", colors:["rgb(255, 255, 255)", "rgb(0, 0, 0)"], restored:true, count:0, native:false, tabindex:-1});
 });
 
-test("a video-only fullscreen browser keeps the same custom controls over the viewport", async ({ page }) => {
-  await openPublic(page);
-  const first = page.locator(".video-player").first();
-  await first.evaluate(root => Object.defineProperty(root, "requestFullscreen", { value: undefined }));
-  await first.getByRole("button", { name: "Enter fullscreen" }).click();
-  await expect(first.getByRole("button", { name: "Exit fullscreen" })).toBeVisible();
-  await expect(first.locator("video")).toHaveJSProperty("controls", false);
-  const frame = await first.locator("video").boundingBox();
-  const controls = await first.locator(".video-player__controls").boundingBox();
-  expect(frame!.height).toBeCloseTo(page.viewportSize()!.height, 0);
-  expect(controls!.y + controls!.height).toBeCloseTo(frame!.y + frame!.height, 0);
-  await page.keyboard.press("Escape");
-  await expect(first.getByRole("button", { name: "Enter fullscreen" })).toBeFocused();
+test.describe("touch playback", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("picture taps toggle playback and viewport fullscreen retains on-screen controls", async ({ page }) => {
+    await openPublic(page);
+    const first = page.locator(".video-player").filter({ has: page.getByRole("group", { name: "Video controls: First film", exact: true }) });
+    const video = first.locator("video");
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(.2);
+    await video.tap();
+    await expect(video).toHaveJSProperty("paused", true);
+    await video.tap();
+    await expect(video).toHaveJSProperty("paused", false);
+    await first.evaluate(root => Object.defineProperty(root, "requestFullscreen", { value: undefined }));
+    await first.getByRole("button", { name: "Enter fullscreen" }).tap();
+    await expect(first.getByRole("button", { name: "Exit fullscreen" })).toBeVisible();
+    await expect(video).toHaveJSProperty("controls", false);
+    const frame = await video.boundingBox();
+    const controls = await first.locator(".video-player__controls").boundingBox();
+    expect(frame!.height).toBeCloseTo(page.viewportSize()!.height, 0);
+    expect(controls!.y + controls!.height).toBeCloseTo(frame!.y + frame!.height, 0);
+    await video.tap();
+    await expect(video).toHaveJSProperty("paused", true);
+    await page.keyboard.press("Escape");
+    await expect(first.getByRole("button", { name: "Enter fullscreen" })).toBeFocused();
+  });
 });
 
 test("rejected playback stays paused with local feedback rather than a stale Pause label", async ({ page }) => {

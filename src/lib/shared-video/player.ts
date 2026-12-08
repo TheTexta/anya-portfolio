@@ -3,14 +3,12 @@ export type VideoControls = "overlay" | "below" | "none";
 export type VideoSourceAttachment = (video: HTMLVideoElement, url: string) => () => void;
 export type VideoPlayerOptions = {
   controls?: VideoControls;
+  /** Fresh sources start muted and inline. Set false to leave playback to the host. */
+  autoplay?: boolean;
   /** Optional streaming adapter. Its cleanup must cancel pending work and release the old source. */
   attachSource?: VideoSourceAttachment;
 };
 export type VideoSourceOptions = { preserve?: boolean; poster?: string };
-type NativeVideo = HTMLVideoElement & {
-  webkitEnterFullscreen?: () => void;
-  webkitDisplayingFullscreen?: boolean;
-};
 
 export function videoTime(seconds: number): string {
   const whole = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
@@ -44,9 +42,11 @@ function nativeSource(video: HTMLVideoElement, url: string) {
 /** The existing video remains the source of truth, including changes made by external controls. */
 export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayerOptions = {}) {
   const mode = options.controls ?? "overlay";
-  const original = { controls: video.controls, tabindex: video.getAttribute("tabindex"), hidden: video.getAttribute("aria-hidden") };
+  const original = {
+    controls: video.controls, autoplay: video.autoplay, playsInline: video.playsInline,
+    tabindex: video.getAttribute("tabindex"), hidden: video.getAttribute("aria-hidden"),
+  };
   const document = video.ownerDocument;
-  const nativeVideo = video as NativeVideo;
   const element = document.createElement("div");
   element.className = "video-player";
   element.dataset.controls = mode;
@@ -58,9 +58,11 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
   let restoreMetadata: (() => void) | undefined;
   let pending: { time: number; playing: boolean } | undefined;
   let generation = 0;
-  let nativeFullscreen = false;
+  let changingSource = false;
+  let leaveViewportFullscreen: (() => void) | undefined;
   let fullscreenPending = false;
   let wasFullscreen = false;
+  let fullscreenFocus: HTMLElement | null = null;
   let row: HTMLDivElement | undefined;
   let play: HTMLButtonElement | undefined;
   let mute: HTMLButtonElement | undefined;
@@ -69,12 +71,17 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
   let time: HTMLSpanElement | undefined;
   let status: HTMLParagraphElement | undefined;
 
-  function on(target: EventTarget, name: string, handler: EventListener) {
-    target.addEventListener(name, handler);
-    listeners.push(() => target.removeEventListener(name, handler));
+  function on(target: EventTarget, name: string, handler: EventListener, capture = false) {
+    target.addEventListener(name, handler, capture);
+    listeners.push(() => target.removeEventListener(name, handler, capture));
   }
   function isFullscreen() {
-    return nativeFullscreen || document.fullscreenElement === element || document.fullscreenElement === video;
+    return !!leaveViewportFullscreen || document.fullscreenElement === element;
+  }
+  function restoreFullscreenFocus() {
+    const target = fullscreenFocus;
+    fullscreenFocus = null;
+    if (target?.isConnected) target.focus({ preventScroll: true });
   }
   function notify(text: string) {
     if (!status || disposed) return;
@@ -91,6 +98,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     paint(mute!, silent ? "Unmute audio" : "Mute audio", silent ? "muted" : "volume");
     mute!.setAttribute("aria-pressed", String(silent));
     const full = isFullscreen();
+    element.dataset.fullscreen = String(full);
     paint(fullscreen!, full ? "Exit fullscreen" : "Enter fullscreen", full ? "exit" : "fullscreen");
     fullscreen!.setAttribute("aria-pressed", String(full));
     seek!.disabled = !canSeek;
@@ -98,7 +106,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     seek!.value = String(canSeek ? Math.min(position, duration) : 0);
     seek!.setAttribute("aria-valuetext", `${videoTime(position)} of ${canSeek ? videoTime(duration) : "unknown duration"}`);
     time!.textContent = `${videoTime(position)} / ${canSeek ? videoTime(duration) : "--:--"}`;
-    if (wasFullscreen && !full) fullscreen!.focus({ preventScroll: true });
+    if (wasFullscreen && !full) restoreFullscreenFocus();
     wasFullscreen = full;
   }
   function attemptPlay(request = generation) {
@@ -118,6 +126,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
       attemptPlay();
     } else {
       if (pending) pending.playing = false;
+      video.autoplay = false;
       video.pause();
     }
   }
@@ -131,36 +140,62 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     fullscreenPending = true;
     notify("");
     try {
+      if (leaveViewportFullscreen) {
+        leaveViewportFullscreen();
+        sync();
+        return;
+      }
       if (isFullscreen() && document.fullscreenElement) {
         try { await document.exitFullscreen(); } catch { notify("Fullscreen could not close. Press Escape to return."); }
         return;
       }
-      // Element fullscreen keeps custom controls. iPhone's video-only API keeps native playback.
+      fullscreenFocus = element.contains(document.activeElement) ? document.activeElement as HTMLElement : fullscreen ?? null;
+      // Only wrapper fullscreen retains our controls. Never use video-only iPhone fullscreen.
       if (element.requestFullscreen && document.fullscreenEnabled !== false) {
         try {
           await element.requestFullscreen();
           if (disposed && document.fullscreenElement === element) void document.exitFullscreen().catch(() => {});
+          sync();
           return;
-        } catch { /* Try native video fullscreen next. */ }
+        } catch { /* Use the same wrapper in a viewport-filling fallback. */ }
       }
       if (disposed) return;
-      if (nativeVideo.webkitEnterFullscreen) {
-        enableNativeFullscreen(true);
-        try { nativeVideo.webkitEnterFullscreen(); return; }
-        catch { enableNativeFullscreen(false); }
-      }
-      notify("Fullscreen is unavailable in this browser.");
+      enterViewportFullscreen();
     } finally {
       fullscreenPending = false;
     }
   }
-  function enableNativeFullscreen(active: boolean) {
-    nativeFullscreen = active;
-    video.controls = active;
-    video.tabIndex = active ? 0 : -1;
-    if (active || original.hidden === null) video.removeAttribute("aria-hidden");
-    else video.setAttribute("aria-hidden", original.hidden);
+  function enterViewportFullscreen() {
+    const view = document.defaultView;
+    const body = document.body;
+    if (!view || !body) { notify("Fullscreen is unavailable in this browser."); return; }
+    const x = view.scrollX, y = view.scrollY;
+    const placeholder = document.createComment("video-player fullscreen");
+    const styles: (() => void)[] = [];
+    function lock(target: HTMLElement, values: Record<string, string>) {
+      for (const [key, value] of Object.entries(values)) {
+        const previous = target.style.getPropertyValue(key), priority = target.style.getPropertyPriority(key);
+        target.style.setProperty(key, value);
+        styles.push(() => { if (previous) target.style.setProperty(key, previous, priority); else target.style.removeProperty(key); });
+      }
+    }
+    element.before(placeholder);
+    // Escape transformed/overflow-clipped host ancestors without replacing the media.
+    body.append(element);
+    element.dataset.fullscreenFallback = "true";
+    lock(document.documentElement, { overflow: "hidden" });
+    lock(body, { overflow: "hidden", position: "fixed", top: `${-y}px`, left: `${-x}px`, width: "100%" });
+    leaveViewportFullscreen = () => {
+      leaveViewportFullscreen = undefined;
+      delete element.dataset.fullscreenFallback;
+      placeholder.replaceWith(element);
+      styles.reverse().forEach((restore) => restore());
+      view.scrollTo(x, y);
+    };
     sync();
+    // Moving the wrapper can blur the focused button. Keep focus on visible controls.
+    const target = fullscreenFocus && element.contains(fullscreenFocus) ? fullscreenFocus : fullscreen;
+    target?.focus({ preventScroll: true });
   }
 
   // If the stylesheet did not arrive, leave useful native controls instead of unstyled chrome.
@@ -172,7 +207,6 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     const actions = document.createElement("div"); actions.className = "video-player__actions";
     const button = () => { const value = document.createElement("button"); value.type = "button"; value.className = "video-player__button"; actions.append(value); return value; };
     play = button(); mute = button(); fullscreen = button();
-    fullscreen.hidden = !element.requestFullscreen && !nativeVideo.webkitEnterFullscreen;
     seek = document.createElement("input");
     seek.type = "range"; seek.min = "0"; seek.step = "0.1"; seek.className = "video-player__seek";
     seek.setAttribute("aria-label", "Seek through video");
@@ -193,8 +227,28 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     });
     for (const name of ["play", "pause", "ended", "volumechange", "timeupdate", "loadedmetadata", "durationchange", "emptied", "seeking", "seeked"]) on(video, name, sync);
     on(document, "fullscreenchange", sync);
-    on(video, "webkitbeginfullscreen", () => enableNativeFullscreen(true));
-    on(video, "webkitendfullscreen", () => enableNativeFullscreen(false));
+    on(document, "keydown", (event) => {
+      if (!leaveViewportFullscreen) return;
+      const key = event as KeyboardEvent;
+      if (key.key === "Escape") {
+        event.preventDefault(); event.stopPropagation();
+        leaveViewportFullscreen(); sync();
+      } else if (key.key === "Tab") {
+        const targets = [play!, mute!, fullscreen!, seek!].filter((target) => !target.hidden && !target.disabled);
+        const boundary = key.shiftKey ? targets[0] : targets[targets.length - 1];
+        if (document.activeElement !== boundary) return;
+        // Restore inline DOM order before the browser performs its normal Tab navigation.
+        fullscreenFocus = null;
+        leaveViewportFullscreen(); sync();
+        boundary?.focus({ preventScroll: true });
+      }
+    }, true);
+    on(document, "focusin", (event) => {
+      if (!leaveViewportFullscreen || element.contains(event.target as Node)) return;
+      // Do not trap Tab in a simulated fullscreen surface or leave focus behind it.
+      fullscreenFocus = null;
+      leaveViewportFullscreen(); sync();
+    });
     on(video, "playing", () => notify(""));
     video.controls = false;
     video.tabIndex = -1;
@@ -205,15 +259,30 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
   } else {
     video.controls = true;
   }
+  // A picture click never handles bubbled control clicks. Existing buttons provide keyboard access.
+  on(video, "click", () => { if (!video.controls) togglePlayback(); });
+  on(video, "play", () => { if (pending && !changingSource) pending.playing = true; });
+  on(video, "pause", () => {
+    if (changingSource || !video.paused) return;
+    if (pending) pending.playing = false;
+    video.autoplay = false;
+  });
 
   function setSource(url: string, source: VideoSourceOptions = {}) {
     if (disposed) return;
     const snapshot = source.preserve ? pending ?? { time: video.currentTime, playing: !video.paused && !video.ended } : undefined;
+    const audio = { muted: video.muted, volume: video.volume };
     const request = ++generation;
     if (restoreMetadata) video.removeEventListener("loadedmetadata", restoreMetadata);
     restoreMetadata = undefined;
+    changingSource = true;
     releaseSource?.(); releaseSource = undefined;
     pending = snapshot;
+    video.playsInline = true;
+    video.muted = source.preserve ? audio.muted : true;
+    video.volume = audio.volume;
+    // Streaming adapters inspect this during attachment; a paused renewal must not auto-start.
+    video.autoplay = snapshot ? snapshot.playing : options.autoplay !== false;
     if (source.poster !== undefined) video.poster = source.poster;
     notify("");
     restoreMetadata = () => {
@@ -230,10 +299,12 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     try {
       releaseSource = (options.attachSource ?? nativeSource)(video, url);
       // A lazy streaming adapter may wait for play before loading metadata.
-      if (snapshot?.playing) attemptPlay(request);
+      if (video.autoplay) attemptPlay(request);
     } catch {
       notify("Video playback is unavailable. Try refreshing the film.");
       video.dispatchEvent(new CustomEvent("playback-unavailable", { bubbles: true }));
+    } finally {
+      changingSource = false;
     }
     sync();
   }
@@ -243,17 +314,23 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     dispose() {
       if (disposed) return;
       disposed = true; generation++;
+      const focusedInside = element.contains(document.activeElement);
       listeners.forEach((remove) => remove());
       if (restoreMetadata) video.removeEventListener("loadedmetadata", restoreMetadata);
       releaseSource?.();
       video.pause();
+      leaveViewportFullscreen?.();
+      fullscreenFocus = null;
       if (document.fullscreenElement === element) void document.exitFullscreen().catch(() => {});
       video.controls = original.controls;
+      video.autoplay = original.autoplay;
+      video.playsInline = original.playsInline;
       if (original.tabindex === null) video.removeAttribute("tabindex");
       else video.setAttribute("tabindex", original.tabindex);
       if (original.hidden === null) video.removeAttribute("aria-hidden");
       else video.setAttribute("aria-hidden", original.hidden);
       element.replaceWith(video);
+      if (focusedInside) video.focus({ preventScroll: true });
     },
   };
 }
