@@ -58,15 +58,19 @@ test("the hamburger reverses mid-flight and the reduced-motion X meets at the do
   await page.goto("/");
   const toggle = page.locator("#mobile-work summary");
   await toggle.focus();
+  // Pause in the opening click itself: a slow runner can otherwise finish the
+  // 320 ms wipe before the next Playwright command gets a chance to inspect it.
+  await toggle.evaluate(summary => summary.addEventListener("click", () => {
+    for (const track of [...summary.parentElement!.getAnimations({subtree:true}), ...document.querySelector("main > p")!.getAnimations()]) {
+      track.pause();
+    }
+  }, { once: true }));
   await page.keyboard.press("Enter");
   // Freeze the wipe, icon, and biography together before reversing them.
   const halfway = await toggle.evaluate((summary) => {
     const menu = summary.parentElement!;
     const tracks = [...menu.getAnimations({subtree:true}), ...document.querySelector("main > p")!.getAnimations()];
-    for (const track of tracks) {
-      track.pause();
-      track.currentTime = 160;
-    }
+    for (const track of tracks) track.currentTime = 160;
     const heading = menu.querySelector("h2")!;
     const resume = menu.querySelector('a[href="/resume"]')!;
     function revealed(element: Element) {
