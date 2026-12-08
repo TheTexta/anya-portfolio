@@ -12,9 +12,9 @@ Films start muted inline. Click or tap the picture to pause or resume, or use
 the Play/Pause and Unmute buttons. If the browser blocks autoplay, the viewer
 can still start playback manually.
 
-The project category (for example, **TVM Productions**) appears opposite Anya's
-name at the top of the work page. The name links home; browser Back restores the
-project selection when the visitor arrived through the index.
+Work entries have a project menu on the left, Anya's home link centered and the
+post title on the right. The menu lists published entries by category and
+marks the current project. Browser Back restores the selected project link.
 
 ## Shared source
 
