@@ -1,36 +1,209 @@
 import { enhanceVideoPlayer, type VideoPlayerOptions } from "./shared-video/player";
+import { parseVideoMaster, videoResolutionChoices } from "./video-quality";
 import "./shared-video/player.css";
 
-/** Use native HLS when available; keep the streaming library off non-video pages. */
-export function attachVideoPlayback(video: HTMLVideoElement, url: string): () => void {
+// Structurally matches the canonical player's VideoQualityHost; the adapter also
+// remains callable by older two-argument hosts.
+type QualityHost = { setChoices(choices: readonly { id: string; label: string }[], select: (id: string) => void): void };
+type PlaybackState = { time: number; playing: boolean };
+type NativeSwitch = { source: string; state: PlaybackState };
+const interruptedSwitches = new WeakMap<HTMLVideoElement, NativeSwitch>();
+
+function sourceIdentity(url: string, video: HTMLVideoElement) {
+  const source = new URL(url, video.ownerDocument.baseURI);
+  return `${source.origin}${source.pathname}`;
+}
+
+/** Prefer MSE for seamless quality switches; retain native-only Safari playback. */
+export function attachVideoPlayback(video: HTMLVideoElement, url: string, quality?: QualityHost): () => void {
   let disposed = false;
   let player: import("hls.js").default | undefined;
+  let usingNative = false;
+  let nativeUrl = url;
+  let nativeRequest = 0;
+  let restoreMetadata: (() => void) | undefined;
+  let pending: PlaybackState | undefined;
+  let expectedPauses = 0;
+  let restoringMetadata = false;
+  const source = sourceIdentity(url, video);
+  const interrupted = interruptedSwitches.get(video);
+  interruptedSwitches.delete(video);
+  if (interrupted?.source === source) pending = interrupted.state;
+  const controller = new AbortController();
+  const nativeSupported = !!video.canPlayType("application/vnd.apple.mpegurl");
   const startLoading = () => player?.startLoad();
+  const snapshot = (): PlaybackState => ({ time: video.currentTime, playing: !video.paused && !video.ended });
   function unavailable() {
     if (!disposed) video.dispatchEvent(new CustomEvent("playback-unavailable", { bubbles: true }));
   }
-  video.addEventListener("error", unavailable);
-  if (video.canPlayType("application/vnd.apple.mpegurl")) {
-    video.src = url;
-  } else {
-    void import("hls.js").then(({ default: Hls }) => {
-      if (disposed) return;
-      if (!Hls.isSupported()) return unavailable();
-      player = new Hls({ capLevelToPlayerSize: true, autoStartLoad: false });
-      player.on(Hls.Events.ERROR, (_event, details) => { if (details.fatal) unavailable(); });
-      // Autoplay needs media even before the first play event. A paused private
-      // preview also needs metadata to restore its playhead after a URL renewal.
-      player.on(Hls.Events.MANIFEST_PARSED, () => { if (video.autoplay || video.preload !== "none" || !video.paused) startLoading(); });
-      player.loadSource(url);
-      player.attachMedia(video);
-      video.addEventListener("play", startLoading, { once: true });
-      if (!video.paused) startLoading();
-    }).catch(unavailable);
+  function offer(choices: readonly { id: string; label: string }[], select: (id: string) => void) {
+    if (disposed || !quality || !choices.length) return;
+    // UI failure is not a media failure. The host synchronously restores its
+    // preferred selection (or Auto) before any first HLS fragment is requested.
+    try { quality.setChoices([{ id: "auto", label: "Auto" }, ...choices.map(({ id, label }) => ({ id, label }))], id => { if (!disposed) select(id); }); }
+    catch { /* Keep HLS playing even when optional controls cannot be rendered. */ }
   }
+  function clearRestore() {
+    if (restoreMetadata) video.removeEventListener("loadedmetadata", restoreMetadata);
+    restoreMetadata = undefined;
+  }
+  function tryPlay(request: number) {
+    if (disposed || request !== nativeRequest) return;
+    try {
+      void video.play().catch(() => {
+        // Native source changes can abort earlier play requests. A late promise
+        // must never pause, restart, or report an error on a replacement source.
+      });
+    } catch { /* A blocked resume leaves useful Play controls on the same video. */ }
+  }
+  function beforeMetadata() {
+    // A host renewal may restore its own interim paused/time-zero snapshot in
+    // this dispatch. The unfinished native switch has the authoritative intent.
+    restoringMetadata = true;
+    queueMicrotask(() => { restoringMetadata = false; });
+  }
+  function rememberPlay() { if (pending && !restoringMetadata) pending.playing = true; }
+  function rememberPause() {
+    if (restoringMetadata) return;
+    if (expectedPauses) { expectedPauses--; return; }
+    if (pending && video.paused) pending.playing = false;
+  }
+  function restorePending(request: number) {
+    clearRestore();
+    restoreMetadata = () => {
+      if (disposed || request !== nativeRequest) return;
+      restoreMetadata = undefined;
+      expectedPauses = 0;
+      const state = pending;
+      pending = undefined;
+      if (!state) return;
+      if (state.time > 0) {
+        try { video.currentTime = Number.isFinite(video.duration) ? Math.min(state.time, video.duration) : state.time; }
+        catch { /* Some native streams are not seekable until their first frame. */ }
+      }
+      if (state.playing) tryPlay(request);
+      else video.pause();
+    };
+    video.addEventListener("loadedmetadata", restoreMetadata, { once: true });
+  }
+  function restoreNative(target: string, state: PlaybackState) {
+    const request = ++nativeRequest;
+    pending = state;
+    restorePending(request);
+    // Disable element autoplay: changing quality on a paused film must not play.
+    video.autoplay = false;
+    if (!video.paused) expectedPauses++;
+    nativeUrl = target;
+    video.src = target;
+    video.load();
+    // The default playback start position also makes a synchronous private
+    // refresh capture the intended time while native metadata is still loading.
+    try { if (state.time > 0) video.currentTime = state.time; } catch { /* Restore at metadata instead. */ }
+    if (state.playing) tryPlay(request);
+  }
+  async function nativeChoices() {
+    if (!quality) return;
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal, credentials: "omit", cache: "no-store",
+        redirect: "error", referrerPolicy: "no-referrer",
+      });
+      if (!response.ok || disposed) return;
+      const variants = parseVideoMaster(await response.text(), response.url || url).filter(variant =>
+        !variant.codecs || !!video.canPlayType(`video/mp4; codecs="${variant.codecs}"`));
+      if (disposed) return;
+      const choices = videoResolutionChoices(variants);
+      const publish = () => {
+        if (disposed) return;
+        offer(choices, id => {
+          const choice = choices.find(choice => choice.id === id);
+          const target = id === "auto" ? url : choice ? variants[choice.index]!.url : undefined;
+          if (target && target !== nativeUrl) restoreNative(target, pending ?? snapshot());
+        });
+      };
+      // The player's own renewal metadata listener restores its playhead first.
+      // Otherwise an early manifest response could snapshot time zero.
+      if (video.readyState >= 1 && !pending) publish();
+      else {
+        const ready = () => { video.removeEventListener("loadedmetadata", ready); queueMicrotask(publish); };
+        video.addEventListener("loadedmetadata", ready, { once: true });
+        controller.signal.addEventListener("abort", () => video.removeEventListener("loadedmetadata", ready), { once: true });
+      }
+    } catch { /* CORS, expired metadata, or malformed menus must not break native HLS. */ }
+  }
+  function startNative(state = pending) {
+    if (disposed || usingNative) return;
+    usingNative = true;
+    player?.destroy();
+    player = undefined;
+    video.addEventListener("play", rememberPlay);
+    video.addEventListener("pause", rememberPause);
+    if (state) restoreNative(url, state);
+    else video.src = url;
+    void nativeChoices();
+  }
+  video.addEventListener("error", unavailable);
+  video.addEventListener("play", startLoading);
+  video.addEventListener("loadedmetadata", beforeMetadata, true);
+  void import("hls.js").then(({ default: Hls }) => {
+    if (disposed) return;
+    if (!Hls.isSupported()) return nativeSupported ? startNative() : unavailable();
+    // Auto is real bandwidth ABR, with no element-size ceiling on upgrades.
+    player = new Hls({ capLevelToPlayerSize: false, autoStartLoad: false, startLevel: -1 });
+    const hls = player;
+    hls.on(Hls.Events.ERROR, (_event, details) => {
+      if (disposed || player !== hls || !details.fatal) return;
+      if (nativeSupported) startNative(video.readyState >= 1 ? snapshot() : pending);
+      else unavailable();
+    });
+    const choices = () => {
+      if (disposed || player !== hls) return;
+      const levels = videoResolutionChoices(hls.levels);
+      offer(levels, id => {
+        if (player !== hls) return;
+        const choice = levels.find(choice => choice.id === id);
+        if (id === "auto" || choice) {
+          // nextLevel preserves the current fragment/playhead. currentLevel
+          // flushes the playing buffer and would visibly interrupt the film.
+          hls.nextLevel = id === "auto" ? -1 : choice!.index;
+        }
+      });
+    };
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      choices();
+      // A paused private refresh still needs metadata to restore its position.
+      if (!disposed && player === hls && (video.autoplay || video.preload !== "none" || !video.paused)) startLoading();
+    });
+    hls.on(Hls.Events.LEVELS_UPDATED, choices);
+    // A refreshed native fallback may recover on MSE this time. Preserve an
+    // interrupted native switch's state in that case too.
+    if (pending) restorePending(++nativeRequest);
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    if (!video.paused) startLoading();
+  }).catch(() => {
+    if (!disposed) {
+      if (nativeSupported) startNative();
+      else unavailable();
+    }
+  });
   return () => {
+    if (disposed) return;
     disposed = true;
+    if (pending) {
+      const carry = { source, state: pending };
+      interruptedSwitches.set(video, carry);
+      // Only the immediate replacement attachment may inherit an unfinished
+      // native switch; later mounts must not resurrect an abandoned playhead.
+      queueMicrotask(() => { if (interruptedSwitches.get(video) === carry) interruptedSwitches.delete(video); });
+    }
+    controller.abort();
+    clearRestore();
     video.removeEventListener("error", unavailable);
     video.removeEventListener("play", startLoading);
+    video.removeEventListener("play", rememberPlay);
+    video.removeEventListener("pause", rememberPause);
+    video.removeEventListener("loadedmetadata", beforeMetadata, true);
     player?.destroy();
     video.pause();
     video.removeAttribute("src");
