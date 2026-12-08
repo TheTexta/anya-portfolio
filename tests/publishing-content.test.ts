@@ -76,6 +76,10 @@ test("published views use server URLs and do not accept credential-bearing deliv
   assert.deepEqual(parseVideoState({ id: "video", status: "failed", error: "Video exceeds this project's 1800-second duration limit. Upload a shorter video." }), {
     id: "video", status: "failed", error: "Video too long. Upload a shorter version.", retryable: false,
   });
+  const resolutionError = "Video exceeds the safe native-resolution limit (4096 pixels per side and 8847360 pixels, before and after rotation/SAR). Upload a smaller export; the original is retained.";
+  const tooLarge = parseVideoState({ id: "video", status: "failed", error: resolutionError });
+  assert.equal(tooLarge.retryable, false);
+  assert.match(tooLarge.error!, /smaller export/);
   assert.throws(() => parseParts([{ partNumber: 1, etag: "a" }, { partNumber: 1, etag: "b" }]));
 });
 

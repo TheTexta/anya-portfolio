@@ -107,12 +107,14 @@ export function parseVideoState(data: Record<string, unknown>): VideoState {
   if (data.playbackUrl) result.playbackUrl = deliveryUrl(data.playbackUrl);
   if (data.posterUrl) result.posterUrl = deliveryUrl(data.posterUrl);
   if (result.status === "failed") {
-    // The service retains original files, but retrying an overlength original can't fix it.
-    // Only translate its known duration refusal; never return arbitrary upstream messages.
+    // Translate known admission failures without exposing arbitrary upstream text.
     const overlength = typeof data.error === "string" &&
       /^Video exceeds this project's [1-9]\d{0,4}-second duration limit\. Upload a shorter video\.$/.test(data.error);
-    if (overlength) result.retryable = false;
-    result.error = overlength ? "Video too long. Upload a shorter version." : "The original video could not be processed. Try another file.";
+    const oversize = data.error === "Video exceeds the safe native-resolution limit (4096 pixels per side and 8847360 pixels, before and after rotation/SAR). Upload a smaller export; the original is retained.";
+    if (overlength || oversize) result.retryable = false;
+    if (oversize) result.error = "Video resolution is too high. Upload a smaller export (up to 4096 × 2160, or the portrait equivalent).";
+    else if (overlength) result.error = "Video too long. Upload a shorter version.";
+    else result.error = "The original video could not be processed. Try another file.";
   }
   return result;
 }
