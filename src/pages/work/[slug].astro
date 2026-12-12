@@ -1,8 +1,7 @@
 ---
 import "@fontsource-variable/inter/wght.css";
-import "@fontsource/instrument-serif/latin-400-italic.css";
 import "../../styles/global.css";
-import MobileWorkIndex from "../../components/MobileWorkIndex.astro";
+import SiteHeader from "../../components/SiteHeader.astro";
 import { loadPublishedPost, loadWorkIndex } from "../../lib/publishing/public.server";
 
 let post;
@@ -36,17 +35,14 @@ function runs(text: string, links: { start: number; end: number; href: string }[
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="/favicon.ico" />
     <title>{post?.title ?? "Project not found"} — Anya Kasuri</title>
   </head>
   <body class="bg-white font-sans text-[#280a20] antialiased selection:bg-[#280a20] selection:text-white">
-    <header class="entry-header grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-2 px-6 pt-6 sm:gap-x-6 sm:px-12 sm:pt-10">
-      <MobileWorkIndex categories={index?.categories ?? []} unavailable={index === null} entry currentSlug={post?.slug} />
-      <a href="/" data-work-background class="grid min-h-12 place-items-center font-['Instrument_Serif',serif] text-2xl italic focus-visible:outline-offset-2 sm:text-3xl">Anya Kasuri</a>
-      <h1 data-work-background class="pt-3 text-right text-sm leading-snug wrap-anywhere sm:text-base">{post?.title ?? "Project not found"}</h1>
-    </header>
-    <main class="mx-auto mt-8 max-w-6xl px-6 sm:mt-12 sm:px-12">
+    <SiteHeader index={index} currentSlug={Astro.params.slug} />
+    <main class="mx-auto mt-8 max-w-6xl px-6 sm:mt-12 sm:px-12 lg:mt-17">
       <article class="pb-16">
+        <h1 class={post ? "sr-only" : "text-2xl font-medium"}>{post?.title ?? "Project not found"}</h1>
         <div class="space-y-7">
           {post?.blocks.map((block) => {
             if (block.type === "paragraph" || block.type === "heading") {

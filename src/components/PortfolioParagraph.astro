@@ -1,19 +1,27 @@
 ---
-import PreviewLink from "./PreviewLink.astro";
 import type { PortfolioDocument } from "../lib/cms/content";
-import { bundledImages } from "../lib/cms/bundled-images";
-import { publicImageUrl } from "../lib/cms/config.server";
+import { biographyHref, type WorkIndex } from "../lib/publishing/public.server";
 
-interface Props { document: PortfolioDocument }
-const { document } = Astro.props;
-const links = new Map(document.links.map((link) => [link.id, link]));
+interface Props { document: PortfolioDocument; index: WorkIndex | null }
+const { document, index } = Astro.props;
+const links = new Map(document.links.map(link => [link.id, biographyHref(link, index, Astro.url.origin)]));
 ---
-<p class="relative z-20 text-center text-xl leading-relaxed">
-  {document.segments.map((segment, index) => {
-    const link = segment.linkId ? links.get(segment.linkId) : undefined;
-    if (!link) return segment.text;
-    const image = link.image?.kind === "bundled" ? bundledImages[link.image.id]
-      : link.image?.kind === "upload" ? publicImageUrl(link.image.id) : undefined;
-    return <PreviewLink {...link} id={`preview-${link.id}-${index}`} image={image}>{segment.text}</PreviewLink>;
+<p class="biography relative w-5/6 font-editorial text-justify leading-none wrap-anywhere">
+  {document.segments.map(({text, linkId}) => {
+    const href = linkId && links.get(linkId);
+    return href ? <a href={href} class="underline decoration-dotted decoration-[max(2px,0.04em)] underline-offset-[0.08em] [text-decoration-skip-ink:none] focus-visible:outline-1 focus-visible:outline-offset-4">{text}</a> : text;
   })}
 </p>
+
+<style>
+  .biography {
+    font-size: clamp(1.75rem, 9.23vw, 2.25rem);
+  }
+  @media (width >= 64rem) {
+    .biography {
+      width: calc((100% + 1rem) * 5 / 6 - 1rem);
+      font-size: clamp(2.75rem, 4.445vw, 4rem);
+      text-box: trim-both cap alphabetic;
+    }
+  }
+</style>

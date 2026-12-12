@@ -5,8 +5,9 @@ and an optional protected publishing workspace at `/admin`.
 
 ## Features
 
-- A responsive, typography-led introduction with direct project links.
-- Hover and keyboard-focus previews; links also work without JavaScript.
+- A full-screen marbled introduction that recedes with native scrolling, with a Projects dropdown on desktop and a full-screen index on mobile.
+- Up to three CMS-selected case studies stacked in reading order, with a sticky desktop selector that follows scrolling and **Read more** links.
+- Dotted biography links open published projects directly, including without JavaScript.
 - A category index with individual project pages, and a résumé download when a PDF is published.
 - Protected Homepage and Blog posts workspaces for text, images and original films, with private drafts and explicit publication.
 
@@ -29,7 +30,9 @@ To work on the public project layout with real published Works, add
 `.env.development.local`, keeping `CMS_ENABLED=false` and
 `ANYA_PUBLISHING_ENABLED=false`. Restart `npm run dev` after changing environment
 files. This opt-in uses anonymous published catalogue reads for `/` and local
-`/work/[slug]` links; unknown/unpublished slugs still return 404. Images use the
+`/work/[slug]` links; unknown/unpublished slugs still return 404. In this read-only
+mode the homepage previews the newest published Work in each original category
+(TVM, Film, Social), without writing CMS selections. Images use the
 public image endpoint at the official production origin
 `https://anya-portfolio-liard.vercel.app`; film URLs remain the published delivery
 URLs. No service-role, R2, video-service or login credentials are needed. Admin,
@@ -67,12 +70,13 @@ and required test ports. These local tests do not replace approved backend accep
 
 - Astro server rendering on Vercel, using TypeScript and vanilla JavaScript
   rather than a frontend framework.
-- The homepage layers a white biography over the name and procedural Three.js
-  artwork. D is the default (including unknown or retired `?variant=b` values);
+- The homepage layers a white Source Serif 4 biography over procedural Three.js
+  artwork and a desktop-only SVG wordmark. D is the default (including unknown or retired `?variant=b` values);
   `?variant=a` is a fixed original-print backup and `?variant=c` keeps the alternate
-  marbling. C/D vary on reload, not on resize or menu interaction. The biography,
-  inline links and previews use self-hosted upright Instrument Serif 400; the
-  artwork name keeps Instrument Serif Italic 400.
+  marbling. C/D vary on reload, not on resize or menu interaction.
+- `src/components/CaseStudies.astro` renders the [Figma layout](https://www.figma.com/design/P5gauYoTKwX8KMVYytOVHu/Anyas-site?node-id=1-96)
+  with fitted excerpts, images and masked video transitions from the selected published projects. Configure them in
+  **Homepage → Case studies**. Contact opens Anya’s public LinkedIn profile.
 - The optional CMS uses Supabase Auth/Postgres with site-specific editor access
   and separate private/published R2 image storage.
 

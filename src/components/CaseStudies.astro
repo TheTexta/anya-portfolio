@@ -1,0 +1,183 @@
+---
+import type { loadCaseStudies } from "../lib/publishing/public.server";
+
+interface Props { studies: Awaited<ReturnType<typeof loadCaseStudies>> }
+const { studies } = Astro.props;
+---
+
+<section aria-label="Case studies" id="case-studies" style={`--study-count:${studies.length}`}>
+  <nav aria-label="Case study category" hidden class="sticky top-12 z-20 grid gap-4 bg-white py-4 text-ink">
+    {studies.map(({ id, label }) => (
+      <a href={`#${id}`}
+        class="label rounded-2xl border-2 border-transparent hover:border-ink focus-visible:outline-offset-4 motion-safe:transition-colors">
+        {label}
+      </a>
+    ))}
+    <div class="selection pointer-events-none absolute inset-x-0 inset-y-4 grid gap-4 bg-ink text-white" aria-hidden="true">
+      {studies.map(({ label }) => <span class="label">{label}</span>)}
+    </div>
+  </nav>
+  {studies.map(({ id, label, title, slug, media, excerpt }) => (
+    <article id={id} aria-label={label} class:list={["grid min-h-[39.875rem] gap-4 py-4 lg:pt-0 lg:pb-8", media ? "study lg:grid-cols-3" : "max-w-prose"]}>
+      {media && <div class="study-media relative overflow-hidden rounded-2xl lg:order-last lg:col-span-2" data-stream={media.stream}>
+        <img src={media.src} alt={media.alt} loading="lazy" decoding="async" class="absolute inset-0 size-full object-cover" />
+        {media.stream && <button type="button" hidden data-playing="true" aria-label={`Pause preview of ${title}`}
+          class="video-player__button absolute bottom-0 left-0 z-10">
+          <span class="video-player__play-glyph" aria-hidden="true"><span></span><span></span></span>
+        </button>}
+      </div>}
+      <div class="flex min-w-0 flex-col gap-4 py-4 wrap-anywhere lg:gap-8 lg:py-0">
+        <h2 class="text-[clamp(1.875rem,10.26vw,2.5rem)] leading-[2.1875rem] font-bold tracking-[0.03em] max-lg:text-justify lg:text-[clamp(1.875rem,2.78vw,2.5rem)] lg:tracking-normal">
+          {title}
+        </h2>
+        <p class="summary relative flex min-h-16 flex-1 flex-col text-justify font-editorial text-xl leading-5">
+          <span class="min-h-0 flex-1 overflow-hidden">{excerpt}</span>
+          <a href={`/work/${slug}`} aria-label={`Read more about ${title}`}
+            class="relative self-end font-sans text-base leading-5 font-medium whitespace-nowrap underline hover:decoration-2 focus-visible:outline-offset-4">Read more</a>
+        </p>
+      </div>
+    </article>
+  ))}
+</section>
+
+<style>
+  ::highlight(study-pending) { color: transparent; }
+  nav, .selection {
+    grid-template-columns: repeat(var(--study-count), minmax(0, 1fr));
+  }
+  .label {
+    display: grid;
+    place-items: center;
+    min-height: 3rem;
+    padding-inline: .5rem;
+    font-size: clamp(1.125rem, 1.7vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.5rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  /* Clip the inverse labels together with the fill, so contrast follows
+     the moving edge even when it passes over the middle tab. */
+  .selection {
+    clip-path: inset(0 calc(100% - var(--end)) 0 var(--start) round var(--radius-2xl));
+  }
+  .selection:not([style]) { visibility: hidden; }
+  .summary { contain: size; }
+  .summary > a::after { content: ""; position: absolute; inset: -.75rem 0; }
+  .study {
+    grid-template-rows: clamp(11rem, calc((100vw - 2rem) * 224 / 358), 28rem) auto;
+  }
+  .study-media button {
+    color: white;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 85%));
+  }
+  @media (width >= 64rem) {
+    .study { grid-template-rows: minmax(37.875rem, auto); }
+    /* The page already reserves 4rem of scroll padding; the desktop header uses 3rem. */
+    nav:not([hidden]) ~ article, article :is(a, button) {
+      scroll-margin-top: max(0px, calc(var(--selector-height, 0px) - 1rem));
+    }
+  }
+  @media (hover: hover) {
+    .study-media:not(:hover) button[data-playing="true"]:not(:focus-visible) { opacity: 0; }
+  }
+  @media (forced-colors: active) {
+    .selection { display: none; }
+    [aria-current="location"] { outline: 2px solid Highlight; }
+  }
+</style>
+
+<script>
+  import { selectionMotion } from "../scripts/selection-motion";
+  import { fitStudyCopy } from "../scripts/fit-study-copy";
+  import { studyPreview, typeStudy } from "../scripts/study-transition";
+
+  document.querySelectorAll<HTMLElement>("#case-studies").forEach(section => {
+    const nav = section.querySelector("nav")!;
+    const links = [...nav.querySelectorAll("a")];
+    const panels = [...section.querySelectorAll("article")];
+    const desktop = matchMedia("(min-width: 64rem)");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    panels.forEach((panel, index) => {
+      const fit = fitStudyCopy(panel.querySelector<HTMLElement>(".summary")!);
+      const media = panel.querySelector<HTMLElement>(".study-media");
+      if (media) studyPreview(media);
+      if (!index) return;
+      // Reveal each new study once, never replaying its text at a scroll boundary.
+      const reveal = new IntersectionObserver(([entry]) => {
+        if (!entry?.isIntersecting) return;
+        reveal.disconnect();
+        if (desktop.matches && !reduce.matches) {
+          fit?.();
+          typeStudy(panel);
+        }
+      });
+      reveal.observe(panel);
+    });
+    if (links.length < 2) return;
+    const header = document.querySelector("header")!;
+    const move = selectionMotion(nav, nav.querySelector(".selection")!, links[0]!);
+    let selected = -1;
+
+    // Compare only the portion visible below both sticky rows. Never take
+    // focus from the reader or override an interrupted smooth scroll.
+    function followScroll() {
+      if (nav.hidden) return;
+      const start = header.offsetHeight + nav.offsetHeight;
+      let current = 0;
+      let most = -Infinity;
+      panels.forEach((panel, index) => {
+        const {top, bottom} = panel.getBoundingClientRect();
+        const visible = Math.min(innerHeight, bottom) - Math.max(start, top);
+        if (visible > most) {
+          most = visible;
+          current = index;
+        }
+      });
+      if (selected === current) return;
+      links[selected]?.removeAttribute("aria-current");
+      links[current]!.setAttribute("aria-current", "location");
+      move(links[current]!, selected < 0);
+      selected = current;
+    }
+
+    function visit(index: number) {
+      panels[index]!.scrollIntoView({block:"start", behavior:reduce.matches ? "instant" : "smooth"});
+    }
+    links.forEach((link, index) => {
+      link.addEventListener("click", event => {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        event.preventDefault();
+        visit(index);
+      });
+      link.addEventListener("keydown", event => {
+        let next = index;
+        switch (event.key) {
+          case "ArrowLeft": next = (index + links.length - 1) % links.length; break;
+          case "ArrowRight": next = (index + 1) % links.length; break;
+          case "Home": next = 0; break;
+          case "End": next = links.length - 1; break;
+          case " ": break;
+          default: return;
+        }
+        event.preventDefault();
+        links[next]!.focus({preventScroll:true});
+        visit(next);
+      });
+    });
+
+    function layout() {
+      if (!desktop.matches && nav.contains(document.activeElement)) {
+        panels[selected]!.querySelector("a")!.focus();
+      }
+      nav.hidden = !desktop.matches;
+      section.style.setProperty("--selector-height", `${nav.offsetHeight}px`);
+      followScroll();
+    }
+    desktop.addEventListener("change", layout);
+    new ResizeObserver(layout).observe(nav);
+    window.addEventListener("resize", layout);
+    window.addEventListener("scroll", followScroll, {passive:true});
+    layout();
+  });
+</script>

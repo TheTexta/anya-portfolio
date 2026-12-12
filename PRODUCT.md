@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Astro, TypeScript, Tailwind CSS, and npm. The public index uses Motion for disclosures. ProseMirror supports the biography editor; the blog uses browser-only BlockNote. Vercel server routes connect the CMS to Supabase Auth/Postgres, R2 and the shared video service.
+Astro, TypeScript, Tailwind CSS, and npm. The public index uses Motion for disclosures, the header underline and case-study transitions. ProseMirror supports the biography editor; the blog uses browser-only BlockNote. Vercel server routes connect the CMS to Supabase Auth/Postgres, R2 and the shared video service.
 
 ## Product Purpose
 
@@ -17,13 +17,14 @@ A minimal personal portfolio introducing Anya Kasuri and linking directly to her
 ## Capabilities and Constraints
 
 - Preserve the supplied introductory paragraph as the initial content and CMS-disabled fallback. Approved site editors may subsequently edit it through `/admin`.
-- Centre the paragraph over the name on both axes, at 40% of the desktop viewport width; reduce gutters on smaller screens.
-- Link relevant projects and organisations throughout the paragraph directly to their destinations from Anya’s Linktree, rather than adding on-page work sections. Keep references without a verified destination unlinked.
-- Dotted underlines identify biography links. Custom hover and keyboard-focus previews have square corners, a 1px border, relevant imagery where available, and one concise sentence.
+- Open with full-bleed marbling behind the navigation and biography. Native scrolling pulls the print back into the [portfolio Figma frame](https://www.figma.com/design/P5gauYoTKwX8KMVYytOVHu/Anyas-site?node-id=0-1) while the ink moves independently. Reduced motion starts in the frame.
+- Link biography phrases directly to published work. Editors can choose a specific project or supply a custom URL. Keep unavailable projects as plain text.
+- Dotted underlines identify biography links. Keyboard focus shows an outline. Hovering the text leaves the typography and artwork alone.
 - The homepage defaults to D's per-load pearlescent marbling; C stays at `?variant=c` and A is a fixed backup at `?variant=a`. Unknown values, including retired B, resolve to D.
-- The homepage name is an Instrument Serif Italic 400 H1 within the artwork. The biography, inline links and previews use upright Instrument Serif 400 in white above it; the admin editor keeps black Inter on white.
+- The homepage name is a bold Inter H1 in a sticky, borderless header. The biography and inline links use upright Source Serif 4 in white; the admin editor keeps black Inter on white.
 - Homepage administration owns the rich biography, résumé PDF, and category names and order. The separate blog workspace owns the ordered text, images and films in posts. Publishing is explicit; site-specific editor access is required.
-- The left-hand project index lists published posts by category. Each has a stable reading page under `/work/`. Videos use the project-scoped integration with the shared video backend, and public readers do not load the authoring editor.
+- The homepage and `/work/` pages share the header, Projects dropdown and full-screen mobile menu. Both menus list published posts by category. On project pages the name links home. Videos use the project-scoped integration with the shared video backend, and public readers do not load the authoring editor.
+- Homepage editors can feature up to three published projects and label their navigation links. Studies stack in order on every screen. Each shows a fitted excerpt, a film or image when available and a bottom-right **Read more** link to the full project. The sticky desktop selector tracks the most visible study and jumps to any study on request. Desktop film previews have individual bottom-left playback controls. Seeking Work and the credit footer are desktop-only.
 - Production database, account grants, and R2/shared-delivery configuration were activated with owner approval on 2026-11-09. Application deployment and acceptance evidence are tracked in `docs/admin-cms.md`.
 - The public repository is `TheTexta/anya-portfolio`; the production Vercel origin is `https://anya-portfolio-liard.vercel.app`.
 

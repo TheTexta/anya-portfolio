@@ -1,13 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_CATEGORIES, parseBlocks, slugBase } from "../src/lib/publishing/content";
-import { loadPublishedPost, loadWorkIndex, publicBlocks } from "../src/lib/publishing/public.server";
+import { caseStudyPreview, loadPublishedPost, loadWorkIndex, publicBlocks } from "../src/lib/publishing/public.server";
 import { assetResponse, localS3Endpoint, MAX_FILE_BYTES, readUpload, validatePdf } from "../src/lib/publishing/storage.server";
 import { createVideo, deliveryUrl, loadVideoPolicy, parseParts, parseVideoPreview, parseVideoState, videoRequest } from "../src/lib/publishing/video.server";
 import { readPublishingJson } from "../src/lib/publishing/http.server";
 import { ALL as adminRoute } from "../src/pages/api/admin/publishing/[...action]";
 import { GET as publicRoute } from "../src/pages/api/publishing/[...action]";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+test("case studies keep the full paragraph text for layout and choose the first usable still, never a stream", () => {
+  const image = { type: "image", assetId: "still", url: "/still.webp", alt: "On set" } as const;
+  const video = { type: "video", videoId: "film", playbackUrl: "/film.m3u8" } as const;
+  assert.deepEqual(caseStudyPreview([video]), {excerpt: "", media: null});
+  assert.deepEqual(caseStudyPreview([video, image]), {excerpt: "", media: {src: image.url, alt: image.alt}});
+  const preview = caseStudyPreview([
+    {type: "heading", text: "Film title"},
+    {...video, posterUrl: "/poster.webp"}, image,
+    {type: "paragraph", text: "  A\n   film. "}, {type: "paragraph", text: "On set. ".repeat(40)},
+  ]);
+  assert.deepEqual(preview.media, {src: "/poster.webp", alt: "", stream: video.playbackUrl});
+  assert.equal(preview.excerpt, `A film. ${"On set. ".repeat(40).trim()}`);
+});
 
 test("video state forwards measured progress and drops unknown or malformed telemetry", () => {
   const state = { id: "original", status: "processing" };

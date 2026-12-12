@@ -1,6 +1,59 @@
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 
+for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
+  test(`the ${viewport.width}px intro scrolls immediately while its ink trails and reverses`, async ({page}) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const measure = (y: number) => page.evaluate(async scroll => {
+      window.scrollTo(0, scroll);
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const ink = rect(".artwork");
+      const name = rect("#portfolio-name");
+      const header = document.querySelector("header")!;
+      return {
+        header: rect("header").top, text: rect(".biography").top, studies: rect("#case-studies").top,
+        name: {top: name.top, width: name.width},
+        rule: getComputedStyle(header, "::after").content,
+        label: rect(".site-name span").top,
+        inkCentre: ink.top + ink.height / 2, width: ink.width,
+        clip: getComputedStyle(document.querySelector(".print")!).clipPath,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    }, y);
+    const start = await measure(0);
+    expect(start.width).toBeGreaterThan(viewport.width);
+    expect(start.studies).toBe(viewport.height + 16);
+    expect(start.overflow).toBe(false);
+    const moved = await measure(120);
+    expect(start.rule).toBe("none");
+    expect(moved.rule).toBe("none");
+    expect(moved.header).toBe(0);
+    expect(moved.label).toBe(start.label);
+    expect(start.text - moved.text).toBe(120);
+    if (viewport.width >= 1024) {
+      expect(start.name.top - moved.name.top).toBeCloseTo(120, 1);
+      expect(moved.name.width).toBeCloseTo(start.name.width, 1);
+    }
+    expect(start.studies - moved.studies).toBe(120);
+    expect(start.inkCentre - moved.inkCentre).toBeGreaterThan(0);
+    expect(start.inkCentre - moved.inkCentre).toBeLessThan(120);
+    expect(moved.width).toBeLessThan(start.width);
+    expect(moved.clip).not.toBe(start.clip);
+    expect(await measure(viewport.height)).toMatchObject({header:0, label:start.label, rule:"none"});
+    expect(await measure(0)).toEqual(start);
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await expect(page.locator(".artwork")).toHaveCSS("transform", "none");
+    const still = await measure(0);
+    expect(still.rule).toBe("none");
+    expect(still.width).toBe(viewport.width - 32);
+    expect(still.inkCentre - (await measure(120)).inkCentre).toBe(120);
+  });
+}
+
 test("the homepage defaults to D with explicit A/C backups, even without JavaScript", async ({ browser, baseURL }) => {
   const context = await browser.newContext({baseURL, javaScriptEnabled: false});
   try {
@@ -46,22 +99,27 @@ test("the transparent edge of the title mask leaves the marbling untouched", asy
   await expect(page.locator("#folded-stripes")).toBeVisible();
   const title = page.locator("#portfolio-name");
   const bounds = (await title.boundingBox())!;
-  // Sample across the top of the mask, above the first glyph.
-  const clip = {x: Math.ceil(bounds.x) + 4, y: Math.floor(bounds.y) - 3, width: Math.floor(bounds.width) - 8, height: 8};
+  // The A's top serif starts at 4.1% of the SVG width. Sample both the
+  // transparent edge and the serif to check that the mask really rendered.
+  const clip = {x: Math.ceil(bounds.x), y: Math.floor(bounds.y) - 3, width: Math.floor(bounds.width * 0.08), height: 8};
   const pixels = async () => sharp(await page.screenshot({clip})).raw().toBuffer();
   const withMask = await pixels();
   await title.evaluate(async (element) => {
-    // Shrink the mask away from the sampled strip and let the resize observer redraw.
-    element.style.fontSize = "12px";
+    element.style.display = "none";
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   });
   const withoutMask = await pixels();
-  let maxDifference = 0;
+  let clearDifference = 0;
+  let inkDifference = 0;
   for (let i = 0; i < withMask.length; i++) {
-    maxDifference = Math.max(maxDifference, Math.abs(withMask[i]! - withoutMask[i]!));
+    const difference = Math.abs(withMask[i]! - withoutMask[i]!);
+    const x = Math.floor(i / 3) % clip.width;
+    if (x < bounds.width * 0.035) clearDifference = Math.max(clearDifference, difference);
+    else inkDifference = Math.max(inkDifference, difference);
   }
   // Allow one 8-bit rounding step between paints, but no visible horizontal line.
-  expect(maxDifference).toBeLessThanOrEqual(1);
+  expect(clearDifference).toBeLessThanOrEqual(1);
+  expect(inkDifference).toBeGreaterThan(1);
 });
 
 for (const variant of ["a", "c", "d"]) {
@@ -79,7 +137,7 @@ for (const variant of ["a", "c", "d"]) {
     await toggle.click();
     await toggle.click();
     await page.setViewportSize({width: 844, height: 390});
-    await expect(canvas).toHaveJSProperty("clientWidth", 844);
+    await expect(canvas).toHaveJSProperty("clientWidth", 812);
     await page.setViewportSize({width: 390, height: 844});
     expect((await sample()).equals(first)).toBe(true);
 

@@ -10,6 +10,16 @@ test("the seed and editor round trip preserve the current paragraph and link met
   assert.deepEqual(fromEditorDocument(toEditorDocument(content)), content);
 });
 
+test("case studies keep their order and allow empty slots but reject invalid references and labels", () => {
+  const slots = [{label: "Film", slug: "first-film"}, {label: "News", slug: null}, {label: "TV", slug: "show-2"}];
+  const parse = (caseStudies: unknown) => parseDocument({ ...defaultDocument, caseStudies }).caseStudies;
+  assert.deepEqual(parse(slots), slots);
+  assert.throws(() => parse(slots.slice(1)));
+  for (const invalid of [{slug: "first-film"}, {slug: "../draft"}, {slug: ""}, {label: "  "}, {label: "a".repeat(41)}]) {
+    assert.throws(() => parse([slots[0], slots[1], {...slots[2], ...invalid}]));
+  }
+});
+
 test("linked text is structural, not substring matching", () => {
   const doc = structuredClone(defaultDocument);
   doc.segments = [{ text: "TVM " }, { text: "TVM", linkId: "tvm" }, { text: " 🖤 Anya’s work" }];

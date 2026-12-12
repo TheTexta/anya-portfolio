@@ -11,10 +11,18 @@ export interface PortfolioLink {
   imageAlt: string;
 }
 
+export interface CaseStudySlot {
+  label: string;
+  slug: string | null;
+}
+
+export const caseStudyLabels = ["Media Communications", "Production", "Audience Strategy"] as const;
+
 export interface PortfolioDocument {
   version: 1;
   segments: { text: string; linkId?: string }[];
   links: PortfolioLink[];
+  caseStudies?: CaseStudySlot[];
 }
 
 export interface PortfolioRecord {
@@ -52,6 +60,26 @@ export function safeLink(value: unknown): string {
   } catch {
     throw new ContentError("Enter a complete https:// or http:// link without a username or password.");
   }
+}
+
+function parseCaseStudies(value: unknown): CaseStudySlot[] {
+  if (!Array.isArray(value) || value.length !== caseStudyLabels.length) {
+    throw new ContentError("Use three case study slots. Leave unused projects empty.");
+  }
+  const slugs = new Set<string>();
+  return value.map((item, i) => {
+    const slot = object(item);
+    const label = text(slot.label, `Tab label ${i + 1}`, 40, true).trim();
+    const slug = slot.slug;
+    if (slug !== null) {
+      if (typeof slug !== "string" || slug.length > 100 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+        throw new ContentError("Choose a published project for each case study.");
+      }
+      if (slugs.has(slug)) throw new ContentError("Choose a different project for each case study.");
+      slugs.add(slug);
+    }
+    return { label, slug };
+  });
 }
 
 export function parseDocument(value: unknown): PortfolioDocument {
@@ -111,7 +139,9 @@ export function parseDocument(value: unknown): PortfolioDocument {
     throw new ContentError("Write a paragraph of between 1 and 20,000 characters.");
   }
   if (links.some((link) => !used.has(link.id))) throw new ContentError("Remove unused link details before publishing.");
-  return { version: 1, segments, links };
+  const document: PortfolioDocument = { version: 1, segments, links };
+  if (doc.caseStudies !== undefined) document.caseStudies = parseCaseStudies(doc.caseStudies);
+  return document;
 }
 
 export function uploadedImageIds(document: PortfolioDocument): string[] {

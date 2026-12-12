@@ -1,137 +1,169 @@
 ---
-import MobileWorkIndex from "./MobileWorkIndex.astro";
-import WorkPostLinks from "./WorkPostLinks.astro";
 import type { WorkIndex } from "../lib/publishing/public.server";
+import WorkCategories from "./WorkCategories.astro";
+import menuBars from "../assets/menu-bars.svg?url";
+import menuClose from "../assets/menu-close.svg?url";
 
 interface Props extends WorkIndex {
   unavailable: boolean;
+  currentSlug?: string;
 }
-const { categories, unavailable } = Astro.props;
+const { categories, unavailable, currentSlug } = Astro.props;
 ---
-<MobileWorkIndex categories={categories} unavailable={unavailable} />
-<nav id="work-index" aria-label="Projects" class="fixed top-4 left-8 z-30 hidden max-h-[56dvh] w-[min(21vw,18rem)] overflow-y-auto overscroll-contain p-2 text-sm text-white lg:block">
-  {unavailable && <p>The project index is temporarily unavailable.</p>}
-  {categories.map((category) => (
-    <details name="project-category" data-work-category class="py-1">
-      <summary class="w-fit text-base font-medium wrap-anywhere focus-visible:outline-offset-2">{category.name}</summary>
-      <div data-fold-panel>
-        <WorkPostLinks posts={category.posts} idPrefix="work-" />
+<details id="mobile-work" class="relative z-40 size-16 lg:hidden">
+  <summary aria-controls="mobile-projects" class="work-toggle relative z-10 grid size-12 cursor-pointer place-items-center focus-visible:outline-offset-2">
+    <span class="sr-only">Work index</span>
+    <img src={menuBars} width="32" height="32" alt="" class="menu-bars" />
+  </summary>
+  <div class="sheet fixed inset-0 flex flex-col bg-white text-[#280a20]">
+    <img src={menuClose} width="24" height="24" alt="" class="menu-close" />
+    <nav id="mobile-projects" aria-label="Projects" class="space-y-7 overflow-y-auto overscroll-contain px-8 text-sm">
+      {unavailable && <p>The project index is temporarily unavailable.</p>}
+      <WorkCategories categories={categories} mobile currentSlug={currentSlug} />
+    </nav>
+    <a href="/resume" class="absolute px-3 font-medium underline-offset-2 hover:underline focus-visible:outline-offset-2">Resume</a>
+  </div>
+</details>
+<nav id="work-index" aria-label="Projects" class="-ml-4 hidden w-fit lg:block">
+  <details data-work-category>
+    <summary aria-controls="project-list" class="relative cursor-pointer list-none px-4 py-1.5 text-2xl leading-9 font-bold focus-visible:-outline-offset-4 [&::-webkit-details-marker]:hidden">
+      <span>Projects</span>
+    </summary>
+    <div data-fold-panel class="absolute inset-x-0 top-full bg-white">
+      <div id="project-list" class="grid max-h-[calc(100dvh-3rem)] grid-cols-3 gap-7 overflow-y-auto overscroll-contain border-b-2 border-ink px-8 pt-[2.0625rem] pb-[1.9375rem] text-sm text-ink">
+        {unavailable && <p class="col-span-full">The project index is temporarily unavailable.</p>}
+        <WorkCategories categories={categories} currentSlug={currentSlug} />
       </div>
-    </details>
-  ))}
+    </div>
+  </details>
 </nav>
 
 <style>
-  summary { list-style: none; }
-  summary::-webkit-details-marker { display: none; }
-  [data-fold-panel] { display: flow-root; }
+  #mobile-work:not([open]) .work-toggle { width: 100%; height: 100%; }
+  #mobile-work[open] .work-toggle {
+    position: fixed;
+    top: max(1.5rem, env(safe-area-inset-top));
+    left: max(1.5rem, env(safe-area-inset-left));
+  }
+  #mobile-work[open] .menu-bars { display: none; }
+  .menu-close {
+    position: absolute;
+    top: calc(max(1.5rem, env(safe-area-inset-top)) + .75rem);
+    left: calc(max(1.5rem, env(safe-area-inset-left)) + .75rem);
+  }
+  .sheet {
+    padding-top: calc(max(1.5rem, env(safe-area-inset-top)) + 3.25rem);
+    padding-bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 3.25rem);
+    clip-path: inset(0);
+  }
+  .sheet > a {
+    bottom: max(1.375rem, env(safe-area-inset-bottom));
+    right: max(1.75rem, env(safe-area-inset-right));
+    padding-block: .625rem;
+  }
+  /* The header anchors both the full-width panel and this diagonal hover path.
+     The positioned links and trigger remain above it. */
+  #work-index details[open]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(0 42%, 100% 100%, 0 100%);
+  }
+  @media (width < 64rem) {
+    :global(html:has(#mobile-work[open])) { overflow: hidden; }
+    :global(body:has(#mobile-work[open]) :is(main, [data-work-background])) { interactivity: inert; }
+  }
+  .work-toggle { list-style: none; }
+  .work-toggle::-webkit-details-marker { display: none; }
+  @media (forced-colors: active) {
+    #mobile-work .sheet { background: Canvas; color: CanvasText; }
+    #mobile-work img { background: white; forced-color-adjust: none; }
+  }
 </style>
 
 <script>
   import { animate } from "motion/mini";
+  import { initWorkRail } from "../scripts/work-index-rail";
 
-  const menu = document.querySelector<HTMLElement>("#work-index")!;
-  const categories = Array.from(menu.querySelectorAll<HTMLDetailsElement>("[data-work-category]"));
-  const hover = matchMedia("(hover: hover) and (pointer: fine)");
+  const menu = document.querySelector<HTMLDetailsElement>("#mobile-work")!;
+  const toggle = menu.querySelector("summary")!;
+  const sheet = menu.querySelector<HTMLElement>(".sheet")!;
+  const main = document.querySelector("main")!;
+  const background = [main, ...document.querySelectorAll<HTMLElement>("[data-work-background]")];
+  const desktop = matchMedia("(min-width: 64rem)");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const animations = new Map<HTMLDetailsElement, ReturnType<typeof animate>>();
-  let openedByHover: HTMLDetailsElement | undefined;
+  const rail = document.getElementById("work-index")!;
+  const revealRailLink = initWorkRail(rail, reduce);
+  let expanded = menu.open;
+  let transition: ReturnType<typeof animate> | undefined;
 
-  function expanded(details: HTMLDetailsElement) {
-    return details.querySelector("summary")!.getAttribute("aria-expanded") === "true";
+  function settle() {
+    transition?.cancel();
+    transition = undefined;
+    menu.open = expanded;
+    for (const element of background) element.inert = expanded;
+    sheet.style.removeProperty("clip-path");
+    menu.removeAttribute("data-transitioning");
   }
 
-  function reveal(details: HTMLDetailsElement, open: boolean, instant = false) {
-    const summary = details.querySelector("summary")!;
-    if (!instant && summary.getAttribute("aria-expanded") === String(open)) return;
-    const panel = details.querySelector<HTMLElement>(":scope > [data-fold-panel]")!;
-    const height = details.open ? panel.getBoundingClientRect().height : 0;
-    animations.get(details)?.stop();
-    animations.delete(details);
-    summary.setAttribute("aria-expanded", String(open));
-    panel.inert = !open;
-    function finish() {
-      details.open = open;
-      panel.style.removeProperty("height");
-      panel.style.removeProperty("overflow");
+  function show(open: boolean, instant = false) {
+    const wasOpen = expanded;
+    expanded = open;
+    toggle.setAttribute("aria-expanded", String(open));
+    sheet.inert = !open;
+    if (instant || reduce.matches || !sheet.animate) {
+      settle();
+      return;
     }
-    if (instant || reduce.matches || !panel.animate) { finish(); return; }
-
-    // Leave the native disclosure open during its exit. Reversals start at
-    // the current rendered height, including when the pointer crosses rows.
-    details.open = true;
-    panel.style.height = "auto";
-    const end = open ? panel.scrollHeight : 0;
-    panel.style.overflow = "hidden";
-    const animation = animate(panel, { height: [`${height}px`, `${end}px`] }, {
-      duration: open ? 0.22 : 0.14, ease: [0.2, 0.8, 0.25, 1],
-    });
-    animations.set(details, animation);
+    if (open === wasOpen) return;
+    if (transition) {
+      transition.speed *= -1;
+      return;
+    }
+    // Keep native details open until the exit finishes. Without JS it remains
+    // a working disclosure whose CSS poses match these two endpoints.
+    menu.open = true;
+    for (const element of background) element.inert = true;
+    menu.setAttribute("data-transitioning", "");
+    const clipPath = ["inset(0 0 100% 0)", "inset(0 0 0% 0)"];
+    const animation = animate(sheet, { clipPath: open ? clipPath : clipPath.reverse() },
+      { duration: 0.32, ease: [0.45, 0, 0.55, 1] });
+    transition = animation;
     void animation.finished.then(() => {
-      if (animations.get(details) !== animation) return;
-      animations.delete(details);
-      finish();
+      if (transition === animation) settle();
     });
   }
 
-  function choose(category: HTMLDetailsElement, open: boolean, instant = false) {
-    if (open) for (const other of categories) {
-      if (other !== category && expanded(other)) reveal(other, false, instant);
-    }
-    reveal(category, open, instant);
-  }
-  reduce.addEventListener("change", () => {
-    if (reduce.matches) for (const details of animations.keys()) reveal(details, expanded(details), true);
+  toggle.addEventListener("click", (event) => {
+    event.preventDefault();
+    show(!expanded);
+    toggle.focus({ preventScroll: true });
   });
-  for (const category of categories) {
-    // Native exclusive disclosure is the no-JS fallback. Motion controls when
-    // closing panels actually leave the layout after enhancement.
-    category.removeAttribute("name");
-    reveal(category, category.open, true);
-    category.addEventListener("pointerenter", (event) => {
-      if (!hover.matches || event.pointerType === "touch") return;
-      // Keep a keyboard user's active link visible if the pointer crosses the rail.
-      if (menu.querySelector("a:focus-visible")) return;
-      if (!expanded(category)) {
-        choose(category, true);
-        openedByHover = category;
-      }
-    });
-    category.querySelector("summary")!.addEventListener("click", (event) => {
-      // Clicking a transient hover disclosure pins it instead of immediately closing.
-      event.preventDefault();
-      if (!(event.detail && expanded(category) && openedByHover === category)) choose(category, !expanded(category));
-      openedByHover = undefined;
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !expanded) return;
+    show(false);
+    toggle.focus({ preventScroll: true });
+  });
+  desktop.addEventListener("change", () => { if (desktop.matches) show(false, true); });
+  reduce.addEventListener("change", () => { if (reduce.matches) settle(); });
+
+  for (const nav of [menu.querySelector("nav")!, rail]) {
+    nav.addEventListener("click", (event) => {
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (link) history.replaceState({ ...history.state, workLink: link.id.replace(/^mobile-/, "") }, "");
     });
   }
-  menu.addEventListener("pointerleave", () => {
-    if (openedByHover && !openedByHover.contains(document.activeElement)) {
-      reveal(openedByHover, false);
-      openedByHover = undefined;
-    }
-  });
-  menu.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    const active = categories.find(expanded);
-    if (active) {
-      reveal(active, false);
-      active.querySelector("summary")?.focus();
-    }
-  });
-  menu.addEventListener("click", (event) => {
-    const link = event.target instanceof Element ? event.target.closest("a") : null;
-    if (link) history.replaceState({ ...history.state, workLink: link.id }, "");
-  });
   function restore() {
-    if (!menu.getClientRects().length) return;
     const id = history.state?.workLink || location.hash.slice(1);
     if (typeof id !== "string" || !id.startsWith("work-")) return;
-    const link = document.getElementById(id);
-    const category = link?.closest<HTMLDetailsElement>("[data-work-category]");
-    if (!link || !category) return;
-    choose(category, true, true);
+    const useSheet = !desktop.matches;
+    const link = document.getElementById(useSheet ? `mobile-${id}` : id);
+    if (!(link instanceof HTMLAnchorElement)) return;
+    if (useSheet) show(true, true);
+    else revealRailLink(link);
     link.focus();
   }
   window.addEventListener("pageshow", restore);
+  show(menu.open, true);
   restore();
 </script>

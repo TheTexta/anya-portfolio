@@ -43,14 +43,36 @@ test.beforeEach(async ({ context, request }) => {
   await request.post(`${backend}/__reset`, { data: {} });
 });
 
-test("the public paragraph and keyboard previews are preserved", async ({ page }) => {
+test("the public paragraph links directly to work without hover or focus previews", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("main > p")).toHaveText("A young media strategist fascinated by what makes audiences watch, click, and act. TVM President. Post-Credits Editor-in-Chief. MWS Social media manager.", { useInnerText: true });
+  await expect(page.locator(".biography")).toHaveText("A young media strategist fascinated by what makes audiences watch, click, and act. TVM President. Post-Credits Editor-in-Chief. MWS Social media manager.", { useInnerText: true });
   const link = page.getByRole("link", { name: "TVM President.", exact: true });
+  await link.hover();
   await link.focus();
-  await expect(page.getByRole("tooltip").first()).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("tooltip").first()).toBeHidden();
+  await expect(page.locator(".biography [role=tooltip], .biography img")).toHaveCount(0);
+  await expect(link).toHaveAttribute("href", "/work/broadcast");
+  await link.press("Enter");
+  await expect(page).toHaveURL(/\/work\/broadcast$/);
+});
+
+test("a biography phrase can point to a specific published project and survives withdrawal", async ({page, request}) => {
+  await signIn(page);
+  await page.getByRole("button", {name:"TVM President."}).click();
+  const project = page.getByLabel("Published project", {exact:true});
+  await expect(project).toHaveValue("auto");
+  await project.selectOption("/work/screen-test");
+  await page.getByRole("button", {name:"Publish changes"}).click();
+  await expect(page.locator("#editor-status")).toContainText("Published.");
+  await page.goto("/");
+  const link = page.getByRole("link", {name:"TVM President."});
+  await expect(link).toHaveAttribute("href", "/work/screen-test");
+  await request.post(`${backend}/__state`, {data:{withdrawn:["screen-test"]}});
+  await page.reload();
+  await expect(link).toHaveCount(0);
+  await expect(page.locator(".biography")).toContainText("TVM President.");
+  await request.post(`${backend}/__state`, {data:{withdrawn:[]}});
+  await page.reload();
+  await expect(link).toHaveAttribute("href", "/work/screen-test");
 });
 
 test("anonymous access and cross-origin writes are denied; other site accounts get no access", async ({ page, request }) => {
@@ -85,16 +107,70 @@ test("edit, select words, link, preview, publish, and sign out", async ({ page }
   await expect(page.getByRole("button", { name: "Publish changes" })).toBeDisabled();
   const publicPage = await page.context().newPage();
   await publicPage.goto("/");
-  await expect(publicPage.locator("main > p")).toHaveText("Anya makes films. See TVM.", { useInnerText: true });
+  await expect(publicPage.locator(".biography")).toHaveText("Anya makes films. See TVM.", { useInnerText: true });
   await expect(publicPage.getByRole("link", { name: "TVM", exact: true })).toHaveAttribute("href", "https://www.tvmtelevision.com/");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Edit Anya’s portfolio" })).toBeVisible();
+});
+
+test("case study slots share the homepage revision and follow published projects", async ({page, request}) => {
+  const state = (data: object) => request.post(`${backend}/__state`, {data});
+  await signIn(page);
+  const first = page.getByLabel("Featured project 1");
+  const second = page.getByLabel("Featured project 2");
+  const publish = page.getByRole("button", {name:"Publish changes"});
+  await expect(first).toHaveValue("broadcast");
+  await first.selectOption("screen-test");
+  await expect(page.locator("#case-study-status")).toContainText("different project");
+  await expect(publish).toBeDisabled();
+  await second.selectOption("");
+  await page.getByLabel("Tab label 1").fill("Film");
+  await page.getByRole("textbox", {name:"Portfolio paragraph"}).fill("Anya makes films.");
+  await publish.click();
+  await expect(page.locator("#editor-status")).toContainText("Published.");
+  await page.reload();
+  await expect(first).toHaveValue("screen-test");
+  await expect(second).toHaveValue("");
+  await expect(page.getByLabel("Tab label 1")).toHaveValue("Film");
+  await expect(publish).toBeDisabled();
+
+  await second.selectOption("broadcast");
+  await state({withdrawn:["broadcast"]});
+  await publish.click();
+  await expect(page.locator("#editor-status")).toContainText("no longer published");
+  await expect(second).toHaveValue("broadcast");
+  await second.selectOption("");
+  await page.goto("/");
+  await expect(page.locator(".biography")).toHaveText("Anya makes films.");
+  const studies = page.getByRole("navigation", {name:"Case study category"});
+  await expect(studies.getByRole("link")).toHaveCount(2);
+  await expect(page.getByRole("article", {name:"Film"})).toContainText("Read the credits.");
+  await state({publishedTitle:"Revised film"});
+  await page.reload();
+  await page.getByRole("link", {name:"Read more about Revised film"}).click();
+  await expect(page).toHaveURL(/\/work\/screen-test$/);
+  await expect(page.getByRole("heading", {level:1})).toHaveText("Revised film");
+
+  await state({withdrawn:["screen-test"]});
+  await page.goto("/");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(studies).toBeHidden();
+  await page.goto("/admin");
+  await expect(first.locator("option:checked")).toHaveText("Unpublished: screen-test");
+  await state({withdrawn:["screen-test", "audience-stories"]});
+  await page.goto("/");
+  await expect(page.locator("#case-studies")).toHaveCount(0);
+  await state({withdrawn:[]});
+  await page.reload();
+  await expect(studies.getByRole("link", {name:"Film"})).toBeVisible();
+  await request.post(`${backend}/__reset`, {data:{}});
 });
 
 test("failed saves and conflicts leave local edits intact", async ({ page, request }) => {
   await signIn(page);
   await page.getByRole("button", { name: "TVM President.", exact: true }).click();
   await page.getByLabel("Preview description", { exact: true }).fill("An unsaved description.");
+  await page.getByLabel("Tab label 1").fill("Unsaved label");
   await request.post(`${backend}/__state`, { data: { failPublish: true } });
   await page.getByRole("button", { name: "Publish changes" }).click();
   await expect(page.locator("#editor-status")).toContainText("could not be published");
@@ -102,6 +178,7 @@ test("failed saves and conflicts leave local edits intact", async ({ page, reque
   await request.post(`${backend}/__state`, { data: { failPublish: false, bumpRevision: true } });
   await page.getByRole("button", { name: "Publish changes" }).click();
   await expect(page.locator("#editor-status")).toContainText("another tab");
+  await expect(page.getByLabel("Tab label 1")).toHaveValue("Unsaved label");
   await expect(page.getByLabel("Preview description", { exact: true })).toHaveValue("An unsaved description.");
 });
 
@@ -140,7 +217,7 @@ test("unlink and undo work; editor is usable at desktop and phone widths", async
   await mkdir(".impeccable/review", { recursive: true });
   await page.screenshot({ path: ".impeccable/review/admin-desktop.png", fullPage: true, style: "astro-dev-toolbar { display: none !important; }" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByLabel("Destination", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Published project", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: ".impeccable/review/admin-mobile.png", fullPage: true, style: "astro-dev-toolbar { display: none !important; }" });
 });

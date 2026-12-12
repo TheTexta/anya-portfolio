@@ -29,7 +29,7 @@ test("local published Works are opt-in, anonymous, published-only and gated out 
       response.end(JSON.stringify(url.searchParams.has("id") ? DEFAULT_CATEGORIES[0] : DEFAULT_CATEGORIES));
     } else if (url.pathname === "/rest/v1/anya_work_published_posts") {
       const slug = url.searchParams.get("slug");
-      response.end(JSON.stringify(!slug || slug === `eq.${post.slug}` ? [post] : []));
+      response.end(JSON.stringify(!slug || slug === `eq.${post.slug}` || slug === `in.(${post.slug})` ? [post] : []));
     } else {
       response.writeHead(404).end("{}");
     }
@@ -67,6 +67,9 @@ test("local published Works are opt-in, anonymous, published-only and gated out 
         const published = await read("/work/published-film", { headers: { Cookie: "session=must-not-be-forwarded" } });
         if (development) {
           assert.match(home, /href="\/work\/published-film/);
+          assert.match(home, /Read more/);
+          assert.ok(home.includes(`src="https://anya-portfolio-liard.vercel.app/api/publishing/images/${imageId}"`));
+          assert.doesNotMatch(home, /untrusted\.example|index\.m3u8/);
           assert.equal(published.status, 200);
           const html = await published.text();
           assert.match(html, new RegExp(`src="https://anya-portfolio-liard.vercel.app/api/publishing/images/${imageId}"`));

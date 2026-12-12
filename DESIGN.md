@@ -1,39 +1,33 @@
 ---
 name: Anya Kasuri
-description: An Instrument Serif Italic name woven into marbled ink, with an upright white Instrument Serif introduction.
+description: A marbled Gilda Display wordmark behind white Source Serif 4 prose, framed by Inter navigation.
 colors:
+  ink: "#04000f"
+  mobile-ink: "#04010a"
   black: "#000000"
   white: "#ffffff"
   plum: "#280a20"
 typography:
   name:
-    fontFamily: '"Instrument Serif", serif'
-    fontStyle: italic
-    fontWeight: 400
-  introduction:
-    fontFamily: '"Instrument Serif", serif'
-    fontStyle: normal
-    fontSize: "1.25rem"
-    fontWeight: 400
-    lineHeight: 1.625
-  introduction-sm:
-    fontFamily: '"Instrument Serif", serif'
-    fontStyle: normal
+    fontFamily: '"Inter Variable", sans-serif'
     fontSize: "1.5rem"
-    fontWeight: 400
-    lineHeight: 1.625
-  preview:
-    fontFamily: '"Instrument Serif", serif'
+    fontWeight: 700
+  name-sm:
+    fontFamily: '"Inter Variable", sans-serif'
+    fontSize: "1.5625rem"
+    fontWeight: 700
+  introduction:
+    fontFamily: '"Source Serif 4 Variable", serif'
     fontStyle: normal
-    fontSize: "0.875rem"
+    fontSize: "4rem"
     fontWeight: 400
-    lineHeight: 1.5
-  preview-title:
-    fontFamily: '"Instrument Serif", serif'
+    lineHeight: 1
+  introduction-sm:
+    fontFamily: '"Source Serif 4 Variable", serif'
     fontStyle: normal
-    fontSize: "0.875rem"
+    fontSize: "2.25rem"
     fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1
   form-value:
     fontFamily: '"Inter Variable", sans-serif'
     fontSize: "1rem"
@@ -43,7 +37,13 @@ typography:
     fontSize: "1.125rem"
     fontWeight: 400
     lineHeight: 1.7
+  player-time:
+    fontFamily: '"Inter Variable", sans-serif'
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.5
 rounded:
+  artwork: "1rem"
   square: "0px"
   menu-stroke: "1px"
 spacing:
@@ -52,21 +52,13 @@ spacing:
   "4": "1rem"
   "6": "1.5rem"
   "16": "4rem"
-components:
-  preview-card:
-    backgroundColor: "{colors.plum}"
-    textColor: "{colors.white}"
-    typography: "{typography.preview}"
-    rounded: "{rounded.square}"
-    padding: "{spacing.4}"
-    width: "18rem"
 ---
 
 # Design System: Anya Kasuri
 
 ## Overview
 
-The homepage places a white biography above Anya's name set into the folded-stripes artwork. Project and organisation links reveal compact, factual previews.
+The homepage pairs a white biography with Anya's name set into the marbled artwork. Underlined phrases link directly to her published work.
 
 ## Colors
 
@@ -78,39 +70,39 @@ The homepage defaults to the pearlescent marbling (D), also available at `/?vari
 
 On D, text has no shadow, including the menu and résumé link.
 
-The biography, links, preview borders and focus outlines are white. The shader computes pink, scarlet and violet stripes on a warped sheet, using the print as a visual reference. The inks drift independently and fade into a red midtone where the fold compresses. Inside the name the same ink proportions map to a palette negative (pink → violet, scarlet → pink, violet → scarlet), preserving fine transitions. A translucent violet stripe crosses the letters. The pointer shift tapers to zero at its radius. Reduced motion and browsers without WebGL show stills rendered from the same shader. Previews use opaque plum.
+The biography, links and focus outlines are white. The shader computes pink, scarlet and violet stripes on a warped sheet, using the print as a visual reference. The inks drift independently and fade into a red midtone where the fold compresses. Inside the name the same ink proportions map to a palette negative (pink → violet, scarlet → pink, violet → scarlet), preserving fine transitions. A translucent violet stripe crosses the letters. Only the exposed artwork reacts to the pointer. Reduced motion and browsers without WebGL show stills rendered from the same shader.
 
 ## Typography
 
-The biography, inline links and all preview text use locally bundled upright Instrument Serif at weight 400 across all homepage variants. Only the artwork H1 is explicitly Instrument Serif Italic 400; the shader waits for that face and uses the H1's computed font and DOM baseline for matching glyph metrics. Both normal and italic Latin font files are self-hosted. The project index and résumé link keep Inter Variable. The introduction uses `text-xl leading-relaxed`; preview text and titles use `text-sm leading-normal` (14px/21px) at weight 400.
+Source Serif 4 at weight 400 uses its optical-size axis for the justified biography (64/64 desktop, 36/36 mobile) and case descriptions (20/20). The desktop artwork uses the supplied Gilda Display SVG for both the live ink mask and the fallback. Inter Bold sets the header H1, desktop navigation, tabs and footer at 24px (25px for the mobile name), and the case titles and Seeking Work at 40px. The Projects menu uses Inter Medium 16px headings and 14px details.
 
 ## Layout
 
-The white biography and the non-selectable name share the viewport centre. The name stays fixed inside the artwork; the biography paints in front and can scroll when it is longer than the screen. The biography has 24px mobile gutters, a 70vw measure from 640px, and a 40vw measure from 1024px.
+The homepage opens with the print filling the viewport behind the sticky navigation and centred biography. The large desktop wordmark starts optically centred and keeps its size and position relative to the document top. It scrolls up one pixel per pixel scrolled, alongside the biography. Only the marbling trails the text as the print pulls back to 16px gutters and rounded bottom corners. Its curls respond directly to scroll position, reversing on the way back up.
 
-The desktop project index sits in the left gutter. Hover, tap or keyboard activation reveals indented titles without arrows or underlines; Motion opens each disclosure over 220 ms and closes it in 140 ms. Below 64rem, the upper-left hamburger opens a full-screen index over the current folded artwork. A 7px backdrop blur softens the folds, 1.2× brightness lifts the exposure, and a static grain tile blends in screen mode. The wipe travels down over 320 ms, revealing stationary white headings, titles and the bottom-right `Resume` link, as the white outer bars meet in an X and the middle bar shrinks to a centred dot. Every category is expanded. Closing reverses the wipe; reduced motion changes state immediately. On desktop `Resume` stays visible. Returning to the index restores the selected title.
+The shared header has no bottom stroke. Over the homepage print, native lettering and the 2px underline sample the same palette-negative image under translucent white ink. The lettering, underline and menu bars turn dark at the edge of the white paper as the print recedes. The desktop Projects wipe continues through the header on close, stopping at the current scroll edge. On mobile the close icon travels with the sheet, revealing the menu bars and name underneath.
 
-Each `/work/` page uses a white reading surface, Inter text, and media at its natural proportions. Its header has the same hamburger at left at every width, the italic serif `Anya Kasuri` home link at the true viewport centre, and the sole H1 at right in Inter. Equal flexible side columns keep the name centred independently of the title; long titles wrap within the right column rather than colliding with the name. The body begins 32px below the header (48px from 640px). The reused full-screen sheet is white with plum text on entries, with the same wipe and X animation. Categories appear only in the grouped project sheet, and the current project link is underlined, medium-weight and marked `aria-current="page"`. Escape closes the sheet and restores trigger focus; Back restores the previously selected project in the sheet. Native disclosure and real project links remain usable without JavaScript.
+Reduced motion and no JavaScript use the framed composition from the start. At 1440px, the 1408 × 868px print sits 16px below the 48px header. The desktop footer is also 48px tall. The biography spans the inner ten of twelve columns, centred over the 1144px wordmark. Contact and Resume align in the last column. Below 64rem the header is 64px tall. At 390px the framed print measures 358 × 630px; the biography starts 32px below its top edge with no wordmark. Longer biographies expand the print.
 
-C/D positions, widths and strengths vary once per document; navigation within the index and resizing keep the composition stable. A keeps its fixed composition. The artwork holds its current frame during the mobile menu wipe and resumes from the same phase when the wipe settles. Reduced motion renders a static seeded frame. Without WebGL, both the poster and the name fill use the same per-load crop (fixed for A).
+The 2px ink underline rests under Anya Kasuri at y=35px on desktop and y=44px on mobile. It leaves 2px of clear space around intersecting descenders, including the “y” in Anya and the “j” in Projects, on both paper and marbling. Desktop labels stay fixed on hover and keyboard focus. The underline moves horizontally, 2px below the baseline, staying under Projects as the pointer travels into the menu. Desktop Projects opens a full-width white dropdown on hover, click or keyboard activation. Three columns with 32px outer padding and 28px gaps group the published titles. Titles are indented 16px and underlined on hover and keyboard focus. The mobile menu opens a white full-screen sheet with plum type, underlined titles, the supplied close icon and `Resume` at bottom right. Closing reverses the wipe; reduced motion switches immediately. Returning restores the selected title.
 
-## Elevation & Depth
+The desktop case-study links span the content width with 16px gaps. Their white row sticks directly below the 48px site header until the end of the case studies. The selection follows the study with the most space visible below both headers. Clicking a label or using the arrow keys scrolls its study into place. Inactive links gain a 2px inside stroke on hover with the same 16px corners as the selected fill. The fill and the navigation underline share a Motion spring (stiffness 490, damping 39). The moving fill inverts the labels it passes over.
 
-Preview overlays use `z-10`, an opaque surface, and a border, with no shadow or animated transition.
+All featured studies stack in editorial order. On desktop, each title and media start together. Copy spans four columns, media eight, with a 16px gutter and 32px bottom padding. On phones the still comes first, with 32px between the still and title. Studies have a minimum height of 638px. Justified 20/20 Source Serif 4 fills the space below the title; long text ends with an ellipsis above a separate bottom-right Read more row in 16/20 medium Inter. A single study needs no selector. Desktop adds a centred Seeking Work section and a ruled credit/Resume footer. The artwork, selected link and film stills have 16px corners.
 
-## Shapes
+On first entering the viewport after the first study, the desktop title types in within 170ms and the description’s words gather and settle in four overlapping groups. The film slides over its own poster in 620ms inside a stationary 16px rounded mask. Visible previews play muted. Each has a 48px play/pause control at bottom left, with its 24px glyph centred 24px from each edge. Reduced motion uses immediate scrolling and selection, with stills instead of autoplay.
 
-Preview cards are square with a 1px white border. Images use `object-contain`, retaining their full composition rather than cropping.
+`SiteHeader.astro` supplies the same responsive header on the homepage and every `/work/` page. The homepage name is the H1. On project pages the name links home, the article title is a screen-reader-only H1 and the current project link has `aria-current="page"` in both menus. The reading surface is white with Inter text and media at natural proportions. Content begins 32px below the header (48px from 640px, 68px from 1024px). Escape closes the menu and restores trigger focus; Back restores the previously selected project. Native disclosure and real links remain usable without JavaScript.
 
-## Components
+The [film player](docs/film-player.md) uses 24px glyphs and centred 14/21 Inter time figures below the picture. The 48px control row splits into two 44px rows on narrow players, placing the timeline below the buttons.
 
-`PreviewLink.astro` renders a normal external anchor, not a button or modal. Its persistent dotted underline uses `underline decoration-dotted decoration-1 underline-offset-4`. Keyboard focus adds a 1px outline in the current text colour with a 4px offset.
+The shared mobile sheet centres the close control at (48px, 48px). Headings start at (32px, 76px) with 28px between groups and 16px indents for project links. The sheet respects larger device safe-area insets.
 
-The initially invisible `role="tooltip"` wrapper becomes visible through `data-open`. Its card uses the frontmatter's preview-card tokens, with `max-w-[calc(100vw-3rem)]`. Bundled TVM and Post-Credits images are converted by Astro to WebP at width 512. CMS uploads use validated R2 WebP images; their displayed boxes retain `mb-3 h-40 w-full object-contain` (12px bottom gap, 160px height). Links without an image use text-only cards. Each card contains a regular-weight title and an optional descriptive sentence separated by `mt-1` (4px). The anchor's `aria-describedby` references the sentence only when present.
+C/D positions, widths and strengths vary once per document; navigation within the index and resizing keep the composition stable. A keeps its fixed composition. The artwork pauses off screen and while the mobile menu is open. Reduced motion renders a static seeded frame. Without WebGL, both the poster and the name fill use the same centred cover crop.
 
-The wrapper is viewport-bottom-fixed by default (`fixed bottom-6 left-1/2 -translate-x-1/2 pb-3`): 24px bottom offset plus 12px transparent bottom padding. Only **width ≥1024px AND height ≥700px** switches it to `absolute bottom-full` above its relative link wrapper; horizontal centring is retained. Opening measures the card; if it would cross a 16px viewport gutter, `data-detached` keeps the fixed placement instead, so links near the top of the longer paragraph remain usable.
+## Biography links
 
-Non-touch pointer entry opens one preview unless keyboard-visible focus is active. Focus entering a link opens its preview and closes others; leaving its wrapper closes it. Pointer movement retains an unfocused preview inside the axis-aligned safe corridor spanning the link and tooltip rectangles, including their gap; leaving it closes the preview without a timer. A focused preview remains open during pointer movement. Escape closes all previews. Touch pointer events do not open or dismiss previews; normal link navigation is preserved.
+`PortfolioParagraph.astro` renders ordinary anchors with persistent dotted underlines that scale with the type. Hovering leaves the text unchanged. Keyboard focus adds a 1px outline in the current text colour with a 4px offset. Unavailable work appears as plain text.
 
 ## Administration
 
@@ -120,4 +112,4 @@ The shared admin header has two destinations: Homepage and Blog posts. Homepage 
 
 The editor stacks paragraph and selected-link details on phones, becoming a wider paragraph column and a narrower details column at `lg`. Page headings use `text-2xl font-medium`, section headings `text-lg font-medium`, labels/help/actions `text-sm`, and form values `text-base`. Primary buttons and fields use `min-h-11` (44px), square 1px borders, and visible black focus outlines. Inline preview phrases keep their natural text line boxes rather than becoming large controls.
 
-The black-filled Publish action is the primary control; secondary controls invert black/white on hover. Disabled controls use reduced opacity and disabled cursors. Status text names loading, unpublished edits, validation, upload, publishing, conflict, and success states without relying on colour. Selected-link previews retain the public card's image-fit, title weight, and descriptive spacing. There are no added shadows, gradients, icons, or decorative motion. The new surface reuses existing colour/font/shape tokens; the public composition remains unchanged.
+The black-filled Publish action is the primary control; secondary controls invert black/white on hover. Disabled controls use reduced opacity and disabled cursors. Status text names loading, unpublished edits, validation, upload, publishing, conflict, and success states without relying on colour. The link destination selector groups published projects by category. Saved preview details appear only in the editor.

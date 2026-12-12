@@ -8,6 +8,7 @@ import { parseDocument, type PortfolioLink, type PortfolioRecord } from "../lib/
 
 interface InitialData {
   record: PortfolioRecord;
+  automatic: { id: string; href: string; project?: string }[];
   canUpload: boolean;
   bundled: Record<string, string>;
   uploaded: Record<string, string>;
@@ -25,6 +26,10 @@ function initialize() {
   const status = get("editor-status");
   const form = get<HTMLFormElement>("link-form");
   const fields = get<HTMLFieldSetElement>("link-fields");
+  const project = document.querySelector<HTMLSelectElement>("#link-project");
+  const destination = get<HTMLInputElement>("link-href");
+  const studyFields = document.querySelector<HTMLFieldSetElement>("#case-study-fields");
+  const studySlots = [...document.querySelectorAll<HTMLElement>("[data-study-slot]")];
   const imageChoice = get<HTMLSelectElement>("link-image");
   const imageUpload = get<HTMLInputElement>("image-upload");
   const uploadStatus = get("upload-status");
@@ -66,7 +71,14 @@ function initialize() {
     },
   });
 
-  function currentDocument() { return fromEditorDocument(view.state.doc); }
+  function currentDocument() {
+    const doc = fromEditorDocument(view.state.doc);
+    doc.caseStudies = studyFields ? studySlots.map(slot => ({
+      label: slot.querySelector("input")!.value,
+      slug: slot.querySelector("select")!.value || null,
+    })) : data.record.document.caseStudies;
+    return doc;
+  }
   saved = JSON.stringify(currentDocument());
   function dirty() { return JSON.stringify(currentDocument()) !== saved || uploading; }
 
@@ -94,7 +106,7 @@ function initialize() {
     });
     if (from < 0) return;
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, to)));
-    if (focusField) get<HTMLInputElement>("link-href").focus();
+    if (focusField) (project ?? destination).focus();
     else if (!preview) view.focus();
   }
 
@@ -128,6 +140,18 @@ function initialize() {
     get("link-empty").hidden = Boolean(link);
     get("selected-preview").hidden = !link;
     if (link) {
+      if (project && (forceFields || document.activeElement !== destination)) {
+        const original = data.automatic.find(item => item.id === link.id);
+        const auto = project.querySelector<HTMLOptionElement>('option[value="auto"]')!;
+        auto.hidden = !original;
+        const latest = original?.project && Array.from(project.options).find(option => option.value === original.project);
+        auto.textContent = latest ? `Newest: ${latest.text}` : "No project published yet";
+        project.value = original?.href === link.href ? "auto"
+          : link.href.startsWith(`${location.origin}/work/`) ? link.href.slice(location.origin.length) : "";
+        if (project.selectedIndex < 0) project.value = "";
+        get("link-auto").hidden = project.value !== "auto";
+        destination.parentElement!.hidden = Boolean(project.value);
+      }
       get("linked-words").textContent = doc.segments.filter((segment) => segment.linkId === link.id).map((segment) => segment.text).join(" … ");
       get("selected-title").textContent = link.title || "Preview title";
       get("selected-summary").textContent = link.summary;
@@ -145,13 +169,15 @@ function initialize() {
     get<HTMLButtonElement>("undo").disabled = busy || uploading || !undo(view.state);
     get<HTMLButtonElement>("redo").disabled = busy || uploading || !redo(view.state);
     fields.disabled = busy || uploading;
+    if (studyFields) studyFields.disabled = busy;
     imageUpload.disabled = busy || uploading || !data.canUpload;
     let valid = true;
     let validation = "";
     try { parseDocument(doc); } catch (error) { valid = false; validation = (error as Error).message; }
     publish.disabled = busy || uploading || !valid || !dirty();
     publish.textContent = busy ? "Publishing…" : "Publish changes";
-    status.textContent = busy ? "Publishing your paragraph and previews…" : uploading ? "Uploading image. Your current portfolio has not changed."
+    if (studyFields) get("case-study-status").textContent = validation || (dirty() ? "Unpublished changes." : "");
+    status.textContent = busy ? "Publishing your homepage…" : uploading ? "Uploading image. Your current portfolio has not changed."
       : !valid ? validation : dirty() ? "Unpublished changes. Preview them, then publish when you’re ready." : lastMessage;
     const list = JSON.stringify(doc.segments.map((segment) => [segment.text, segment.linkId]));
     if (list !== lastList || forceFields) {
@@ -192,7 +218,7 @@ function initialize() {
     const details: PortfolioLink = { id, href: "", title: view.state.doc.textBetween(from, to).slice(0, 160), summary: "", image: null, imageAlt: "" };
     lastAction = "text";
     view.dispatch(closeHistory(view.state.tr.addMark(from, to, paragraphSchema.mark("link", { id, details }))));
-    get<HTMLInputElement>("link-href").focus();
+    (project ?? destination).focus();
   });
   remove.addEventListener("click", () => {
     if (!activeId || busy || uploading) return;
@@ -205,6 +231,16 @@ function initialize() {
   });
   get("undo").addEventListener("click", () => { undo(view.state, view.dispatch); view.focus(); });
   get("redo").addEventListener("click", () => { redo(view.state, view.dispatch); view.focus(); });
+  studyFields?.addEventListener("input", () => refresh());
+  project?.addEventListener("change", () => {
+    if (!activeId) return;
+    const link = currentDocument().links.find(link => link.id === activeId)!;
+    const href = project.value === "auto" ? data.automatic.find(item => item.id === activeId)!.href
+      : project.value ? new URL(project.value, location.origin).href : "";
+    updateLink({ ...link, href }, `project:${activeId}`);
+    destination.value = href;
+    if (!href) destination.focus();
+  });
   form.addEventListener("submit", (event) => event.preventDefault());
   form.addEventListener("input", (event) => {
     const input = event.target as HTMLInputElement;

@@ -10,16 +10,21 @@ test.beforeEach(async ({ context, request }) => {
 });
 
 async function checkHeader(page: Page, title: string) {
-  const header = page.locator(".entry-header");
-  await expect(page.getByRole("heading", {level:1})).toHaveText(title);
-  await expect(page.locator("main")).not.toContainText(title);
+  const header = page.getByRole("banner");
+  const {width} = page.viewportSize()!;
+  const desktop = width >= 1024;
+  await expect(page.getByRole("main").getByRole("heading", {level:1})).toHaveText(title);
+  await expect(header.getByRole("heading", {level:1})).toHaveCount(0);
+  await expect(header).toHaveCSS("height", desktop ? "48px" : "64px");
+  await expect(header.locator(".nav-underline")).toHaveCSS("height", "2px");
+  await expect(header.locator(".nav-underline")).toHaveCSS("top", desktop ? "35px" : "44px");
+  await expect(header.getByRole("link", {name:"Contact"})).toHaveCount(desktop ? 1 : 0);
   const name = header.getByRole("link", {name:"Anya Kasuri", exact:true});
   await expect(name).toHaveAttribute("href", "/");
+  await expect(name).toHaveCSS("font-weight", "700");
   const box = (await name.boundingBox())!;
-  expect(box.x + box.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
-  const heading = (await header.locator("h1").boundingBox())!;
-  expect(heading.x).toBeGreaterThanOrEqual(box.x + box.width);
-  expect(heading.x + heading.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  if (desktop) expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
+  else expect(box.x + box.width).toBeCloseTo(width - 16, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
@@ -29,8 +34,9 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}, {wid
     await page.goto("/work/screen-test");
     await checkHeader(page, "Screen test");
     await page.screenshot({path:testInfo.outputPath("entry-header.png")});
-    const toggle = page.locator("#mobile-work summary");
-    const menu = page.getByRole("navigation", {name:"Projects", exact:true});
+    const desktop = viewport.width >= 1024;
+    const toggle = page.locator(desktop ? "#work-index summary" : "#mobile-work summary");
+    const menu = page.locator(desktop ? "#project-list" : "#mobile-projects");
     await expect(toggle).toBeVisible();
     await expect(menu).toBeHidden();
     await toggle.focus();
@@ -42,9 +48,17 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}, {wid
     await expect(current).toHaveAttribute("aria-current", "page");
     await expect(next).not.toHaveAttribute("aria-current", "page");
     await expect(page.locator("#mobile-work")).not.toHaveAttribute("data-transitioning", "");
+    if (desktop) {
+      expect(await menu.boundingBox()).toMatchObject({x:0, y:48, width:viewport.width});
+      expect(await menu.getByRole("heading").last().boundingBox()).toMatchObject({x:968, y:81});
+    } else {
+      expect(await toggle.boundingBox()).toMatchObject({x:24, y:24, width:48, height:48});
+      expect(await menu.getByRole("heading").first().boundingBox()).toMatchObject({x:32, y:76});
+      expect(await current.boundingBox()).toMatchObject({x:48, y:108});
+    }
     await page.screenshot({path:testInfo.outputPath("project-sheet.png")});
-    await expect(page.locator("main")).toHaveJSProperty("inert", true);
-    await expect(page.locator('.entry-header > a')).toHaveJSProperty("inert", true);
+    await expect(page.locator("main")).toHaveJSProperty("inert", !desktop);
+    await expect(page.locator('header a[href="/"]')).toHaveJSProperty("inert", !desktop);
     await page.keyboard.press("Tab");
     await expect(current).toBeFocused();
     await page.keyboard.press("Escape");
@@ -56,7 +70,6 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}, {wid
     await next.click();
     await expect(page).toHaveURL(/\/work\/audience-stories$/);
     await checkHeader(page, longTitle);
-    if (viewport.width < 640) expect((await page.locator(".entry-header h1").boundingBox())!.height).toBeGreaterThan(40);
     await page.screenshot({path:testInfo.outputPath("long-title.png")});
     await toggle.click();
     await expect(menu.getByRole("link", {name:longTitle, exact:true})).toHaveAttribute("aria-current", "page");
@@ -71,26 +84,22 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}, {wid
   });
 }
 
-test("entry disclosure reuses the reduced-motion X at every width", async ({page}) => {
+test("project pages switch between the shared mobile sheet and desktop dropdown without leaving content inert", async ({page}) => {
   await page.emulateMedia({reducedMotion:"reduce"});
+  await page.setViewportSize({width:390, height:844});
   await page.goto("/work/screen-test");
   const toggle = page.locator("#mobile-work summary");
   await toggle.click();
-  await expect(page.locator("#mobile-work")).toHaveAttribute("open", "");
-  expect(await toggle.evaluate(summary => {
-    const bars = [...summary.querySelectorAll<HTMLElement>(".bars > span")];
-    return {
-      angles: bars.map(bar => { const m = new DOMMatrix(getComputedStyle(bar).transform); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI); }),
-      dotClip: getComputedStyle(bars[1]!).clipPath,
-      animations: summary.parentElement!.getAnimations({subtree:true}).length,
-    };
-  })).toEqual({angles:[45, 0, -45], dotClip:"inset(0px 11px round 1px)", animations:0});
-  await page.setViewportSize({width:390, height:844});
-  await expect(page.locator("#mobile-work")).toHaveAttribute("open", "");
+  await expect(page.locator("#mobile-work .sheet .menu-close")).toBeVisible();
+  await expect(page.locator("main")).toHaveJSProperty("inert", true);
   await page.setViewportSize({width:1440, height:1000});
-  await expect(page.locator("#mobile-work")).toHaveAttribute("open", "");
-  await page.keyboard.press("Escape");
-  await expect(toggle).toBeFocused();
+  await expect(page.locator("#mobile-work")).not.toHaveAttribute("open", "");
+  await expect(page.locator("main")).toHaveJSProperty("inert", false);
+  await page.locator("#work-index summary").hover();
+  await expect(page.locator('#project-list [aria-current="page"]')).toHaveText("Screen test");
+  await page.setViewportSize({width:390, height:844});
+  await expect(page.locator("#work-index summary")).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle.locator(".menu-bars")).toBeVisible();
 });
 
 test("a broken project index does not take down a published entry or change a 404", async ({page, request}) => {
@@ -99,8 +108,8 @@ test("a broken project index does not take down a published entry or change a 40
     const valid = await page.goto("/work/screen-test");
     expect(valid?.status()).toBe(200);
     await checkHeader(page, "Screen test");
-    await page.locator("#mobile-work summary").click();
-    await expect(page.getByText("The project index is temporarily unavailable.", {exact:true})).toBeVisible();
+    await page.locator("#work-index summary").click();
+    await expect(page.locator("#project-list")).toHaveText("The project index is temporarily unavailable.");
     await page.keyboard.press("Escape");
     const missing = await page.goto("/work/unpublished-film");
     expect(missing?.status()).toBe(404);
@@ -115,7 +124,7 @@ for (const width of [1440, 390]) {
     const page = await browser.newPage({baseURL, javaScriptEnabled:false, viewport:{width, height:900}});
     try {
       await page.goto("/work/screen-test");
-      const toggle = page.locator("#mobile-work summary");
+      const toggle = page.locator(width >= 1024 ? "#work-index summary" : "#mobile-work summary");
       await toggle.click();
       const menu = page.getByRole("navigation", {name:"Projects", exact:true});
       await expect(menu.getByRole("link", {name:"Screen test", exact:true})).toHaveAttribute("aria-current", "page");

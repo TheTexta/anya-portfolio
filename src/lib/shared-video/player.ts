@@ -35,7 +35,7 @@ function paint(button: HTMLButtonElement, label: string, icon: keyof typeof icon
   if (button.getAttribute("aria-label") === label) return;
   button.setAttribute("aria-label", label);
   button.title = label;
-  button.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter">${icons[icon]}</svg>`;
+  button.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.125" stroke-linejoin="miter">${icons[icon]}</svg>`;
 }
 
 function paintPlayback(button: HTMLButtonElement, playing: boolean) {

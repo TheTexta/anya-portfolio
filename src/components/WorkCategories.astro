@@ -1,0 +1,31 @@
+---
+import type { WorkIndex } from "../lib/publishing/public.server";
+
+interface Props extends WorkIndex {
+  mobile?: boolean;
+  currentSlug?: string;
+}
+const { categories, mobile, currentSlug } = Astro.props;
+const idPrefix = mobile ? "mobile-work-" : "work-";
+---
+{categories.map(({ name, posts }) => (
+  <section class="grid content-start gap-2">
+    <h2 class="text-base font-medium wrap-anywhere capitalize">{name}</h2>
+    <div class:list={["pl-4", posts.length ? "pr-4" : "pr-1"]}>
+      {posts.length ? (
+        <ul class="space-y-1">
+          {posts.map((post) => (
+            <li>
+              <a
+                id={`${idPrefix}${post.slug}`}
+                href={`/work/${encodeURIComponent(post.slug)}`}
+                aria-current={post.slug === currentSlug ? "page" : undefined}
+                class="block cursor-pointer py-2 wrap-anywhere underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-offset-2 max-lg:font-medium max-lg:underline"
+              >{post.title}</a>
+            </li>
+          ))}
+        </ul>
+      ) : <p class="cursor-default">No published projects yet.</p>}
+    </div>
+  </section>
+))}

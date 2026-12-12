@@ -33,17 +33,41 @@ to render the bundled homepage.
   resolve against that policy; the original file identity and fingerprint remain
   unchanged for recovery. Duration metadata in the browser is not a prerequisite.
 
+## Case studies
+
+Select up to three projects in **Homepage → Case studies**, name the tabs and
+choose **Publish changes**. The homepage document stores only the ordered labels
+and stable project slugs in `caseStudies`. The public page reads published
+snapshots for those slugs. The excerpt fits the available space below the title
+and ends with an ellipsis only when truncated. **Read more** sits on a separate
+row at bottom right and opens `/work/<slug>`. The first
+available image or video poster supplies the preview. All selected studies appear
+in order. The sticky desktop selector follows the most visible study; its labels
+also scroll to each project. Desktop previews play muted while in view unless
+reduced motion is enabled. Each preview has its own bottom-left pause control.
+Republish a post to refresh its preview. Unpublishing hides
+it while retaining its selection so it can return when republished. Empty slots
+are skipped; with no selections the section is omitted.
+
+For rollout, apply `supabase/migrations/202612120001_anya_case_studies.sql`
+after the CMS and Work migrations, then deploy the app and make the first
+selections. This additive trigger validates newly selected slugs against published
+snapshots under the existing revision lock. Older biography-only saves retain
+the selections. It adds no grants and does not change existing content. On app
+rollback keep the trigger in place to preserve selections.
+
 ## Public project navigation
 
-Every published entry has a left-hand project menu, a truly centred `Anya Kasuri`
-home link and its title as the single right-hand H1. Long titles wrap on phones.
-The menu reuses the homepage's mobile sheet and animated hamburger/X at all entry
-widths, grouping published links by category and marking the current project.
+The homepage and every published entry use the same responsive header. On
+desktop, hover or activate **Projects** for the three-column dropdown. On mobile,
+the menu opens a full-screen sheet. Both menus mark the current project.
+On entries, `Anya Kasuri` links home and the project title is in the browser
+tab and the article’s screen-reader-only H1.
 Escape returns focus to the trigger; browser Back restores the selected project.
 Reduced motion switches immediately, and native disclosure/links work without
-JavaScript. The homepage retains its desktop category index and mobile sheet.
+JavaScript.
 
-An unavailable index displays a message in the sheet without taking down a valid
+An unavailable index displays a message in the menu without taking down a valid
 entry. A failed article load still returns 503; missing/unpublished slugs return
 404, and invalid slugs do not trigger an index backend read.
 

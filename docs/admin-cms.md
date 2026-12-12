@@ -3,7 +3,7 @@
 ## Scope and status
 
 `/admin` is an invitation-only, single-page editor for the introductory paragraph,
-inline links, hover-preview titles/descriptions, and optional preview images.
+inline project links, case studies and optional link metadata.
 It keeps Astro, vanilla TypeScript, Tailwind utilities, and the public design.
 ProseMirror supplies selection, text editing, and paragraph undo/redo; there is no
 frontend framework or arbitrary-HTML/page-builder capability.
@@ -17,9 +17,11 @@ and disables sign-in. That fallback is not a backup of later CMS edits.
 
 ## Bundled content and editor model
 
-The original paragraph links TVM, Post-Credits, and McGill Wine Society. TVM and
-Post-Credits have bundled preview images; McGill Wine Society starts text-only.
-Other existing image assets are retained but do not appear in that paragraph.
+The original TVM, Post-Credits and McGill Wine Society phrases link to the newest
+published TVM, film and social projects respectively. The original link IDs and
+URLs identify these automatic choices. The public introduction renders plain
+text if a category is empty or a chosen project is withdrawn. Republication
+restores the link. There are no hover or focus previews on the homepage.
 No third-party embeds are loaded. See [image attribution](../src/assets/SOURCES.md)
 and the [public layout specification](../DESIGN.md#layout).
 
@@ -30,7 +32,11 @@ after undo/redo; there is no separate mutable link registry.
 ## Editing
 
 - Type in the paragraph; select words and choose **Add link**. Select a linked
-  phrase or its button below the paragraph to edit its destination and preview.
+  phrase or its button below the paragraph to edit its destination. Choose a
+  **Published project** to pin that work or **Custom URL** to enter a URL.
+  For the three original links, **Newest** restores automatic selection.
+  The existing link record stores the full URL; same-origin projects resolve
+  against the public project index when rendering the homepage.
 - **Unlink** keeps the words. Undo/redo covers paragraph text, link marks, preview
   details, and image selection. Undoing an upload only changes the selection; it
   never deletes the retained image bytes.
@@ -38,11 +44,19 @@ after undo/redo; there is no separate mutable link registry.
   at most 20,000 UTF-16 code units, 50 links, and 500 text runs is supported. Text
   limits consistently use browser/JavaScript UTF-16 units in the database as well.
 - Destinations must be complete HTTP(S) links without embedded credentials.
-  Preview titles are required; descriptions are optional. Images need alt text.
+  The editor still shows saved preview details. Preview titles are required;
+  descriptions are optional. Images need alt text. Publishing can still make
+  the image URL public even though the biography does not display it.
 - TVM/Post-Credits bundled images remain selectable. Upload a JPEG, PNG, or WebP
   of at most 5 MiB and 24 megapixels. Animated images and SVG are not accepted.
 - **Preview paragraph** is an inline preview, not a navigation or publish action.
   Linked phrases select their preview in the adjacent details area.
+- With work publishing enabled, **Homepage → Case studies** offers three ordered
+  slots. Edit each tab label (up to 40 characters) and choose a different published
+  project for each, or **Not featured** to leave it empty. **Publish changes** at
+  the top saves these choices and the biography together. Paragraph undo/redo
+  only affects the paragraph. See [project publishing](./work-publishing.md#case-studies)
+  for how previews follow published changes.
 - **Publish changes** explicitly replaces the published document. A stale tab
   cannot overwrite a newer revision. A failure leaves local edits and the prior
   published document intact. Leaving with edits invokes the browser's native

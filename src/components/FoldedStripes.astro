@@ -2,16 +2,45 @@
 import originalPoster from "../assets/folded-stripes.webp";
 import marbledPoster from "../assets/marbled-ink.webp";
 import discPoster from "../assets/marbled-disc.webp";
+import originalName from "../assets/folded-stripes-name.webp";
+import marbledName from "../assets/marbled-ink-name.webp";
+import discName from "../assets/marbled-disc-name.webp";
+import wordmark from "../assets/portfolio-wordmark.svg?url";
 interface Props {
   variant: "a" | "c" | "d";
   comparison: boolean;
 }
 const { variant, comparison } = Astro.props;
 const poster = { a: originalPoster, c: marbledPoster, d: discPoster }[variant];
+const nameInk = { a: originalName, c: marbledName, d: discName }[variant];
 ---
 
-<div aria-hidden="true" style={{ backgroundImage: `url("${poster.src}")`, backgroundSize: "var(--still-size)", backgroundPosition: "var(--still-position)" }} class="pointer-events-none fixed inset-0 -z-10 bg-no-repeat forced-colors:hidden"></div>
-<canvas id="folded-stripes" data-fold-variant={variant} data-comparison={comparison ? "" : undefined} aria-hidden="true" class="pointer-events-none invisible fixed inset-0 z-10 size-full forced-colors:hidden"></canvas>
+<div aria-hidden="true" class="artwork pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] forced-colors:hidden">
+  <div style={{ backgroundImage: `url("${poster.src}")` }} class="absolute inset-0 bg-cover bg-center">
+    <div id="portfolio-name" class="absolute hidden lg:block"
+      style={{ backgroundImage: `url("${nameInk.src}")`, maskImage: `url("${wordmark}")` }}></div>
+  </div>
+  <canvas id="folded-stripes" data-fold-variant={variant} data-comparison={comparison ? "" : undefined}
+    data-wordmark={wordmark} class="invisible absolute inset-0 size-full"></canvas>
+</div>
+
+<style>
+  .artwork { container-type: size; }
+  /* Centre both inks on the same crop, independent of the wordmark's optical offset. */
+  #portfolio-name {
+    --name-scale: 1;
+    --offset: calc(2.1cqw * var(--name-scale) + var(--name-shift, 0px));
+    width: min(83.14%, 71.5rem);
+    aspect-ratio: 1143.5 / 203.688;
+    left: 50%;
+    top: 50%;
+    translate: -50% calc(-50% + var(--offset));
+    scale: var(--name-scale);
+    mask-size: 100% 100%;
+    background-size: calc(max(100cqw, 56.83334cqh) / var(--name-scale)) auto;
+    background-position: center calc(50% - var(--offset) / var(--name-scale));
+  }
+</style>
 
 <script>
   import fragmentShader from "./folded-stripes.frag?raw";
@@ -25,10 +54,11 @@ const poster = { a: originalPoster, c: marbledPoster, d: discPoster }[variant];
     const canvas = document.querySelector<HTMLCanvasElement>("#folded-stripes")!;
     const context = canvas.getContext("webgl2", { alpha: false, depth: false, powerPreference: "low-power" });
     if (!context) return;
-    const heading = document.querySelector<HTMLHeadingElement>("#portfolio-name")!;
+    const heading = document.querySelector<HTMLElement>("#portfolio-name")!;
     const mobileMenu = document.querySelector<HTMLDetailsElement>("#mobile-work")!;
-    const baseline = heading.querySelector("span")!;
-    const [three] = await Promise.all([import("three"), document.fonts.load('italic 400 1em "Instrument Serif"')]);
+    const mask = new Image();
+    mask.src = canvas.dataset.wordmark!;
+    const [three] = await Promise.all([import("three"), mask.decode()]);
     const { Camera, CanvasTexture, LinearFilter, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderer } = three;
     const renderer = new WebGLRenderer({ canvas, context });
     const lettering = document.createElement("canvas");
@@ -38,6 +68,7 @@ const poster = { a: originalPoster, c: marbledPoster, d: discPoster }[variant];
     glyphMask.generateMipmaps = false;
     const uniforms = {
       uTime: { value: 0 },
+      uScroll: { value: 0 },
       // One composition per document, stable across draws, resizes and back/forward cache.
       uFoldSeed: { value: canvas.hasAttribute("data-comparison")
         ? new Vector4(0, 0, 0, 0)
@@ -72,7 +103,23 @@ const poster = { a: originalPoster, c: marbledPoster, d: discPoster }[variant];
     const scene = new Scene();
     scene.add(quad);
     const camera = new Camera();
-    const draw = () => renderer.render(scene, camera);
+    // Track the CSS mask as the print moves, without rerasterising the SVG.
+    const artwork = canvas.parentElement!;
+    let lastTransform: string | undefined;
+    function draw() {
+      if (lastTransform !== artwork.style.transform) {
+        lastTransform = artwork.style.transform;
+        const rect = heading.getBoundingClientRect();
+        if (rect.width) {
+          const bounds = canvas.getBoundingClientRect();
+          uniforms.uHeadingRect.value.set((rect.left - bounds.left) / bounds.width, (rect.top - bounds.top) / bounds.height,
+            rect.width / bounds.width, rect.height / bounds.height);
+        } else {
+          uniforms.uHeadingRect.value.set(2, 2, 1, 1);
+        }
+      }
+      renderer.render(scene, camera);
+    }
 
     function resize() {
       const { clientWidth: width, clientHeight: height } = canvas;
@@ -83,22 +130,14 @@ const poster = { a: originalPoster, c: marbledPoster, d: discPoster }[variant];
       const aspectRatio = (width / height) / (682 / 1200);
       const visible = uniforms.uVisibleArea.value.set(Math.min(1, aspectRatio), Math.min(1, 1 / aspectRatio));
       renderer.getDrawingBufferSize(uniforms.uBufferSize.value).divide(visible);
-      // Only the glyph mask is rasterised. The shader colours it from the live stripes.
-      const rect = heading.getBoundingClientRect();
-      uniforms.uHeadingRect.value.set(rect.left / width, rect.top / height, rect.width / width, rect.height / height);
-      const style = getComputedStyle(heading);
-      // Resizing a canvas does not reallocate its existing GPU texture.
-      glyphMask.dispose();
-      lettering.width = Math.ceil(rect.width * pixelRatio);
-      lettering.height = Math.ceil(rect.height * pixelRatio);
-      pen.scale(lettering.width / rect.width, lettering.height / rect.height);
-      pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      // The inline marker is the DOM title's right edge and baseline, including
-      // its optical centring. Place the mask on the very same two coordinates.
-      const end = baseline.getBoundingClientRect();
-      pen.textAlign = "right";
-      pen.fillText(heading.textContent.trim(), end.left - rect.left, end.top - rect.top);
-      glyphMask.needsUpdate = true;
+      lastTransform = undefined;
+      if (heading.offsetWidth) {
+        glyphMask.dispose();
+        lettering.width = Math.ceil(heading.offsetWidth * pixelRatio);
+        lettering.height = Math.ceil(heading.offsetHeight * pixelRatio);
+        pen.drawImage(mask, 0, 0, lettering.width, lettering.height);
+        glyphMask.needsUpdate = true;
+      }
       draw();
     }
     const shaderTimePerMs = variant === "d" ? 0.001 : 0.0005;
@@ -106,17 +145,19 @@ const poster = { a: originalPoster, c: marbledPoster, d: discPoster }[variant];
     function animate(now: number) {
       if (previousTime !== undefined) uniforms.uTime.value += Math.min(now - previousTime, 100) * shaderTimePerMs;
       previousTime = now;
+      uniforms.uScroll.value = Math.min(1, Math.max(0, window.scrollY / window.innerHeight));
       draw();
     }
+    let inView = true;
     function updatePlayback() {
       const showCanvas = !forcedColors.matches && !renderer.getContext().isContextLost();
       canvas.classList.toggle("invisible", !showCanvas);
       previousTime = undefined;
-      // Hold the current frame while the menu wipes so the backdrop blur can reuse it.
-      const playing = showCanvas && !document.hidden && !reducedMotion.matches && !mobileMenu.hasAttribute("data-transitioning");
+      const playing = showCanvas && inView && !document.hidden && !reducedMotion.matches && !mobileMenu.open;
       renderer.setAnimationLoop(playing ? animate : null);
       if (showCanvas && reducedMotion.matches) {
         uniforms.uTime.value = 0;
+        uniforms.uScroll.value = 0;
         uniforms.uHover.value = 0;
         draw();
       }
@@ -124,10 +165,15 @@ const poster = { a: originalPoster, c: marbledPoster, d: discPoster }[variant];
 
     function updatePointer(event: PointerEvent) {
       if (forcedColors.matches || reducedMotion.matches || !event.isPrimary) return;
+      if (event.target instanceof Element && event.target.closest(".biography, header")) return clearPointer();
+      const bounds = canvas.getBoundingClientRect();
+      const x = (event.clientX - bounds.left) / bounds.width;
+      const y = (event.clientY - bounds.top) / bounds.height;
+      if (x < 0 || x > 1 || y < 0 || y > 1) return clearPointer();
       const visible = uniforms.uVisibleArea.value;
       uniforms.uPointer.value.set(
-        (event.clientX / canvas.clientWidth - 0.5) * visible.x + 0.5,
-        (0.5 - event.clientY / canvas.clientHeight) * visible.y + 0.5,
+        (x - 0.5) * visible.x + 0.5,
+        (0.5 - y) * visible.y + 0.5,
       );
       uniforms.uHover.value = 1;
     }
@@ -141,7 +187,11 @@ const poster = { a: originalPoster, c: marbledPoster, d: discPoster }[variant];
     forcedColors.addEventListener("change", updatePlayback);
     reducedMotion.addEventListener("change", updatePlayback);
     document.addEventListener("visibilitychange", updatePlayback);
-    new MutationObserver(updatePlayback).observe(mobileMenu, { attributeFilter: ["data-transitioning"] });
+    mobileMenu.addEventListener("toggle", updatePlayback);
+    new IntersectionObserver(([entry]) => {
+      inView = entry!.isIntersecting;
+      updatePlayback();
+    }).observe(canvas);
     canvas.addEventListener("webglcontextlost", updatePlayback);
     canvas.addEventListener("webglcontextrestored", () => { resize(); updatePlayback(); });
     const observer = new ResizeObserver(resize);

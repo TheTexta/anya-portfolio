@@ -2,4 +2,6 @@
 
 @theme {
   --font-sans: "Inter Variable", sans-serif;
+  --font-editorial: "Source Serif 4 Variable", serif;
+  --color-ink: #04000f;
 }

@@ -50,11 +50,13 @@ from the actual renditions in the film's master playlist; switching back to Auto
 resumes adaptation. A private URL renewal keeps the viewer's selection when
 that resolution is still available. A 360p-only master has no 720p option.
 
-The row uses black `#000000` and white `#ffffff`, square controls, a true 1px seek
-line and a 9px square thumb. Every action and seek retain at least 44px invisible
-targets. Below is black-on-white; overlay reverses to a solid black backplate so
-bright footage never removes contrast. On narrow films, seek wraps to a full
-second row. Native buttons, visible focus, range semantics and synchronized
+The [Figma player](https://www.figma.com/design/P5gauYoTKwX8KMVYytOVHu/Anyas-site?node-id=49-200)
+uses a 48px row, 24px glyphs and a centred 96px time slot. The 1px seek line
+has a 9px square thumb and 8px horizontal insets. Below is black-on-white;
+overlay reverses to a solid black backplate so bright footage never removes
+contrast. At player widths up to 440px, the controls use two 44px rows with
+the seek line inset 16px on the second. Every action retains at least a 44px
+target. Native buttons, visible focus, range semantics and synchronized
 action labels provide keyboard and screen-reader access without global shortcuts.
 Play and pause morph into each other over 150 ms as playback changes, including
 picture taps. The settings gear turns when its menu opens and turns back on

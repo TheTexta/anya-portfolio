@@ -1,0 +1,122 @@
+---
+import type { WorkIndex as ProjectIndex } from "../lib/publishing/public.server";
+import WorkIndex from "./WorkIndex.astro";
+
+interface Props {
+  index: ProjectIndex | null;
+  currentSlug?: string;
+}
+const { index, currentSlug } = Astro.props;
+const Name = currentSlug ? "a" : "h1";
+---
+
+<header class="relative z-30 flex min-h-16 items-center justify-between bg-white pr-4 text-[#04010a] lg:grid lg:min-h-12 lg:grid-cols-12 lg:gap-4 lg:pl-4 lg:text-ink">
+  <WorkIndex categories={index?.categories ?? []} unavailable={index === null} currentSlug={currentSlug} />
+  <Name data-work-background href={currentSlug ? "/" : undefined}
+    class="site-name relative text-[1.5625rem] leading-9 font-bold focus-visible:outline-offset-2 max-lg:pt-1 lg:col-span-2 lg:col-start-6 lg:justify-self-center lg:text-2xl lg:leading-9"><span>Anya Kasuri</span></Name>
+  <a data-work-background href="https://www.linkedin.com/in/anya-kasuri-75182322a/"
+    class="contact relative col-start-12 hidden justify-self-end text-2xl leading-9 font-bold lg:block min-[85rem]:justify-self-center"><span>Contact</span></a>
+  <span aria-hidden="true" class="nav-underline pointer-events-none absolute inset-x-0 top-11 h-[2px] bg-current lg:top-[2.1875rem]"></span>
+</header>
+
+<style>
+  /* One animated boundary for the dropdown and the ink on the homepage. */
+  @property --project-edge {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+  }
+  header:has(#work-index details[open]) { --project-edge: 100dvh; }
+  .nav-underline { clip-path: inset(0 calc(100% - var(--end, 0px)) 0 var(--start, 0px)); }
+  header:not(:has(.nav-underline[style])) .site-name { text-decoration: underline 2px; text-underline-offset: 2px; }
+  @media (width >= 64rem) {
+    .site-name, .contact, :global(#work-index summary) {
+      display: grid;
+      align-items: center;
+      height: 3rem;
+    }
+    /* Centre the cap-to-baseline box like Figma. Only the underline moves. */
+    .site-name span, .contact span, :global(#work-index summary span) {
+      text-box: trim-both cap alphabetic;
+    }
+  }
+</style>
+
+<script>
+  import { selectionMotion } from "../scripts/selection-motion";
+
+  const header = document.querySelector("header")!;
+  const name = header.querySelector<HTMLElement>(".site-name")!;
+  const projects = header.querySelector<HTMLElement>("#work-index")!;
+  const label = projects.querySelector<HTMLElement>("summary span")!;
+  const contact = header.querySelector<HTMLAnchorElement>(".contact")!;
+  const underline = header.querySelector<HTMLElement>(".nav-underline")!;
+  const move = selectionMotion(header, underline, name);
+  let hovered: HTMLElement | undefined;
+
+  // The spring clips a full-width line. Cut the letters out of that fixed
+  // strip once per layout so the same gaps work over both paper and print.
+  function maskUnderline() {
+    const line = underline.getBoundingClientRect();
+    const mask = document.createElement("canvas");
+    const scale = 4;
+    mask.width = line.width * scale;
+    mask.height = line.height * scale;
+    const pen = mask.getContext("2d");
+    if (!pen) return;
+    pen.scale(scale, scale);
+    pen.fillRect(0, 0, line.width, line.height);
+    pen.globalCompositeOperation = "destination-out";
+    pen.lineWidth = 4; // A centred stroke clears 2 CSS pixels outside each glyph.
+    pen.lineJoin = "round";
+    const range = document.createRange();
+    for (const span of header.querySelectorAll(".site-name span, #work-index summary span, .contact span")) {
+      const node = span.firstChild;
+      if (!(node instanceof Text) || !span.getClientRects().length) continue;
+      const style = getComputedStyle(span);
+      pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      // Measure the text run, not the span: desktop trims its line box.
+      range.selectNodeContents(node);
+      const ascent = pen.measureText(node.data).fontBoundingBoxAscent;
+      const baseline = Math.round(range.getBoundingClientRect().top - line.top + ascent);
+      for (let i = 0; i < node.length; i++) {
+        const letter = node.data[i]!;
+        if (baseline + pen.measureText(letter).actualBoundingBoxDescent <= 0) continue;
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const x = range.getBoundingClientRect().left - line.left;
+        pen.fillText(letter, x, baseline);
+        pen.strokeText(letter, x, baseline);
+      }
+    }
+    underline.style.mask = `url(${mask.toDataURL()}) 0 0 / 100% 100%`;
+  }
+  new ResizeObserver(maskUnderline).observe(header);
+  document.fonts.ready.then(maskUnderline);
+
+  function follow() {
+    const focus = header.querySelector(":focus-visible");
+    const focused = focus && projects.contains(focus) ? label : focus === contact ? contact : name;
+    move(hovered ?? focused);
+  }
+  for (const item of [projects, contact]) {
+    item.addEventListener("pointerenter", event => {
+      if (event.pointerType === "touch") return;
+      hovered = item === projects ? label : contact;
+      follow();
+    });
+    item.addEventListener("pointerleave", () => {
+      hovered = undefined;
+      follow();
+    });
+  }
+  header.addEventListener("focusin", () => {
+    if (header.querySelector(":focus-visible")) hovered = undefined;
+    follow();
+  });
+  header.addEventListener("focusout", () => queueMicrotask(follow));
+  matchMedia("(min-width: 64rem)").addEventListener("change", () => {
+    hovered = undefined;
+    move(name, true);
+  });
+</script>

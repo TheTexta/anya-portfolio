@@ -135,6 +135,31 @@ test("fullscreen uses the same video and restores the local fullscreen button fo
   expect(await video.evaluate((v: HTMLVideoElement) => ({time:v.currentTime, muted:v.muted}))).toEqual(before);
 });
 
+test("film controls match the wide and stacked layouts without moving the picture", async ({page}) => {
+  await openPublic(page);
+  const player = page.locator(".video-player").first();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height:1000});
+    const layout = await player.evaluate(root => {
+      const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+      const controls = box(".video-player__controls");
+      const picture = box("video");
+      const seek = box("input");
+      return {
+        width: controls.width, height: controls.height, gap: controls.top - picture.bottom,
+        buttons: [...root.querySelectorAll(".video-player__button")].map(el => el.getBoundingClientRect().left - controls.left),
+        icons: [...root.querySelectorAll(".video-player__play-glyph, button svg")].map(el => el.getBoundingClientRect().width),
+        seekTop: seek.top - controls.top, time: box(".video-player__time").width,
+      };
+    });
+    expect(layout).toEqual({
+      width: width === 1440 ? 1056 : 342, height: width === 1440 ? 48 : 88, gap: 0,
+      buttons: [0, 48, 96, width === 1440 ? 1008 : 294], icons: [24, 24, 24, 24],
+      seekTop: width === 1440 ? 0 : 44, time: 96,
+    });
+  }
+});
+
 test("mobile controls stay within the film with invisible 44px targets and a true 1px square-thumb seek line", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await openPublic(page);

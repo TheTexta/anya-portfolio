@@ -1,17 +1,15 @@
 ---
 import "@fontsource-variable/inter/wght.css";
-import "@fontsource/instrument-serif/latin-400.css";
-import "@fontsource/instrument-serif/latin-400-italic.css";
-import originalNameInk from "../assets/folded-stripes-name.webp";
-import marbledNameInk from "../assets/marbled-ink-name.webp";
-import discNameInk from "../assets/marbled-disc-name.webp";
+import "@fontsource-variable/source-serif-4/opsz.css";
+import serifFont from "@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2?url";
 import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import "../styles/global.css";
 import FoldedStripes from "../components/FoldedStripes.astro";
 import PortfolioParagraph from "../components/PortfolioParagraph.astro";
-import WorkIndex from "../components/WorkIndex.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import CaseStudies from "../components/CaseStudies.astro";
 import { loadPortfolio } from "../lib/cms/backend.server";
-import { loadWorkIndex } from "../lib/publishing/public.server";
+import { loadCaseStudies, loadWorkIndex } from "../lib/publishing/public.server";
 
 // Always render published content on request; an enabled CMS never silently falls
 // back to obsolete source copy if the database is unavailable.
@@ -25,13 +23,9 @@ try {
   });
 }
 Astro.response.headers.set("Cache-Control", "no-store");
+const studies = await loadCaseStudies(portfolio.document.caseStudies, index).catch(() => []);
 const requested = Astro.url.searchParams.get("variant");
 const variant = requested === "a" || requested === "c" ? requested : "d";
-const fixedComparison = variant === "a";
-const nameInk = { a: originalNameInk, c: marbledNameInk, d: discNameInk }[variant];
-// A is a fixed backup. Generative views vary the crop of both fallback inks together.
-const stillZoom = fixedComparison ? 1 : 1 + Math.random() * 0.4;
-const stillPosition = fixedComparison ? "50% 50%" : `${35 + Math.random() * 30}% ${40 + Math.random() * 20}%`;
 ---
 
 <!doctype html>
@@ -43,49 +37,101 @@ const stillPosition = fixedComparison ? "50% 50%" : `${35 + Math.random() * 30}%
       name="description"
       content="Anya Kasuri — a young media strategist fascinated by what makes audiences watch, click, and act."
     />
-    <link
-      rel="preload"
-      href={interFont}
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <link rel="icon" href="data:," />
+    <link rel="preload" href={interFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={serifFont} as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.ico" />
     <title>Anya Kasuri</title>
   </head>
-  <body
-    data-variant={variant}
-    style={{ "--still-size": `max(${stillZoom * 100}vw, ${682 / 1200 * stillZoom * 100}dvh) auto`, "--still-position": stillPosition }}
-    class="isolate bg-[#280a20] font-sans text-white antialiased selection:bg-white selection:text-black max-lg:grid max-lg:min-h-dvh max-lg:grid-cols-[minmax(0,1fr)] max-lg:grid-rows-[minmax(max-content,1fr)_auto_minmax(4rem,1fr)]"
-  >
-    <WorkIndex categories={index?.categories ?? []} unavailable={index === null} />
-    <main
-      class="row-start-2 flex items-center justify-center px-6 py-4 sm:px-[15vw] lg:min-h-dvh lg:px-[30vw] lg:py-16"
-    >
-      <h1
-        id="portfolio-name"
-        style={{ backgroundImage: `url("${nameInk.src}")`, backgroundSize: "var(--still-size)", backgroundPosition: "var(--still-position)" }}
-        class="pointer-events-none fixed inset-0 m-auto h-fit w-fit max-w-full select-none bg-[#ff5791] bg-cover bg-fixed bg-center bg-clip-text py-[0.1em] text-center leading-none whitespace-nowrap text-transparent forced-colors:sr-only"
-      >Anya Kasuri<span aria-hidden="true" class="inline-block w-0"></span></h1>
-      <PortfolioParagraph document={portfolio.document} />
+  <body data-variant={variant} class="bg-white font-sans text-ink antialiased selection:bg-ink selection:text-white">
+    <SiteHeader index={index} />
+    <main class="px-4 text-black">
+      <div class="intro-track py-4">
+        <div class="introduction relative isolate flex items-start justify-center text-white lg:items-center">
+          <div class="print absolute inset-0 -z-10 overflow-hidden rounded-2xl bg-[#280a20]">
+            <FoldedStripes variant={variant} comparison={variant === "a"} />
+          </div>
+          <PortfolioParagraph document={portfolio.document} index={index} />
+        </div>
+      </div>
+      {studies.length > 0 && <CaseStudies studies={studies} />}
+      <section class="hidden min-h-[39.875rem] place-items-center lg:grid">
+        <h2 class="text-[2.5rem] leading-[2.1875rem] font-bold">Seeking Work</h2>
+      </section>
     </main>
-    <FoldedStripes variant={variant} comparison={fixedComparison} />
-    <a href="/resume" class="fixed hidden font-medium right-10 bottom-8 z-20 underline-offset-2 hover:underline focus-visible:outline-offset-2 lg:block">Resume</a>
+    <footer class="relative hidden grid-cols-12 items-center gap-4 px-4 py-1.5 text-2xl leading-9 font-bold lg:grid">
+      <a href="https://dextery.dev/" class="col-span-3 justify-self-start underline-offset-4 hover:underline">CC: dexter.dev</a>
+      <a href="/resume" class="col-start-12 justify-self-end underline-offset-4 hover:underline min-[85rem]:justify-self-center">Resume</a>
+    </footer>
   </body>
 </html>
 
+<script>
+  import { initIntroduction } from "../scripts/introduction";
+  initIntroduction();
+</script>
+
 <style>
-  main {
-    font-family: "Instrument Serif", serif;
-    font-style: normal;
-    font-weight: 400;
+  footer::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: -1px;
+    border-top: 2px solid currentColor;
+    pointer-events: none;
   }
-  #portfolio-name {
-    font-style: italic;
-    font-weight: 400;
-    font-size: min(21vw, clamp(2.75rem, 25dvh, 32rem));
-    /* Balance the ink, not just the advance: the italic A overhangs by .074em
-       and the final i leaves .015em of space on the right. */
-    padding-inline: .189em .1em;
+  .introduction {
+    min-height: 39.375rem;
+    padding-block: 2rem;
+  }
+  @media (width >= 64rem) {
+    .introduction { min-height: 54.25rem; }
+  }
+
+  /* The opening occupies one viewport, with no pinned scroll distance. */
+  body[data-opening] .intro-track { padding-top: calc(1rem + var(--extra)); }
+  body[data-opening] .print {
+    inset: calc(-1 * var(--frame-top)) -1rem 0;
+    min-height: 100svh;
+    border-radius: 0;
+  }
+  body[data-opening] .print :global(.artwork) {
+    inset: var(--frame-top) 1rem 0;
+  }
+  html { scroll-padding-top: 4rem; }
+  body :global(header) { position: sticky; top: 0; }
+  /* One edge, painted in header space. Neither glyphs nor icon switch
+     layers when the edge passes them or the scroll direction changes. */
+  body[data-opening] :global(header) {
+    --paper: max(var(--edge), var(--project-edge, 0px));
+    background: linear-gradient(white var(--paper), transparent var(--paper));
+  }
+  body[data-opening] :global(header :is(.site-name, .contact, #work-index summary, .nav-underline)),
+  body[data-opening] :global(#mobile-work)::before {
+    --cut: calc(var(--paper) - var(--ink-top, 0px));
+    background: linear-gradient(currentColor var(--cut), rgb(255 255 255 / 82%) var(--cut)),
+      var(--inverse) var(--ink-x, center) var(--ink-y, center) / 12rem auto;
+  }
+  body[data-opening] :global(header :is(.site-name, .contact, #work-index summary)) {
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  body[data-opening] :global(header .nav-underline) {
+    /* Sample the same part of the negative as the label above the line. */
+    --ink-top: var(--line-top);
+    --ink-x: calc((var(--start, 0px) + var(--end, 0px)) / 2 - 6rem);
+    --ink-y: calc(50% + 1.5rem - var(--line-top) - 1px);
+  }
+  /* Keep the bars on the print and the close icon on the moving sheet. */
+  body[data-opening] :global(#mobile-work .menu-bars) { visibility: hidden; }
+  body[data-opening] :global(#mobile-work)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mask: url("../assets/menu-bars.svg") center / 32px 32px no-repeat;
+  }
+  @media (width < 64rem) {
+    body[data-opening] :global(.site-name) { height: 4rem; display: grid; align-items: center; }
+    body[data-opening] :global(header .nav-underline) { --ink-y: calc(50% + 2rem - var(--line-top) - 1px); }
   }
 </style>

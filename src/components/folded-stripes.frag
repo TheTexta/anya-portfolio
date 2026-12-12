@@ -1,5 +1,6 @@
 // Procedural folded sheet. The only sampled texture is the H1's glyph mask.
 uniform float uTime;
+uniform float uScroll;
 uniform vec4 uFoldSeed;
 uniform vec2 uBufferSize;
 uniform vec2 uVisibleArea;
@@ -59,8 +60,9 @@ vec3 discHighlight(vec3 ink, float level, float hover) {
 #endif
 
 vec3 marbledInk(float hover) {
-  float drift = sin(0.21*uTime);
-  vec2 uv = vUv + hover * vec2(0.018, -0.012);
+  // Scrolling pulls the two ink pools in opposite directions, reversibly.
+  float drift = sin(0.21*uTime) + 1.8*uScroll;
+  vec2 uv = vUv + hover * vec2(0.018, -0.012) + vec2(0.045*uScroll, 0.0);
   // Keep one pull in each half, but let them trade breadth, position and handedness.
   vec2 lowerCentre = vec2(0.33, 0.30) + vec2(0.25, 0.14)*uFoldSeed.xy;
   vec2 upperCentre = vec2(0.60, 0.72) + vec2(0.26, 0.15)*uFoldSeed.zw;
@@ -135,7 +137,7 @@ void main() {
 #ifdef MARBLED_INK
   gl_FragColor = vec4(marbledInk(hover), 1.0);
 #else
-  float phase = 25.0*stripeCoordinate(vUv, uTime) + 0.5*hover - 0.25*uTime;
+  float phase = 25.0*stripeCoordinate(vUv, uTime) + 0.5*hover - 0.25*uTime - uScroll;
   float angle = TAU*phase;
   float footprint = fwidth(phase);
   float edge = clamp(1.7*footprint, 0.09, 0.72);

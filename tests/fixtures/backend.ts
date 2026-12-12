@@ -1,13 +1,18 @@
 // Loopback-only Supabase-shaped fixture. Never imported by application code.
 import { createServer } from "node:http";
 import { defaultDocument } from "../../src/lib/cms/default-content";
-import { parseDocument } from "../../src/lib/cms/content";
+import { caseStudyLabels, parseDocument } from "../../src/lib/cms/content";
 import { DEFAULT_CATEGORIES } from "../../src/lib/publishing/content";
 
-let document = structuredClone(defaultDocument);
+const seeded = parseDocument({
+  ...defaultDocument,
+  caseStudies: caseStudyLabels.map((label, i) => ({ label, slug: ["broadcast", "screen-test", "audience-stories"][i] })),
+});
+let document = structuredClone(seeded);
 let revision = 0;
 let failPublish = false;
 let failWorkIndex = false;
+let withdrawn: string[] = [];
 const sample = {
   slug: "screen-test", title: "Screen test", category_id: DEFAULT_CATEGORIES[0]!.id,
   blocks: [{type: "heading", text: "Production notes"}, {type: "paragraph", text: "Read the credits.", links: [{start: 9, end: 16, href: "https://example.test/credits"}]}],
@@ -16,9 +21,20 @@ const secondSample = {
   slug: "audience-stories",
   title: "Audience stories from the first rehearsal through the final curtain and everything in between",
   category_id: DEFAULT_CATEGORIES[1]!.id,
-  blocks: [{type: "paragraph", text: "A second published project with a long title."}],
+  blocks: [
+    {type: "video", videoId: "audience", playbackUrl: "http://127.0.0.1:54329/audience.m3u8", posterUrl: "http://127.0.0.1:54329/poster.png?audience"},
+    {type: "paragraph", text: "A second published project with a long title."},
+  ],
 };
-const publishedPosts = [sample, secondSample];
+const broadcast = {
+  slug: "broadcast", title: "Campus broadcast", category_id: DEFAULT_CATEGORIES[2].id,
+  blocks: [
+    {type: "video", videoId: "broadcast", playbackUrl: "http://127.0.0.1:54329/film.m3u8", posterUrl: "http://127.0.0.1:54329/poster.png"},
+    {type: "heading", text: "Behind the camera"},
+    {type: "paragraph", text: "Our crew followed the story across campus. ".repeat(65) + "Closing credits."},
+  ],
+};
+const publishedPosts = [sample, secondSample, broadcast];
 const editor = "00000000-0000-4000-8000-000000000001";
 const outsider = "00000000-0000-4000-8000-000000000002";
 const token = (id: string) => [
@@ -39,14 +55,22 @@ createServer(async (request, response) => {
   const user = (id: string) => ({ id, email: id === editor ? "anya@example.test" : "other@example.test", aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() });
   const send = (status: number, value: unknown) => { response.statusCode = status; response.end(JSON.stringify(value)); };
   if (url.pathname === "/health") return send(200, {});
+  if (url.pathname === "/poster.png") {
+    response.setHeader("Content-Type", "image/png");
+    return response.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jlp8AAAAASUVORK5CYII=", "base64"));
+  }
   if (url.pathname === "/__reset") {
-    document = structuredClone(defaultDocument); revision = 0; failPublish = false; failWorkIndex = false;
+    document = structuredClone(seeded); revision = 0; failPublish = false; failWorkIndex = false;
+    withdrawn = [];
+    sample.title = "Screen test";
     return send(200, {});
   }
   if (url.pathname === "/__state") {
     if (body.bumpRevision) revision++;
     if (typeof body.failPublish === "boolean") failPublish = body.failPublish;
     if (typeof body.failWorkIndex === "boolean") failWorkIndex = body.failWorkIndex;
+    if (Array.isArray(body.withdrawn)) withdrawn = body.withdrawn;
+    if (typeof body.publishedTitle === "string") sample.title = body.publishedTitle;
     return send(200, { document, revision });
   }
   if (url.pathname === "/auth/v1/token") {
@@ -67,7 +91,9 @@ createServer(async (request, response) => {
   if (url.pathname === "/rest/v1/anya_work_published_posts") {
     const slug = url.searchParams.get("slug");
     if (!slug && failWorkIndex) return send(503, {code:"fixture_unavailable"});
-    return send(200, slug ? publishedPosts.filter(post => slug === `eq.${post.slug}`) : publishedPosts);
+    const selected = slug?.startsWith("in.(") ? slug.slice(4, -1).split(",") : [];
+    return send(200, publishedPosts.filter(post => !withdrawn.includes(post.slug) &&
+      (!slug || slug === `eq.${post.slug}` || selected.includes(post.slug))));
   }
   if (url.pathname === "/rest/v1/rpc/anya_publish_portfolio") {
     if (userId !== editor) return send(403, { code: "42501" });

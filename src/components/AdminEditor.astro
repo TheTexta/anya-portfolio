@@ -5,11 +5,20 @@ import { bundledImages } from "../lib/cms/bundled-images";
 import { publicImageUrl } from "../lib/cms/config.server";
 import AdminHeader from "./admin/AdminHeader.astro";
 import HomepageSettings from "./admin/HomepageSettings.astro";
+import CaseStudySettings from "./admin/CaseStudySettings.astro";
+import { publishingEnabled } from "../lib/publishing/config.server";
+import { biographyHref, loadWorkIndex } from "../lib/publishing/public.server";
+import { defaultDocument } from "../lib/cms/default-content";
 
 interface Props { record: PortfolioRecord; canUpload: boolean }
 const { record, canUpload } = Astro.props;
+const index = publishingEnabled() ? await loadWorkIndex().catch(() => null) : null;
+const groups = index?.categories.filter(group => group.posts.length);
 const initial = {
   record, canUpload,
+  automatic: defaultDocument.links.map(link => ({
+    id: link.id, href: link.href, project: biographyHref(link, index, Astro.url.origin),
+  })),
   bundled: { tvm: bundledImages.tvm.src, "post-credits": bundledImages["post-credits"].src },
   uploaded: Object.fromEntries(record.document.links.flatMap((link) =>
     link.image?.kind === "upload" ? [[link.image.id, publicImageUrl(link.image.id)]] : [])),
@@ -18,7 +27,7 @@ const button = "min-h-11 cursor-pointer border border-black px-4 py-2 text-sm ho
 const field = "mt-2 block min-h-11 w-full border border-black bg-white px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:opacity-50";
 ---
 <div id="portfolio-editor" class="mx-auto max-w-6xl px-6 py-8 sm:px-10 sm:py-12">
-  <AdminHeader title="Portfolio editor" description="Your homepage biography, linked previews, résumé, and work categories." section="homepage">
+  <AdminHeader title="Portfolio editor" description="Your homepage biography, project links, case studies, résumé and work categories." section="homepage">
       <button id="publish" class={`${button} bg-black text-white disabled:bg-white disabled:text-black`} type="button" disabled>Publish changes</button>
   </AdminHeader>
   <main id="admin-main" class="pt-8">
@@ -30,7 +39,7 @@ const field = "mt-2 block min-h-11 w-full border border-black bg-white px-3 py-2
           <h2 id="paragraph-heading" class="text-lg font-medium">Paragraph</h2>
           <button id="toggle-preview" type="button" aria-pressed="false" class="min-h-11 cursor-pointer px-2 text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">Preview paragraph</button>
         </div>
-        <p id="paragraph-help" class="mt-2 max-w-prose text-sm leading-relaxed">Select words to add a link. Select an existing linked phrase to edit its preview.</p>
+        <p id="paragraph-help" class="mt-2 max-w-prose text-sm leading-relaxed">Select words to add a link. Select an existing linked phrase to change its destination.</p>
         <div id="edit-surface" class="mt-5 border border-black">
           <div role="toolbar" aria-label="Paragraph tools" class="flex flex-wrap gap-1 border-b border-black p-2">
             <button id="add-link" type="button" class={button} disabled>Add link</button>
@@ -42,7 +51,7 @@ const field = "mt-2 block min-h-11 w-full border border-black bg-white px-3 py-2
         </div>
         <div id="paragraph-preview" hidden class="mt-5 min-h-64 border border-black px-6 py-12">
           <p id="preview-copy" class="text-center text-xl leading-relaxed sm:text-2xl"></p>
-          <p class="mt-8 text-center text-sm">Select a linked phrase to see its preview below.</p>
+          <p class="mt-8 text-center text-sm">Select a linked phrase to edit its destination.</p>
         </div>
         <div class="mt-7">
           <h3 class="text-sm font-medium">Links in this paragraph</h3>
@@ -50,15 +59,31 @@ const field = "mt-2 block min-h-11 w-full border border-black bg-white px-3 py-2
         </div>
       </section>
       <section aria-labelledby="link-heading" class="min-w-0 border-t border-black pt-7 lg:border-t-0 lg:pt-0">
-        <h2 id="link-heading" class="text-lg font-medium">Link preview</h2>
+        <h2 id="link-heading" class="text-lg font-medium">Link destination</h2>
         <p id="link-empty" class="mt-2 max-w-prose text-sm leading-relaxed">Select a linked phrase in your paragraph, or select words and choose Add link.</p>
         <form id="link-form" hidden class="mt-5" autocomplete="off">
           <fieldset id="link-fields" class="min-w-0 space-y-5">
             <legend class="sr-only">Selected link details</legend>
             <p id="linked-words" class="break-words text-sm leading-relaxed"></p>
+            {groups?.length ? (
+              <div>
+                <label for="link-project" class="block text-sm font-medium">Published project</label>
+                <select id="link-project" class={field}>
+                  <option value="auto" hidden>Newest project</option>
+                  <option value="">Custom URL</option>
+                  {groups.map(group => (
+                    <optgroup label={group.name}>
+                      {group.posts.map(post => <option value={`/work/${post.slug}`}>{post.title}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+            <p id="link-auto" hidden class="text-sm">This phrase follows the newest project in its category. Choose a project to keep it linked to that work.</p>
             <label class="block text-sm font-medium" for="link-href">Destination
               <input id="link-href" data-field="href" type="url" maxlength="2048" required placeholder="https://" class={field} />
             </label>
+            <p class="text-sm">The homepage links directly to the project. Preview details below are saved but don’t appear in the introduction.</p>
             <label class="block text-sm font-medium" for="link-title">Preview title
               <input id="link-title" data-field="title" type="text" maxlength="160" required class={field} />
             </label>
@@ -94,6 +119,7 @@ const field = "mt-2 block min-h-11 w-full border border-black bg-white px-3 py-2
         </div>
       </section>
     </div>
+    {publishingEnabled() && <CaseStudySettings slots={record.document.caseStudies} index={index} />}
     <HomepageSettings />
   </main>
 </div>

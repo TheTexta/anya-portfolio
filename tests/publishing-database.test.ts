@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { DEFAULT_CATEGORIES } from "../src/lib/publishing/content";
+import { defaultDocument } from "../src/lib/cms/default-content";
 
 test("isolated publishing database: private drafts, atomic snapshots, durable scoped refs, stale writes, categories and resume", async () => {
   const db = new PGlite();
@@ -42,7 +43,7 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
       grant execute on function auth.uid() to anon, authenticated, service_role;
       insert into auth.users values ('${editor}');
     `);
-    for (const filename of ["202611090001_anya_portfolio_cms.sql", "202612070001_anya_work_publishing.sql", "202612080004_anya_category_names.sql"]) {
+    for (const filename of ["202611090001_anya_portfolio_cms.sql", "202612070001_anya_work_publishing.sql", "202612080004_anya_category_names.sql", "202612120001_anya_case_studies.sql"]) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${filename}`, import.meta.url), "utf8"));
     }
     await db.exec(`insert into private.anya_portfolio_editors(user_id) values ('${editor}')`);
@@ -79,6 +80,12 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     assert.equal((await db.query("select slug, blocks from public.anya_work_published_posts")).rows.length, 0);
     await assert.rejects(call("anya_work_create_post", [post, "slug", "Bad", film.id, editor]));
     await db.exec(`set role authenticated; set request.jwt.claim.sub = '${editor}'`);
+    const featured = {label: "Film", slug: "a-stable-film-slug"};
+    const empty = {label: "News", slug: null};
+    const homepage = {...defaultDocument, caseStudies: [featured, empty, {...empty, label: "TV"}]};
+    const saveHome = (document: unknown, revision: number) =>
+      call("anya_publish_portfolio", [JSON.stringify(document), revision]);
+    await assert.rejects(saveHome(homepage, 0), /not published/);
     await assert.rejects(call("anya_work_begin_publication", [post, 1, "publish", first]));
     await assert.rejects(db.query("select * from public.anya_work_posts"));
     await db.exec("set role service_role");
@@ -100,6 +107,11 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await db.exec("set role anon");
     assert.equal((await db.query<{ title: string }>("select title from public.anya_work_published_posts")).rows[0]!.title, "First title");
     await assert.rejects(db.query("select post_id from public.anya_work_published_posts"));
+    await db.exec("set role authenticated");
+    await assert.rejects(saveHome({...homepage, caseStudies:[featured, featured, empty]}, 0), /Invalid featured project/);
+    await assert.rejects(saveHome({...homepage, caseStudies:[featured, {...empty, label:" "}, empty]}, 0), /Invalid tab label/);
+    await saveHome(homepage, 0);
+    await assert.rejects(saveHome(defaultDocument, 0), /revision conflict/);
     await db.exec("set role service_role");
 
     // Editing a published draft cannot change the reader's snapshot.
@@ -130,6 +142,11 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await call("anya_work_finish_publication", [unpublish, "[]"]);
     assert.equal((await db.query("select * from public.anya_work_published_posts")).rows.length, 0);
     assert.equal((await db.query("select * from public.anya_work_posts")).rows.length, 1);
+    await db.exec("set role authenticated");
+    await saveHome(homepage, 1);
+    await saveHome(defaultDocument, 2);
+    assert.deepEqual((await db.query("select document from public.anya_portfolio_content")).rows, [{document:homepage}]);
+    await db.exec("set role service_role");
     assert.equal((await db.query<{ desired: boolean }>("select desired from public.anya_work_video_refs where operation_id = $1", [second])).rows[0]!.desired, false);
 
     // A killed request is recovered by an expiring lease. Delayed completion is
