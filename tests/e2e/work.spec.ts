@@ -38,9 +38,9 @@ test("the mobile work index reveals every category and returns to the selected p
   await page.goto("/");
   const toggle = page.locator("#mobile-work summary");
   const menu = page.getByRole("navigation", {name:"Projects"});
-  const resume = page.getByRole("link", {name:"Resume", exact:true});
+  const contact = page.getByRole("link", {name:"Contact", exact:true});
   await expect(menu).toBeHidden();
-  await expect(resume).toBeHidden();
+  await expect(contact).toBeHidden();
   await toggle.click();
   for (const name of ["Film projects", "Social media", "TVM Productions"]) {
     await expect(menu.getByRole("heading", {name, exact:true})).toBeInViewport();
@@ -53,13 +53,14 @@ test("the mobile work index reveals every category and returns to the selected p
   await expect(page.getByRole("main").getByRole("heading", {level: 1})).toHaveText("Screen test");
   await page.goBack();
   await expect(title).toBeFocused();
-  await resume.click({trial:true});
+  await contact.click({trial:true});
   await page.keyboard.press("Escape");
   await expect(toggle).toBeFocused();
   await expect(menu).toBeHidden();
-  await expect(resume).toBeHidden();
+  await expect(contact).toBeHidden();
   await toggle.click();
-  await resume.click();
+  await contact.click();
+  await page.getByRole("link", {name:"Resume", exact:true}).click();
   await expect(page.getByText("A résumé hasn’t been published yet.", {exact:true})).toBeVisible();
 });
 
@@ -82,24 +83,24 @@ test("the mobile sheet reverses mid-flight and switches instantly with reduced m
     const tracks = menu.getAnimations({subtree:true});
     for (const track of tracks) track.currentTime = 160;
     const heading = menu.querySelector("h2")!;
-    const resume = menu.querySelector('a[href="/resume"]')!;
+    const contact = menu.querySelector('a[href="/#contact"]')!;
     function revealed(element: Element) {
       const r = element.getBoundingClientRect();
       return element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
     }
     const headingY = heading.getBoundingClientRect().y;
     const headingRevealed = revealed(heading);
-    const resumeRevealed = revealed(resume);
+    const contactRevealed = revealed(contact);
     const playingForward = tracks.length > 0 && tracks.every(track => track.playbackRate === 1);
     (summary as HTMLElement).click();
     const playingBackward = tracks.every(track => track.playbackRate === -1);
     for (const track of tracks) track.play();
-    return {playingForward, playingBackward, headingY, headingRevealed, resumeRevealed};
+    return {playingForward, playingBackward, headingY, headingRevealed, contactRevealed};
   });
   expect(halfway.playingForward).toBe(true);
   expect(halfway.playingBackward).toBe(true);
   expect(halfway.headingRevealed).toBe(true);
-  expect(halfway.resumeRevealed).toBe(false);
+  expect(halfway.contactRevealed).toBe(false);
   await expect(page.locator("#mobile-work")).not.toHaveAttribute("open", "");
   await expect(page.locator("#mobile-work")).not.toHaveAttribute("data-transitioning", "");
   await page.emulateMedia({reducedMotion:"reduce"});

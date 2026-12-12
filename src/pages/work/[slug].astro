@@ -3,6 +3,7 @@ import "@fontsource-variable/inter/wght.css";
 import "../../styles/global.css";
 import SiteHeader from "../../components/SiteHeader.astro";
 import { loadPublishedPost, loadWorkIndex } from "../../lib/publishing/public.server";
+import { filmPresentation } from "../../lib/publishing/film-presentation.server";
 
 let post;
 try {
@@ -52,11 +53,16 @@ function runs(text: string, links: { start: number; end: number; href: string }[
               </Tag>;
             }
             if (block.type === "image") return <figure><img src={block.url} alt={block.alt} loading="lazy" class="max-h-[85dvh] max-w-full object-contain" />{block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}</figure>;
-            if (block.type === "video" && block.playbackUrl) return <figure>
-              <video controls autoplay muted playsinline src={block.playbackUrl} poster={block.posterUrl} data-stream={block.playbackUrl} aria-label={block.caption || post.title} class="aspect-video max-h-[85dvh] w-full bg-black object-contain"></video>
-              <p hidden data-playback-error role="status" class="mt-2 text-sm">This browser could not play the film. <a href={block.playbackUrl} class="underline">Open the video stream</a>.</p>
-              {block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}
-            </figure>;
+            if (block.type === "video" && block.playbackUrl) {
+              const film = filmPresentation.get(block.videoId);
+              return <figure class:list={{ cropped: film?.crop }} style={{ "--crop": film?.crop }}>
+                <video controls autoplay muted playsinline src={film ? `${block.playbackUrl}#t=${film.start}` : block.playbackUrl}
+                  poster={film?.poster ?? block.posterUrl} data-stream={block.playbackUrl} data-start={film?.start}
+                  aria-label={block.caption || post.title} class="aspect-video max-h-[85dvh] w-full bg-black object-contain"></video>
+                <p hidden data-playback-error role="status" class="mt-2 text-sm">This browser could not play the film. <a href={block.playbackUrl} class="underline">Open the video stream</a>.</p>
+                {block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}
+              </figure>;
+            }
           })}
         </div>
       </article>
@@ -79,3 +85,17 @@ function runs(text: string, links: { start: number; end: number; href: string }[
     </script>
   </body>
 </html>
+
+<style>
+  /* In short windows keep the controls aligned with the full picture. */
+  .cropped {
+    max-width: calc(85dvh * var(--crop));
+    margin-inline: auto;
+  }
+  .cropped video {
+    aspect-ratio: var(--crop);
+    object-fit: cover;
+  }
+  .cropped :global([data-fullscreen="true"]) video,
+  .cropped video:fullscreen { object-fit: contain; }
+</style>

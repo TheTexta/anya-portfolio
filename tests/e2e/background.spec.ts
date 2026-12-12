@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 
 for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
-  test(`the ${viewport.width}px intro scrolls immediately while its ink trails and reverses`, async ({page}) => {
+  test(`the ${viewport.width}px biography scrolls immediately and the print reverses`, async ({page}) => {
     await page.setViewportSize(viewport);
     await page.emulateMedia({reducedMotion:"no-preference"});
     await page.goto("/");
@@ -16,7 +16,10 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
       const header = document.querySelector("header")!;
       return {
         header: rect("header").top, text: rect(".biography").top, studies: rect("#case-studies").top,
-        name: {top: name.top, width: name.width},
+        name: {centre: name.top + name.height / 2, width: name.width},
+        sweep: Number(getComputedStyle(document.querySelector("#portfolio-name")!).getPropertyValue("--name-sweep")),
+        panel: rect(".print").top,
+        bioBottom: rect(".biography").bottom,
         rule: getComputedStyle(header, "::after").content,
         label: rect(".site-name span").top,
         inkCentre: ink.top + ink.height / 2, width: ink.width,
@@ -26,7 +29,7 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
     }, y);
     const start = await measure(0);
     expect(start.width).toBeGreaterThan(viewport.width);
-    expect(start.studies).toBe(viewport.height + 16);
+    expect(start.sweep).toBe(0);
     expect(start.overflow).toBe(false);
     const moved = await measure(120);
     expect(start.rule).toBe("none");
@@ -34,13 +37,31 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
     expect(moved.header).toBe(0);
     expect(moved.label).toBe(start.label);
     expect(start.text - moved.text).toBe(120);
-    if (viewport.width >= 1024) {
-      expect(start.name.top - moved.name.top).toBeCloseTo(120, 1);
-      expect(moved.name.width).toBeCloseTo(start.name.width, 1);
-    }
     expect(start.studies - moved.studies).toBe(120);
-    expect(start.inkCentre - moved.inkCentre).toBeGreaterThan(0);
-    expect(start.inkCentre - moved.inkCentre).toBeLessThan(120);
+    if (viewport.width >= 1024) {
+      const solo = await measure(Math.ceil(start.bioBottom) + 20);
+      expect(solo.bioBottom).toBeLessThan(0);
+      expect(solo.sweep).toBe(0);
+      expect(solo.name.centre).toBeCloseTo((viewport.height + 48) / 2, 1);
+      const release = Math.round(start.studies - viewport.height - 16);
+      const halfway = await measure(release - 280);
+      expect(halfway.sweep).toBeCloseTo(0.5, 1);
+      const held = await measure(release - 40);
+      expect(held).toMatchObject({sweep:1, panel:0, name:solo.name});
+      // The print stays flush under the header for the entire reflection.
+      expect(solo.clip).toMatch(/^inset\(48px /);
+      expect(halfway.clip).toBe(solo.clip);
+      expect(held.clip).toBe(solo.clip);
+      const exit = await measure(release + 250);
+      expect(Math.abs(exit.panel + 250)).toBeLessThanOrEqual(1);
+      expect(exit.name.centre).toBeCloseTo(held.name.centre + exit.panel, 1);
+      expect(exit.sweep).toBe(1);
+      expect(await measure(release - 280)).toEqual(halfway);
+    } else {
+      expect(start.studies).toBe(viewport.height + 16);
+      expect(start.inkCentre - moved.inkCentre).toBeGreaterThan(0);
+      expect(start.inkCentre - moved.inkCentre).toBeLessThan(120);
+    }
     expect(moved.width).toBeLessThan(start.width);
     expect(moved.clip).not.toBe(start.clip);
     expect(await measure(viewport.height)).toMatchObject({header:0, label:start.label, rule:"none"});
@@ -48,6 +69,8 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
     await page.emulateMedia({reducedMotion:"reduce"});
     await expect(page.locator(".artwork")).toHaveCSS("transform", "none");
     const still = await measure(0);
+    expect(still.sweep).toBe(0);
+    expect(still.studies).toBeLessThanOrEqual(viewport.height);
     expect(still.rule).toBe("none");
     expect(still.width).toBe(viewport.width - 32);
     expect(still.inkCentre - (await measure(120)).inkCentre).toBe(120);

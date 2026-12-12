@@ -26,19 +26,25 @@ const nameInk = { a: originalName, c: marbledName, d: discName }[variant];
 
 <style>
   .artwork { container-type: size; }
-  /* Centre both inks on the same crop, independent of the wordmark's optical offset. */
   #portfolio-name {
-    --name-scale: 1;
-    --offset: calc(2.1cqw * var(--name-scale) + var(--name-shift, 0px));
+    --offset: 2.1cqw;
     width: min(83.14%, 71.5rem);
     aspect-ratio: 1143.5 / 203.688;
     left: 50%;
     top: 50%;
     translate: -50% calc(-50% + var(--offset));
-    scale: var(--name-scale);
     mask-size: 100% 100%;
-    background-size: calc(max(100cqw, 56.83334cqh) / var(--name-scale)) auto;
-    background-position: center calc(50% - var(--offset) / var(--name-scale));
+    background-size: max(100cqw, 56.83334cqh) auto;
+    background-position: center calc(50% - var(--offset));
+  }
+  :global(body[data-opening]) #portfolio-name { --offset: 1.5rem; }
+  /* Without WebGL, the same scroll position moves a glint inside the SVG mask. */
+  .artwork:has(canvas.invisible) #portfolio-name::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 39%, #d5beff80 46%, #fffaff 50%, #ffbedb80 54%, transparent 61%);
+    transform: translateX(calc((var(--name-sweep, 0) - .5) * 136%));
   }
 </style>
 
@@ -78,6 +84,7 @@ const nameInk = { a: originalName, c: marbledName, d: discName }[variant];
       uPointer: { value: new Vector2() },
       uHover: { value: 0 },
       uLettering: { value: glyphMask },
+      uNameSweep: { value: 0 },
       uHeadingRect: { value: new Vector4() },
     };
     const defines: Record<string, number> = {};
@@ -145,7 +152,9 @@ const nameInk = { a: originalName, c: marbledName, d: discName }[variant];
     function animate(now: number) {
       if (previousTime !== undefined) uniforms.uTime.value += Math.min(now - previousTime, 100) * shaderTimePerMs;
       previousTime = now;
-      uniforms.uScroll.value = Math.min(1, Math.max(0, window.scrollY / window.innerHeight));
+      // Travel in viewport units through the wordmark hold and the panel's exit.
+      uniforms.uScroll.value = Math.max(0, window.scrollY / window.innerHeight);
+      uniforms.uNameSweep.value = Number(artwork.style.getPropertyValue("--name-sweep"));
       draw();
     }
     let inView = true;
@@ -158,6 +167,7 @@ const nameInk = { a: originalName, c: marbledName, d: discName }[variant];
       if (showCanvas && reducedMotion.matches) {
         uniforms.uTime.value = 0;
         uniforms.uScroll.value = 0;
+        uniforms.uNameSweep.value = 0;
         uniforms.uHover.value = 0;
         draw();
       }

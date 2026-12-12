@@ -1,5 +1,3 @@
-import { animate } from "motion/mini";
-
 function typeTitle(title: HTMLElement) {
   const node = title.firstChild;
   if (!node?.textContent || !CSS.highlights || typeof Highlight === "undefined" || !Intl.Segmenter) return;
@@ -98,7 +96,7 @@ export function studyPreview(media: HTMLElement) {
   const toggle = media.querySelector("button");
   const stream = media.dataset.stream;
   const enabled = matchMedia("(min-width: 64rem) and (prefers-reduced-motion: no-preference)");
-  let visible = false;
+  let nearby = false, visible = false;
   let player: HTMLVideoElement | undefined;
   let detach: (() => void) | undefined;
 
@@ -122,46 +120,71 @@ export function studyPreview(media: HTMLElement) {
   if (!toggle || !stream) return;
 
   const title = media.closest("article")!.querySelector("h2")!.textContent;
+  const cropped = !!image.style.aspectRatio;
   let paused = false;
+  function setPaused(value: boolean) {
+    paused = value;
+    toggle!.dataset.playing = String(!paused);
+    toggle!.setAttribute("aria-label", `${paused ? "Play" : "Pause"} preview of ${title}`);
+  }
+
+  function updatePlayback(video: HTMLVideoElement) {
+    if (!visible || paused || document.hidden) {
+      video.pause();
+    } else if (video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      void video.play().catch(error => {
+        // Leaving the viewport can interrupt a pending play request.
+        if (player === video && error.name !== "AbortError") setPaused(true);
+      });
+    }
+  }
+
   const sync = async () => {
-    if (!visible || document.hidden || !enabled.matches || media.hidden) return stop();
-    if (player) return;
+    if (!enabled.matches || media.hidden) return stop();
+    // A scroll changes playback only. Keep the stream, decoded frame and playhead.
+    if (player) return updatePlayback(player);
+    if ((!nearby && !visible) || document.hidden) return;
     const video = document.createElement("video");
     player = video;
     video.muted = true;
     video.loop = true;
     video.playsInline = true;
-    video.autoplay = !paused;
-    video.preload = "none";
+    video.preload = "auto";
+    if (media.dataset.start) video.dataset.start = media.dataset.start;
     video.setAttribute("aria-hidden", "true");
     video.className = "absolute inset-0 size-full object-cover opacity-0";
+    // A stream can differ from its poster. Respect an explicit letterbox crop.
+    if (!cropped) video.addEventListener("resize", () => {
+      if (player === video && video.videoWidth && video.videoHeight) {
+        image.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+      }
+    });
     media.append(video);
-    video.addEventListener("playing", () => {
+    video.addEventListener("loadeddata", () => {
       if (player !== video) return;
       toggle.hidden = false;
       video.classList.remove("opacity-0");
-      animate(video, {transform: ["translateX(100%)", "translateX(0%)"]},
-        {duration: 0.62, ease: [0.22, 0.72, 0.18, 1]});
+      updatePlayback(video);
     }, {once:true});
     const fallback = () => { if (player === video) stop(); };
     video.addEventListener("playback-unavailable", fallback);
     try {
       const { attachVideoPlayback } = await import("../lib/video-playback");
       if (player !== video) return;
-      toggle.hidden = !paused;
       detach = attachVideoPlayback(video, stream);
     } catch { fallback(); }
   };
 
   toggle.addEventListener("click", () => {
     if (!player) return;
-    const video = player;
-    paused = !paused;
-    toggle.dataset.playing = String(!paused);
-    toggle.setAttribute("aria-label", `${paused ? "Play" : "Pause"} preview of ${title}`);
-    if (paused) video.pause();
-    else void video.play().catch(() => { if (player === video) stop(); });
+    setPaused(!paused);
+    updatePlayback(player);
   });
+  // Buffer the opening frame before the mask enters the viewport.
+  new IntersectionObserver(([entry]) => {
+    nearby = !!entry?.isIntersecting;
+    if (nearby) void sync();
+  }, {rootMargin: "600px 0px"}).observe(media);
   new IntersectionObserver(([entry]) => {
     visible = !!entry?.isIntersecting;
     void sync();

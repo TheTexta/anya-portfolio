@@ -8,6 +8,7 @@ import FoldedStripes from "../components/FoldedStripes.astro";
 import PortfolioParagraph from "../components/PortfolioParagraph.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import CaseStudies from "../components/CaseStudies.astro";
+import Contact from "../components/Contact.astro";
 import { loadPortfolio } from "../lib/cms/backend.server";
 import { loadCaseStudies, loadWorkIndex } from "../lib/publishing/public.server";
 
@@ -54,13 +55,10 @@ const variant = requested === "a" || requested === "c" ? requested : "d";
         </div>
       </div>
       {studies.length > 0 && <CaseStudies studies={studies} />}
-      <section class="hidden min-h-[39.875rem] place-items-center lg:grid">
-        <h2 class="text-[2.5rem] leading-[2.1875rem] font-bold">Seeking Work</h2>
-      </section>
+      <Contact />
     </main>
     <footer class="relative hidden grid-cols-12 items-center gap-4 px-4 py-1.5 text-2xl leading-9 font-bold lg:grid">
       <a href="https://dextery.dev/" class="col-span-3 justify-self-start underline-offset-4 hover:underline">CC: dexter.dev</a>
-      <a href="/resume" class="col-start-12 justify-self-end underline-offset-4 hover:underline min-[85rem]:justify-self-center">Resume</a>
     </footer>
   </body>
 </html>
@@ -87,7 +85,7 @@ const variant = requested === "a" || requested === "c" ? requested : "d";
     .introduction { min-height: 54.25rem; }
   }
 
-  /* The opening occupies one viewport, with no pinned scroll distance. */
+  /* The mobile print and biography scroll together. */
   body[data-opening] .intro-track { padding-top: calc(1rem + var(--extra)); }
   body[data-opening] .print {
     inset: calc(-1 * var(--frame-top)) -1rem 0;
@@ -97,6 +95,26 @@ const variant = requested === "a" || requested === "c" ? requested : "d";
   body[data-opening] .print :global(.artwork) {
     inset: var(--frame-top) 1rem 0;
   }
+  @media (width >= 64rem) {
+    /* Only the print sticks. Biography links keep their native scroll positions. */
+    body[data-opening] .intro-track { padding-top: 0; }
+    body[data-opening] .introduction {
+      display: grid;
+      grid-template-columns: 100%;
+      align-items: start;
+      min-height: calc(100svh - 3rem + var(--hold, 0px));
+      padding: 0;
+    }
+    body[data-opening] .print, body[data-opening] :global(.biography) { grid-area: 1 / 1; }
+    body[data-opening] :global(.biography) { justify-self: center; }
+    body[data-opening] .print {
+      position: sticky;
+      inset: 0 auto auto;
+      margin: -3rem -1rem 0;
+      height: 100svh;
+    }
+    body[data-opening] .print :global(.artwork) { inset: 0 1rem; }
+  }
   html { scroll-padding-top: 4rem; }
   body :global(header) { position: sticky; top: 0; }
   /* One edge, painted in header space. Neither glyphs nor icon switch
@@ -105,13 +123,14 @@ const variant = requested === "a" || requested === "c" ? requested : "d";
     --paper: max(var(--edge), var(--project-edge, 0px));
     background: linear-gradient(white var(--paper), transparent var(--paper));
   }
-  body[data-opening] :global(header :is(.site-name, .contact, #work-index summary, .nav-underline)),
+  /* During a turn, paint each moving text mask on its own layer. */
+  body[data-opening] :global(header :is(.site-name, .contact, #work-index summary:not(:has([aria-hidden])), #work-index summary:has([aria-hidden]) span, .nav-underline)),
   body[data-opening] :global(#mobile-work)::before {
     --cut: calc(var(--paper) - var(--ink-top, 0px));
     background: linear-gradient(currentColor var(--cut), rgb(255 255 255 / 82%) var(--cut)),
       var(--inverse) var(--ink-x, center) var(--ink-y, center) / 12rem auto;
   }
-  body[data-opening] :global(header :is(.site-name, .contact, #work-index summary)) {
+  body[data-opening] :global(header :is(.site-name, .contact, #work-index summary:not(:has([aria-hidden])), #work-index summary:has([aria-hidden]) span)) {
     background-clip: text;
     -webkit-text-fill-color: transparent;
   }

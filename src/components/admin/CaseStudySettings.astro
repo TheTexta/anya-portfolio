@@ -13,6 +13,7 @@ const published = new Set(groups?.flatMap(category => category.posts.map(post =>
     <>
       <p class="mt-2 max-w-prose text-sm leading-relaxed">
         Feature up to three published projects. Each preview uses the project’s opening text and first image or video poster.
+        On desktop, the category label replaces “Projects” while the study is in view.
         Choose <strong>Publish changes</strong> above to save these with your biography.
       </p>
       {!groups.length && <p class="mt-3 text-sm">Publish a project in <a class="underline" href="/admin/posts">Blog posts</a> to feature it here.</p>}
@@ -20,7 +21,7 @@ const published = new Set(groups?.flatMap(category => category.posts.map(post =>
         <legend class="sr-only">Homepage case studies</legend>
         {slots.map(({ label, slug }, i) => (
           <div class="min-w-0 space-y-4" data-study-slot>
-            <label class="block text-sm font-medium">Tab label {i + 1}
+            <label class="block text-sm font-medium">Category label {i + 1}
               <input class="publishing-field mt-2" value={label} type="text" maxlength="40" required />
             </label>
             <label class="block text-sm font-medium">Featured project {i + 1}

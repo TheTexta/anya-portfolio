@@ -104,23 +104,40 @@ test("the 2px underline follows the open menu, returns to the name and follows k
   await expectAligned();
 });
 
-test("case study hover keeps the grid still and the moving fill follows the latest choice", async ({ page }) => {
+test("the category turns up inside the Projects trigger and still opens the dropdown", async ({ page }) => {
+  await page.emulateMedia({reducedMotion:"no-preference"});
   await page.goto("/");
-  const tabs = page.getByRole("navigation", {name:"Case study category"}).getByRole("link");
-  const production = tabs.nth(1);
-  await production.evaluate(tab => tab.scrollIntoView({ block: "center" }));
-  const before = await production.boundingBox();
-  await production.hover();
-  await expect(production).toHaveCSS("border-top-color", "rgb(4, 0, 15)");
-  await expect(production).toHaveCSS("border-radius", "16px");
-  expect(await production.boundingBox()).toEqual(before);
-  await expectMarker(tabs.first(), ".selection");
-  await tabs.last().click();
-  await page.keyboard.press("ArrowLeft");
-  await expectMarker(production, ".selection");
-  await expect(production).toHaveAttribute("aria-current", "location");
-  await page.setViewportSize({width: 1100, height: 1000});
-  await expectMarker(production, ".selection");
+  await page.evaluate(() => document.fonts.ready);
+  const trigger = page.locator("#work-index summary");
+  const name = page.locator(".site-name");
+  const before = await name.boundingBox();
+  await expect(trigger).toHaveAccessibleName("Projects");
+  await expect(page.locator("#case-studies nav")).toHaveCount(0);
+  const turn = await trigger.evaluate(async el => {
+    document.querySelector("#study-1")!.scrollIntoView();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return el.getAnimations({subtree:true}).map(a => {
+      a.pause();
+      a.currentTime = 45;
+      return (a.effect as KeyframeEffect).target!.getBoundingClientRect().top;
+    });
+  });
+  expect(turn).toHaveLength(2);
+  expect(Math.min(...turn)).toBeLessThan(0);
+  expect(Math.max(...turn)).toBeGreaterThan(20);
+  // Interrupt the first turn before it finishes.
+  await page.locator("#study-2").evaluate(el => el.scrollIntoView());
+  await expect(trigger).toHaveAccessibleName("Production, Projects");
+  await expect(trigger).toHaveText("Production");
+  expect(await name.boundingBox()).toEqual(before);
+  // Move onto the sticky header without Playwright scrolling the target to centre.
+  const box = (await trigger.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator("#project-list")).toBeVisible();
+  await expect(trigger).toHaveText("Production");
+  await expectMarker(trigger.locator("span"), ".nav-underline");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
 });
 
 test("study copy uses the space above a separate Read more row at each width", async ({page}) => {
@@ -145,7 +162,8 @@ test("study copy uses the space above a separate Read more row at each width", a
         remaining: link.top - last.bottom,
         separate: span.getBoundingClientRect().bottom <= link.top,
         pinned: link.right === column.right && link.bottom === column.bottom,
-        mediaHeight: Math.round(media.height),
+        ratio: media.width / media.height,
+        mediaBottom: article.getBoundingClientRect().bottom - media.bottom,
         titleTop: Math.round(title.top - article.getBoundingClientRect().top),
         linkFromBottom: article.getBoundingClientRect().bottom - link.bottom,
       };
@@ -155,44 +173,87 @@ test("study copy uses the space above a separate Read more row at each width", a
   const desktop = await measure(long);
   expect(desktop.chars).toBeGreaterThan(700);
   expect(Math.abs(desktop.remaining)).toBeLessThan(20);
-  expect(desktop).toMatchObject({separate:true, pinned:true, mediaHeight:606, titleTop:0, linkFromBottom:32});
+  expect(desktop).toMatchObject({separate:true, pinned:true, mediaBottom:32, titleTop:32, linkFromBottom:32});
+  expect(desktop.ratio).toBeCloseTo(16/9, 3);
+  await short.scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await measure(short)).ratio).toBeCloseTo(4/3, 3);
+  expect((await measure(short)).mediaBottom).toBe(32);
   await page.setViewportSize({width:390,height:844});
-  await expect.poll(async () => (await measure(long)).chars).toBeLessThan(desktop.chars);
+  await long.scrollIntoViewIfNeeded();
+  await expect(long.locator("span")).toHaveCSS("-webkit-line-clamp", "12");
   const mobile = await measure(long);
-  expect(Math.abs(mobile.remaining)).toBeLessThan(20);
-  expect(mobile).toMatchObject({separate:true, pinned:true, mediaHeight:224, titleTop:272, linkFromBottom:32});
+  expect(mobile.ratio).toBeCloseTo(16/9, 3);
+  expect(mobile).toMatchObject({separate:true, pinned:true, titleTop:249, linkFromBottom:32});
+  expect((await measure(short)).ratio).toBeCloseTo(4/3, 3);
   await expect(short.locator("span")).toHaveText("A second published project with a long title.");
   expect((await measure(short)).pinned).toBe(true);
   await page.setViewportSize({width:1440,height:1000});
   await expect.poll(async () => (await measure(long)).chars).toBe(desktop.chars);
 });
 
-test("scrolling through stacked studies moves the sticky indicator in both directions without stealing focus", async ({page}) => {
+test("desktop alternates by visible study, while phones always put the still first", async ({page, request}) => {
+  const state = "http://127.0.0.1:54329/__state";
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await request.post(state, {data:{withdrawn:["screen-test"]}});
+  try {
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const rows = page.locator("#case-studies article");
+    const positions = () => rows.evaluateAll(articles => articles.map(article => {
+      const title = article.querySelector("h2")!;
+      const text = title.getBoundingClientRect();
+      const frame = article.querySelector(".study-media")!.getBoundingClientRect();
+      return {
+        gap: Math.max(frame.left - text.right, text.left - frame.right, text.top - frame.bottom),
+        mediaLeft: frame.left < text.left,
+        title: getComputedStyle(title).textAlign,
+      };
+    }));
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({width, height:900});
+      expect(await positions()).toEqual([
+        {gap:16, mediaLeft:false, title:"start"},
+        {gap:16, mediaLeft:true, title:"right"},
+      ]);
+    }
+    await page.setViewportSize({width:390, height:844});
+    expect(await positions()).toEqual(Array(2).fill({gap:32, mediaLeft:false, title:"justify"}));
+  } finally {
+    await request.post(state, {data:{withdrawn:[]}});
+  }
+});
+
+test("the desktop header follows studies in both directions without stealing focus", async ({page}) => {
   await page.setViewportSize({width:1440, height:780});
   await page.goto("/");
-  const nav = page.getByRole("navigation", {name:"Case study category"});
+  const trigger = page.locator("#work-index summary");
   const studies = page.getByRole("article");
   await expect(studies).toHaveCount(3);
   await expect(studies.first().locator(".study-media")).toHaveCSS("border-radius", "16px");
   await expect(studies.last().locator("img")).toHaveAttribute("src", /poster\.png\?audience$/);
-  await nav.getByRole("link").first().focus();
+  await page.keyboard.press("Tab");
+  await expect(trigger).toBeFocused();
   for (const i of [0, 1, 2, 1, 0]) {
     await studies.nth(i).evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 100));
-    const current = nav.getByRole("link").nth(i);
-    await expect(current).toHaveAttribute("aria-current", "location");
-    await expect(nav.locator("[aria-current]")).toHaveCount(1);
-    await expectMarker(current, ".selection");
-    expect((await nav.boundingBox())!.y).toBe(48);
-    await expect(nav.getByRole("link").first()).toBeFocused();
+    await expect(trigger).toHaveText(["Media Communications", "Production", "Audience Strategy"][i]!);
+    await expect(trigger).toBeFocused();
+    await expectMarker(trigger.locator("span"), ".nav-underline");
   }
+  await page.keyboard.press("Enter");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(trigger).toHaveText("Projects");
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(trigger).toHaveAccessibleName("Projects");
   await expect(page.locator(".summary [aria-hidden]")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => CSS.highlights.has("study-pending"))).toBe(false);
 });
 
-test("case study links scroll below both headers and preserve reading order on phones", async ({ page }) => {
+test("reduced motion switches categories immediately and preserves phone reading order", async ({ page }) => {
   await page.emulateMedia({reducedMotion: "reduce"});
   await page.goto("/");
-  const nav = page.getByRole("navigation", {name:"Case study category"});
+  const trigger = page.locator("#work-index summary");
   const panels = page.getByRole("article");
   await expect(panels).toHaveCount(3);
   await expect(panels.first()).toHaveAccessibleName("Media Communications");
@@ -200,26 +261,43 @@ test("case study links scroll below both headers and preserve reading order on p
   await expect(panels.locator("video")).toHaveCount(0);
   await expect(panels.first().locator("p > span")).toHaveText(/^Our crew followed.+…$/);
   await expect(panels.first()).not.toContainText("Closing credits");
-  await nav.getByRole("link", {name:"Production"}).click();
-  await expect(nav.locator("[aria-current]")).toHaveText("Production");
-  expect((await panels.nth(1).boundingBox())!.y).toBe(128);
+  await panels.nth(1).evaluate(el => el.scrollIntoView());
+  await expect(trigger).toHaveAccessibleName("Production, Projects");
+  expect(await trigger.evaluate(el => el.getAnimations({subtree:true}).length)).toBe(0);
   await expect(page.locator(".summary [aria-hidden]")).toHaveCount(0);
-  await page.keyboard.press("ArrowRight");
-  await expect(nav.locator("[aria-current]")).toHaveText("Audience Strategy");
-  await expect(nav.locator("[aria-current]")).toBeFocused();
-  expect((await panels.last().boundingBox())!.y).toBe(128);
-  await expectMarker(nav.locator("[aria-current]"), ".selection");
-  await expect(page.getByRole("link", {name:"Contact"})).toHaveAttribute("href", /linkedin\.com\/in\/anya-kasuri-/);
-  await expect(page.getByRole("heading", {name:"Seeking Work"})).toBeVisible();
+  await panels.last().evaluate(el => el.scrollIntoView());
+  await expect(trigger).toHaveText("Audience Strategy");
   await page.setViewportSize({width: 390, height: 844});
-  await expect(nav).toBeHidden();
-  await expect(page.getByRole("link", {name:/Read more about Audience stories/})).toBeFocused();
+  await expect(trigger).toBeHidden();
+  await expect(trigger).toHaveText("Projects");
+  await expect(page.locator("#mobile-work summary")).toHaveAccessibleName("Work index");
   await expect(page.getByRole("article")).toHaveCount(3);
   await expect(page.locator("#case-studies h2")).toHaveText(["Campus broadcast", "Screen test", /^Audience stories/]);
   await expect(page.getByRole("contentinfo")).toBeHidden();
   await page.setViewportSize({width: 1440, height: 1000});
-  await expect(nav.locator("[aria-current]")).toHaveText("Audience Strategy");
+  await expect(trigger).toHaveText("Audience Strategy");
 });
+
+for (const width of [1440, 390]) {
+  test(`Contact reaches the final section from the homepage and a project at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height:900});
+    for (const path of ["/", "/work/screen-test"]) {
+      await page.goto(path);
+      if (width < 1024) await page.locator("#mobile-work summary").click();
+      await page.getByRole("link", {name:"Contact", exact:true}).click();
+      await expect(page).toHaveURL(/\/#contact$/);
+      const contact = page.getByRole("region", {name:"Let’s work together."});
+      await expect(contact.getByRole("heading")).toBeInViewport({ratio:1});
+      if (width >= 1024) await expect(page.getByRole("contentinfo")).toBeInViewport({ratio:.97});
+      await expect(contact.getByRole("link", {name:"Email"})).toHaveAttribute("href", "mailto:anyakasurii@gmail.com");
+      await expect(contact.getByRole("link", {name:"LinkedIn"})).toHaveAttribute("href", /linkedin\.com\/in\/anya-kasuri-/);
+      await expect(contact.getByRole("link", {name:"Resume"})).toHaveAttribute("href", "/resume");
+      await expect(page.locator('a[href="/resume"]')).toHaveCount(1);
+      await expect(page.locator("main")).toHaveJSProperty("inert", false);
+      await expect(page.locator("#mobile-work")).not.toHaveAttribute("open", "");
+    }
+  });
+}
 
 test("case studies remain readable and link to complete projects without JavaScript", async ({ browser, baseURL }) => {
   const page = await browser.newPage({baseURL, javaScriptEnabled:false});

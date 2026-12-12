@@ -24,6 +24,8 @@ The retired B (infrared) fallback pair and shader path have been removed. The or
 
 D's marbled-disc pair is the default fallback; C remains explicitly selectable. The fallback inks share a centred cover crop. Homepage prose and previews use self-hosted Source Serif 4 from `@fontsource-variable/source-serif-4`, including its optical-size axis.
 
+The three replacement film posters are frames from Anya’s published 1280 × 720 HLS renditions, decoded with FFmpeg and encoded with Sharp as WebP at quality 82. `aqualung.webp` is from 7.2s, `ssmu-open-air-cinema.webp` from 5.5s and `the-huji-motion.webp` from 1.3s. The upload IDs and display settings live in `src/lib/publishing/film-presentation.server.ts`. Aqualung retains the source framing here so the same crop applies to its still and stream.
+
 The [portfolio Figma file](https://www.figma.com/design/P5gauYoTKwX8KMVYytOVHu/Anyas-site?node-id=0-1) supplies `case-study.jpg` (the shared 640 × 360 film still), `portfolio-wordmark.svg` (Gilda Display outlines, used as the CSS and WebGL mask), `menu-bars.svg` and `menu-close.svg`. These are the original design assets, not screen captures.
 
 `public/favicon.ico` uses a single D composition at 682 × 1200, time zero, with `uFoldSeed=(0.74,-0.62,0.21,-0.48)` and no pointer. The paper and name ink share a 340 × 340 crop at (84, 790) from the top left. “AK” is centred in Instrument Serif Italic 400 and masks the name ink just like the homepage title. The icon contains 16, 32, 48 and 64 px versions of that composition.

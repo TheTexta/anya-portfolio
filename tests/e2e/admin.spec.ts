@@ -124,14 +124,14 @@ test("case study slots share the homepage revision and follow published projects
   await expect(page.locator("#case-study-status")).toContainText("different project");
   await expect(publish).toBeDisabled();
   await second.selectOption("");
-  await page.getByLabel("Tab label 1").fill("Film");
+  await page.getByLabel("Category label 1").fill("Film");
   await page.getByRole("textbox", {name:"Portfolio paragraph"}).fill("Anya makes films.");
   await publish.click();
   await expect(page.locator("#editor-status")).toContainText("Published.");
   await page.reload();
   await expect(first).toHaveValue("screen-test");
   await expect(second).toHaveValue("");
-  await expect(page.getByLabel("Tab label 1")).toHaveValue("Film");
+  await expect(page.getByLabel("Category label 1")).toHaveValue("Film");
   await expect(publish).toBeDisabled();
 
   await second.selectOption("broadcast");
@@ -142,9 +142,11 @@ test("case study slots share the homepage revision and follow published projects
   await second.selectOption("");
   await page.goto("/");
   await expect(page.locator(".biography")).toHaveText("Anya makes films.");
-  const studies = page.getByRole("navigation", {name:"Case study category"});
-  await expect(studies.getByRole("link")).toHaveCount(2);
-  await expect(page.getByRole("article", {name:"Film"})).toContainText("Read the credits.");
+  const studies = page.getByRole("article");
+  await expect(studies).toHaveCount(2);
+  await expect(studies.first()).toContainText("Read the credits.");
+  await studies.first().evaluate(el => el.scrollIntoView());
+  await expect(page.locator("#work-index summary")).toHaveText("Film");
   await state({publishedTitle:"Revised film"});
   await page.reload();
   await page.getByRole("link", {name:"Read more about Revised film"}).click();
@@ -153,8 +155,9 @@ test("case study slots share the homepage revision and follow published projects
 
   await state({withdrawn:["screen-test"]});
   await page.goto("/");
-  await expect(page.getByRole("article")).toHaveCount(1);
-  await expect(studies).toBeHidden();
+  await expect(studies).toHaveCount(1);
+  await studies.first().evaluate(el => el.scrollIntoView());
+  await expect(page.locator("#work-index summary")).toHaveText("Audience Strategy");
   await page.goto("/admin");
   await expect(first.locator("option:checked")).toHaveText("Unpublished: screen-test");
   await state({withdrawn:["screen-test", "audience-stories"]});
@@ -162,7 +165,7 @@ test("case study slots share the homepage revision and follow published projects
   await expect(page.locator("#case-studies")).toHaveCount(0);
   await state({withdrawn:[]});
   await page.reload();
-  await expect(studies.getByRole("link", {name:"Film"})).toBeVisible();
+  await expect(studies.first()).toHaveAccessibleName("Film");
   await request.post(`${backend}/__reset`, {data:{}});
 });
 
@@ -170,7 +173,7 @@ test("failed saves and conflicts leave local edits intact", async ({ page, reque
   await signIn(page);
   await page.getByRole("button", { name: "TVM President.", exact: true }).click();
   await page.getByLabel("Preview description", { exact: true }).fill("An unsaved description.");
-  await page.getByLabel("Tab label 1").fill("Unsaved label");
+  await page.getByLabel("Category label 1").fill("Unsaved label");
   await request.post(`${backend}/__state`, { data: { failPublish: true } });
   await page.getByRole("button", { name: "Publish changes" }).click();
   await expect(page.locator("#editor-status")).toContainText("could not be published");
@@ -178,7 +181,7 @@ test("failed saves and conflicts leave local edits intact", async ({ page, reque
   await request.post(`${backend}/__state`, { data: { failPublish: false, bumpRevision: true } });
   await page.getByRole("button", { name: "Publish changes" }).click();
   await expect(page.locator("#editor-status")).toContainText("another tab");
-  await expect(page.getByLabel("Tab label 1")).toHaveValue("Unsaved label");
+  await expect(page.getByLabel("Category label 1")).toHaveValue("Unsaved label");
   await expect(page.getByLabel("Preview description", { exact: true })).toHaveValue("An unsaved description.");
 });
 

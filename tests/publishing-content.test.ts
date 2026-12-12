@@ -19,7 +19,7 @@ test("case studies keep the full paragraph text for layout and choose the first 
     {...video, posterUrl: "/poster.webp"}, image,
     {type: "paragraph", text: "  A\n   film. "}, {type: "paragraph", text: "On set. ".repeat(40)},
   ]);
-  assert.deepEqual(preview.media, {src: "/poster.webp", alt: "", stream: video.playbackUrl});
+  assert.deepEqual(preview.media, {src: "/poster.webp", alt: "", stream: video.playbackUrl, videoId: video.videoId});
   assert.equal(preview.excerpt, `A film. ${"On set. ".repeat(40).trim()}`);
 });
 

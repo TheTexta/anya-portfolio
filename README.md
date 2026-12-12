@@ -6,7 +6,7 @@ and an optional protected publishing workspace at `/admin`.
 ## Features
 
 - A full-screen marbled introduction that recedes with native scrolling, with a Projects dropdown on desktop and a full-screen index on mobile.
-- Up to three CMS-selected case studies stacked in reading order, with a sticky desktop selector that follows scrolling and **Read more** links.
+- Up to three CMS-selected case studies stacked in reading order, with **Read more** links and a desktop Projects button that shows the current category as you scroll.
 - Dotted biography links open published projects directly, including without JavaScript.
 - A category index with individual project pages, and a résumé download when a PDF is published.
 - Protected Homepage and Blog posts workspaces for text, images and original films.
@@ -83,8 +83,10 @@ and required test ports. These local tests do not replace approved backend accep
   `?variant=a` is a fixed original-print backup and `?variant=c` keeps the alternate
   marbling. C/D vary on reload, not on resize or menu interaction.
 - `src/components/CaseStudies.astro` renders the [Figma layout](https://www.figma.com/design/P5gauYoTKwX8KMVYytOVHu/Anyas-site?node-id=1-96)
-  with fitted excerpts, images and masked video transitions from the selected published projects. Configure them in
-  **Homepage → Case studies**. Contact opens Anya’s public LinkedIn profile.
+  with fitted excerpts, images and aspect-ratio-aware video previews from the selected published projects. Configure them in
+  **Homepage → Case studies**.
+- Contact navigates to the homepage’s `#contact` section. `src/components/Contact.astro`
+  groups Email, LinkedIn and the published résumé route (`/resume`) on all screens.
 - The optional CMS uses Supabase Auth/Postgres with site-specific editor access
   and separate private/published R2 image storage.
 

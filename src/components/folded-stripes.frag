@@ -1,6 +1,7 @@
 // Procedural folded sheet. The only sampled texture is the H1's glyph mask.
 uniform float uTime;
 uniform float uScroll;
+uniform float uNameSweep;
 uniform vec4 uFoldSeed;
 uniform vec2 uBufferSize;
 uniform vec2 uVisibleArea;
@@ -14,6 +15,9 @@ const float TAU = 6.2831853;
 const vec3 PINK = vec3(1.0, 0.34, 0.57);
 const vec3 SCARLET = vec3(0.92, 0.005, 0.14);
 const vec3 VIOLET = vec3(0.61, 0.015, 0.60);
+const vec3 ROSE = vec3(1.0, 0.36, 0.56);
+const vec3 PEARL = vec3(1.0, 0.98, 1.0);
+const vec3 INDIGO = vec3(0.48, 0.10, 0.70);
 
 float glyphCoverage() {
   vec2 uv = (vScreenUv - uHeadingRect.xy) / uHeadingRect.zw;
@@ -21,6 +25,26 @@ float glyphCoverage() {
   // The mask is rasterised at drawing-buffer scale. Implicit mip selection across
   // the bounds check can bleed distant glyphs into an otherwise transparent edge.
   return textureLod(uLettering, vec2(uv.x, 1.0 - uv.y), 0.0).a;
+}
+
+// Slightly separate the reflected colours on either side of the pearly centre.
+vec3 discSpectrum(float distanceToLight) {
+  vec3 offset = vec3(distanceToLight) - vec3(0.4, 0.0, -0.4);
+  return exp(-offset*offset);
+}
+
+vec3 compositeName(vec3 ink, vec3 negative, float grooves) {
+  float coverage = glyphCoverage();
+  if (coverage > 0.0 && uNameSweep > 0.0 && uNameSweep < 1.0) {
+    // Pin the sweep to the lettering, even as the marbling drifts behind it.
+    vec2 uv = (vScreenUv - uHeadingRect.xy) / uHeadingRect.zw;
+    float across = uv.x + 0.085 * (uv.y - 0.5);
+    float d = (across - mix(-0.18, 1.18, uNameSweep)) / 0.075;
+    vec3 sheen = discSpectrum(d) * (0.74 + 0.10 * grooves);
+    float glint = 0.36 * exp(-12.0 * d*d);
+    negative = mix(negative, PEARL, min(sheen + glint, 1.0));
+  }
+  return mix(ink, negative, coverage);
 }
 
 #ifdef MARBLED_INK
@@ -38,14 +62,14 @@ vec2 pullInk(vec2 uv, vec2 centre, vec2 radii, float turn) {
 }
 
 #ifdef DISC_FINISH
-vec3 discHighlight(vec3 ink, float level, float hover) {
+vec3 discHighlight(vec3 ink, float level, float hover, out float grooves) {
   // Concentric tracks extend from a hub just outside the print. Use paper
   // proportions so they remain circular when the viewport crops the sheet.
   vec2 radial = (vUv - vec2(-0.16, 0.30 + 0.09*uFoldSeed.y)) * vec2(682.0/1200.0, 1.0);
   float radius = length(radial);
   float track = 215.0 * radius;
   float resolved = 1.0 - smoothstep(0.22, 0.5, fwidth(track));
-  float grooves = resolved * cos(TAU*track);
+  grooves = resolved * cos(TAU*track);
 
   // The marbling bends one reflection shared by the paper and its palette negative.
   float tilt = 0.54 + 0.32*sin(6.7*level) + 0.19*sin(0.24*uTime + uFoldSeed.x)
@@ -54,15 +78,14 @@ vec3 discHighlight(vec3 ink, float level, float hover) {
   // Only pale ink catches the light. Keep the colour split within the glint.
   float brightness = dot(ink, vec3(0.2126, 0.7152, 0.0722));
   float highlight = smoothstep(0.37, 0.49, brightness);
-  vec3 offset = (sweep - vec3(0.018, 0.0, -0.018)) / 0.045;
-  return exp(-offset*offset) * highlight * (0.58 + 0.025*grooves);
+  return discSpectrum(sweep / 0.045) * highlight * (0.58 + 0.025*grooves);
 }
 #endif
 
 vec3 marbledInk(float hover) {
   // Scrolling pulls the two ink pools in opposite directions, reversibly.
-  float drift = sin(0.21*uTime) + 1.8*uScroll;
-  vec2 uv = vUv + hover * vec2(0.018, -0.012) + vec2(0.045*uScroll, 0.0);
+  float drift = sin(0.21*uTime) + 2.35*uScroll;
+  vec2 uv = vUv + hover * vec2(0.018, -0.012) + vec2(0.06, -0.04)*uVisibleArea*uScroll;
   // Keep one pull in each half, but let them trade breadth, position and handedness.
   vec2 lowerCentre = vec2(0.33, 0.30) + vec2(0.25, 0.14)*uFoldSeed.xy;
   vec2 upperCentre = vec2(0.60, 0.72) + vec2(0.26, 0.15)*uFoldSeed.zw;
@@ -85,27 +108,27 @@ vec3 marbledInk(float hover) {
   float lip = 1.0 - smoothstep(0.003, 0.022 + feather, abs(level - 0.59));
   float blush = 0.72*exp(-85.0*pow(abs(level - 1.23), 2.0)) + 0.24*bleed;
   vec3 violet = vec3(0.69, 0.07, 0.76), red = vec3(0.95, 0.055, 0.23);
-  vec3 rose = vec3(1.0, 0.36, 0.56), indigo = vec3(0.48, 0.10, 0.70);
-  vec3 ink = mix(mix(violet, red, pool), rose, blush);
+  vec3 ink = mix(mix(violet, red, pool), ROSE, blush);
   ink = mix(ink, red, lip);
-  vec3 negative = mix(mix(rose, violet, pool), red, blush);
+  vec3 negative = mix(mix(ROSE, violet, pool), red, blush);
 
 #ifdef DISC_FINISH
   // Remap every paper pigment, including the red lip (red → violet).
   // C keeps its original palette; D's negative follows the complete ink field.
   negative = mix(negative, violet, lip);
 #endif
-  ink = mix(ink, indigo, vein);
-  negative = mix(negative, rose, vein);
+  ink = mix(ink, INDIGO, vein);
+  negative = mix(negative, ROSE, vein);
+  float grooves = 0.0;
 #ifdef DISC_FINISH
   // Derive the light from the unmasked paper, never from the glyph's remapped
   // brightness. The same colour split, tracks and sweep continue through letters.
-  vec3 glint = discHighlight(ink, level, hover);
-  ink = mix(ink, vec3(1.0, 0.98, 1.0), glint);
+  vec3 glint = discHighlight(ink, level, hover, grooves);
+  ink = mix(ink, PEARL, glint);
   // The pearly stop also has a palette negative, so the brightest glint stays ink.
-  negative = mix(negative, indigo, glint);
+  negative = mix(negative, INDIGO, glint);
 #endif
-  vec3 print = mix(ink, negative, glyphCoverage());
+  vec3 print = compositeName(ink, negative, grooves);
   // Fixed to the paper rather than the moving dye so the grain never flickers.
   vec2 paper = floor(vUv * vec2(682.0, 1200.0));
   float grain = fract(52.9829189 * fract(dot(paper, vec2(0.06711056, 0.00583715)))) - 0.5;
@@ -168,6 +191,6 @@ void main() {
   negative = mix(negative, 0.5*(VIOLET + PINK), undersampled);
   float overprint = 0.42*weights.z*(1.0 - fade);
   vec3 nameInk = mix(negative, VIOLET, overprint);
-  gl_FragColor = vec4(mix(print, nameInk, glyphCoverage()), 1.0);
+  gl_FragColor = vec4(compositeName(print, nameInk, 0.0), 1.0);
 #endif
 }

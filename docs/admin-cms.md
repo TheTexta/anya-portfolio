@@ -57,7 +57,7 @@ remain authoritative; this does not activate shared membership enforcement.
 - **Preview paragraph** is an inline preview, not a navigation or publish action.
   Linked phrases select their preview in the adjacent details area.
 - With work publishing enabled, **Homepage → Case studies** offers three ordered
-  slots. Edit each tab label (up to 40 characters) and choose a different published
+  slots. Edit each category label (up to 40 characters) and choose a different published
   project for each, or **Not featured** to leave it empty. **Publish changes** at
   the top saves these choices and the biography together. Paragraph undo/redo
   only affects the paragraph. See [project publishing](./work-publishing.md#case-studies)

@@ -14,7 +14,7 @@ const Name = currentSlug ? "a" : "h1";
   <WorkIndex categories={index?.categories ?? []} unavailable={index === null} currentSlug={currentSlug} />
   <Name data-work-background href={currentSlug ? "/" : undefined}
     class="site-name relative text-[1.5625rem] leading-9 font-bold focus-visible:outline-offset-2 max-lg:pt-1 lg:col-span-2 lg:col-start-6 lg:justify-self-center lg:text-2xl lg:leading-9"><span>Anya Kasuri</span></Name>
-  <a data-work-background href="https://www.linkedin.com/in/anya-kasuri-75182322a/"
+  <a data-work-background href="/#contact"
     class="contact relative col-start-12 hidden justify-self-end text-2xl leading-9 font-bold lg:block min-[85rem]:justify-self-center"><span>Contact</span></a>
   <span aria-hidden="true" class="nav-underline pointer-events-none absolute inset-x-0 top-11 h-[2px] bg-current lg:top-[2.1875rem]"></span>
 </header>
@@ -44,6 +44,7 @@ const Name = currentSlug ? "a" : "h1";
 
 <script>
   import { selectionMotion } from "../scripts/selection-motion";
+  import { initStudyLabel } from "../scripts/study-label";
 
   const header = document.querySelector("header")!;
   const name = header.querySelector<HTMLElement>(".site-name")!;
@@ -70,7 +71,7 @@ const Name = currentSlug ? "a" : "h1";
     pen.lineWidth = 4; // A centred stroke clears 2 CSS pixels outside each glyph.
     pen.lineJoin = "round";
     const range = document.createRange();
-    for (const span of header.querySelectorAll(".site-name span, #work-index summary span, .contact span")) {
+    for (const span of header.querySelectorAll(".site-name span, #work-index summary span:not([aria-hidden]), .contact span")) {
       const node = span.firstChild;
       if (!(node instanceof Text) || !span.getClientRects().length) continue;
       const style = getComputedStyle(span);
@@ -118,5 +119,9 @@ const Name = currentSlug ? "a" : "h1";
   matchMedia("(min-width: 64rem)").addEventListener("change", () => {
     hovered = undefined;
     move(name, true);
+  });
+  initStudyLabel(header, label, () => {
+    maskUnderline();
+    follow();
   });
 </script>

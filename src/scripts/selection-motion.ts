@@ -1,6 +1,6 @@
 import { frame, springValue } from "motion";
 
-// Both controls follow their target's edges. Moving the same springs again
+// The underline follows its target's edges. Moving the same springs again
 // preserves momentum when a pointer or a keyboard changes direction mid-flight.
 export function selectionMotion(track: HTMLElement, marker: HTMLElement, initial: HTMLElement) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");

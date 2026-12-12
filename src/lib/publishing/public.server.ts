@@ -35,7 +35,7 @@ export function caseStudyPreview(blocks: WorkBlock[]) {
   for (const block of blocks) {
     if (block.type === "image" && block.url) return { excerpt, media: { src: block.url, alt: block.alt } };
     if (block.type === "video" && block.posterUrl) {
-      return { excerpt, media: { src: block.posterUrl, alt: "", stream: block.playbackUrl } };
+      return { excerpt, media: { src: block.posterUrl, alt: "", stream: block.playbackUrl, videoId: block.videoId } };
     }
   }
   return { excerpt, media: null };

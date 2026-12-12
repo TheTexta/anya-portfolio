@@ -59,7 +59,11 @@ createServer(async (request, response) => {
   if (url.pathname === "/health") return send(200, {});
   if (url.pathname === "/poster.png") {
     response.setHeader("Content-Type", "image/png");
-    return response.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jlp8AAAAASUVORK5CYII=", "base64"));
+    // A 4:3 still alongside a 16:9 broadcast, so fixed-height previews fail.
+    const poster = url.searchParams.has("audience")
+      ? "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEElEQVQImWNoCcmFIwacHAAqXA89si4lTwAAAABJRU5ErkJggg=="
+      : "iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAFUlEQVQYlWNoCcklCTGMaggZDKEEAI4EttFiYy7YAAAAAElFTkSuQmCC";
+    return response.end(Buffer.from(poster, "base64"));
   }
   if (url.pathname === "/__reset") {
     document = structuredClone(seeded); revision = 0; failPublish = false; failWorkIndex = false;

@@ -47,7 +47,7 @@ test("shared admin shell themes persist across navigation without changing publi
   await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Homepage" })).toHaveAttribute("aria-current", "page");
   expect(await page.locator("[data-cms-workspace]").evaluate(el => getComputedStyle(el).fontFamily)).toContain("CMS Text");
   expect(await page.locator("#paragraph-input").evaluate(el => getComputedStyle(el).color)).toBe("rgb(235, 235, 235)");
-  expect(await page.getByLabel("Tab label 1", { exact: true }).evaluate(el => getComputedStyle(el).borderTopColor)).toBe("rgb(235, 235, 235)");
+  expect(await page.getByLabel("Category label 1", { exact: true }).evaluate(el => getComputedStyle(el).borderTopColor)).toBe("rgb(235, 235, 235)");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: info.outputPath("homepage-dark-mobile.png"), fullPage: true, style: "astro-dev-toolbar {display:none!important}" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

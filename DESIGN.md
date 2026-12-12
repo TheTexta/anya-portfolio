@@ -7,6 +7,9 @@ colors:
   black: "#000000"
   white: "#ffffff"
   plum: "#280a20"
+  disc-pearl: "#fffaff"
+  disc-violet-fringe: "#d5beff80"
+  disc-rose-fringe: "#ffbedb80"
 typography:
   name:
     fontFamily: '"Inter Variable", sans-serif'
@@ -16,6 +19,16 @@ typography:
     fontFamily: '"Inter Variable", sans-serif'
     fontSize: "1.5625rem"
     fontWeight: 700
+  contact:
+    fontFamily: '"Gilda Display", serif'
+    fontSize: "6rem"
+    fontWeight: 400
+    lineHeight: 1
+  contact-sm:
+    fontFamily: '"Gilda Display", serif'
+    fontSize: "3rem"
+    fontWeight: 400
+    lineHeight: 1
   introduction:
     fontFamily: '"Source Serif 4 Variable", serif'
     fontStyle: normal
@@ -84,23 +97,25 @@ The biography, links and focus outlines are white. The shader computes pink, sca
 
 ## Typography
 
-Source Serif 4 at weight 400 uses its optical-size axis for the justified biography (64/64 desktop, 36/36 mobile) and case descriptions (20/20). The desktop artwork uses the supplied Gilda Display SVG for both the live ink mask and the fallback. Inter Bold sets the header H1, desktop navigation, tabs and footer at 24px (25px for the mobile name), and the case titles and Seeking Work at 40px. The Projects menu uses Inter Medium 16px headings and 14px details.
+Source Serif 4 at weight 400 uses its optical-size axis for the justified biography (64/64 desktop, 36/36 mobile) and case descriptions (20/20). The desktop artwork uses the supplied Gilda Display SVG for both the live ink mask and the fallback. The contact heading uses self-hosted Gilda Display at 48–96px. Inter Bold sets the header H1, desktop navigation and footer at 24px (25px for the mobile name), and case titles at 40px. The Projects menu uses Inter Medium 16px headings and 14px details.
 
 ## Layout
 
-The homepage opens with the print filling the viewport behind the sticky navigation and centred biography. The large desktop wordmark starts optically centred and keeps its size and position relative to the document top. It scrolls up one pixel per pixel scrolled, alongside the biography. Only the marbling trails the text as the print pulls back to 16px gutters and rounded bottom corners. Its curls respond directly to scroll position, reversing on the way back up.
+The homepage opens with the print filling the viewport behind the sticky navigation and centred biography. The biography scrolls immediately. On desktop, the print stays in place and pulls back into 16px side and bottom gutters. Its top edge stays flush with the 48px header once the paper has covered the navigation. After the last line clears, the centred Anya Kasuri wordmark appears alone for 8% of a viewport of scrolling. Over the next 40%, a pearly CD glint sweeps left to right inside the lettering, using D’s split colours and concentric tracks. The original inverted marbling returns directly behind it. After another 8% the panel scrolls away. The marbling continues to curl and drift throughout the hold and exit. Scrolling up reverses the sequence. Phones scroll the print away with the biography, without the wordmark stage.
 
 The shared header has no bottom stroke. Over the homepage print, native lettering and the 2px underline sample the same palette-negative image under translucent white ink. The lettering, underline and menu bars turn dark at the edge of the white paper as the print recedes. The desktop Projects wipe continues through the header on close, stopping at the current scroll edge. On mobile the close icon travels with the sheet, revealing the menu bars and name underneath.
 
-Reduced motion and no JavaScript use the framed composition from the start. At 1440px, the 1408 × 868px print sits 16px below the 48px header. The desktop footer is also 48px tall. The biography spans the inner ten of twelve columns, centred over the 1144px wordmark. Contact and Resume align in the last column. Below 64rem the header is 64px tall. At 390px the framed print measures 358 × 630px; the biography starts 32px below its top edge with no wordmark. Longer biographies expand the print.
+Reduced motion and no JavaScript use the framed composition from the start. At 1440px, the 1408 × 868px print sits 16px below the 48px header. The desktop footer is also 48px tall. The biography spans the inner ten of twelve columns, centred over the 1144px wordmark. Contact sits in the last header column. Below 64rem the header is 64px tall. At 390px the framed print measures 358 × 630px; the biography starts 32px below its top edge with no wordmark. Longer biographies expand the print.
 
-The 2px ink underline rests under Anya Kasuri at y=35px on desktop and y=44px on mobile. It leaves 2px of clear space around intersecting descenders, including the “y” in Anya and the “j” in Projects, on both paper and marbling. Desktop labels stay fixed on hover and keyboard focus. The underline moves horizontally, 2px below the baseline, staying under Projects as the pointer travels into the menu. Desktop Projects opens a full-width white dropdown on hover, click or keyboard activation. Three columns with 32px outer padding and 28px gaps group the published titles. Titles are indented 16px and underlined on hover and keyboard focus. The mobile menu opens a white full-screen sheet with plum type, underlined titles, the supplied close icon and `Resume` at bottom right. Closing reverses the wipe; reduced motion switches immediately. Returning restores the selected title.
+The 2px ink underline rests under Anya Kasuri at y=35px on desktop and y=44px on mobile. It leaves 2px of clear space around intersecting descenders, including the “y” in Anya and the “j” in Projects, on both paper and marbling. Desktop labels stay fixed on hover and keyboard focus. The underline moves horizontally, 2px below the baseline, staying under Projects as the pointer travels into the menu. Desktop Projects opens a full-width white dropdown on hover, click or keyboard activation. Three columns with 32px outer padding and 28px gaps group the published titles. Titles are indented 16px and underlined on hover and keyboard focus. The mobile menu opens a white full-screen sheet with plum type, underlined titles, the supplied close icon and `Contact` at bottom left. Closing reverses the wipe; reduced motion switches immediately. Returning restores the selected title.
 
-The desktop case-study links span the content width with 16px gaps. Their white row sticks directly below the 48px site header until the end of the case studies. The selection follows the study with the most space visible below both headers. Clicking a label or using the arrow keys scrolls its study into place. Inactive links gain a 2px inside stroke on hover with the same 16px corners as the selected fill. The fill and the navigation underline share a Motion spring (stiffness 490, damping 39). The moving fill inverts the labels it passes over.
+As a study crosses the centre of the viewport below the 48px desktop header, the Projects label turns upward into that study’s CMS category. The 360ms turn repeats between studies and restores Projects outside the section. The button still opens the project index. Only the lettering turns; the header stays in place and the underline tracks the new width with a Motion spring (stiffness 490, damping 39). Reduced motion switches the label immediately. Without JavaScript it reads Projects.
 
-All featured studies stack in editorial order. On desktop, each title and media start together. Copy spans four columns, media eight, with a 16px gutter and 32px bottom padding. On phones the still comes first, with 32px between the still and title. Studies have a minimum height of 638px. Justified 20/20 Source Serif 4 fills the space below the title; long text ends with an ellipsis above a separate bottom-right Read more row in 16/20 medium Inter. A single study needs no selector. Desktop adds a centred Seeking Work section and a ruled credit/Resume footer. The artwork, selected link and film stills have 16px corners.
+All featured studies stack in editorial order. On desktop, media alternates right, left, right by visible position. Titles align to the outer edge of the copy column and start level with the media. Copy spans four columns, media eight, with a 16px gutter. Each preview follows the picture’s aspect ratio with 32px above and below. Aqualung’s letterboxed 16:9 encode displays its centred 2.35:1 picture. On phones the still comes first, with 32px between the still and title. Justified 20/20 Source Serif 4 fills the space below the title on desktop and runs up to twelve lines on phones. Long text ends with an ellipsis above a separate bottom-right Read more row in 16/20 medium Inter. The artwork and film stills have 16px corners.
 
-On first entering the viewport after the first study, the desktop title types in within 170ms and the description’s words gather and settle in four overlapping groups. The film slides over its own poster in 620ms inside a stationary 16px rounded mask. Visible previews play muted. Each has a 48px play/pause control at bottom left, with its 24px glyph centred 24px from each edge. Reduced motion uses immediate scrolling and selection, with stills instead of autoplay.
+Both Contact links lead to `/#contact`. The closing white section centres “Let’s work together.” above Email, LinkedIn and Resume. Inter links gain a 2px underline on hover and keyboard focus; touch screens show the underline at rest. Desktop keeps the ruled credit footer.
+
+On first entering the viewport after the first study, the desktop title types in within 170ms and the description’s words gather and settle in four overlapping groups. Desktop films preload just before entering view and play muted immediately inside the stationary rounded mask, with no entrance animation. Scrolling away pauses the film in place; returning resumes it unless the visitor paused it manually. Each has a 48px play/pause control at bottom left, with its 24px glyph centred 24px from each edge. Reduced motion uses stills instead of autoplay.
 
 `SiteHeader.astro` supplies the same responsive header on the homepage and every `/work/` page. The homepage name is the H1. On project pages the name links home, the article title is a screen-reader-only H1 and the current project link has `aria-current="page"` in both menus. The reading surface is white with Inter text and media at natural proportions. Content begins 32px below the header (48px from 640px, 68px from 1024px). Escape closes the menu and restores trigger focus; Back restores the previously selected project. Native disclosure and real links remain usable without JavaScript.
 

@@ -21,10 +21,10 @@ const { categories, unavailable, currentSlug } = Astro.props;
       {unavailable && <p>The project index is temporarily unavailable.</p>}
       <WorkCategories categories={categories} mobile currentSlug={currentSlug} />
     </nav>
-    <a href="/resume" class="absolute px-3 font-medium underline-offset-2 hover:underline focus-visible:outline-offset-2">Resume</a>
+    <a href="/#contact" class="absolute px-3 font-medium underline-offset-2 hover:underline focus-visible:outline-offset-2">Contact</a>
   </div>
 </details>
-<nav id="work-index" aria-label="Projects" class="-ml-4 hidden w-fit lg:block">
+<nav id="work-index" aria-label="Projects" class="-ml-4 hidden w-fit lg:col-span-5 lg:block">
   <details data-work-category>
     <summary aria-controls="project-list" class="relative cursor-pointer list-none px-4 py-1.5 text-2xl leading-9 font-bold focus-visible:-outline-offset-4 [&::-webkit-details-marker]:hidden">
       <span>Projects</span>
@@ -39,6 +39,28 @@ const { categories, unavailable, currentSlug } = Astro.props;
 </nav>
 
 <style>
+  #work-index summary span {
+    max-width: calc(41.6667vw - 3rem);
+    white-space: nowrap;
+  }
+  #work-index summary span[data-category] {
+    padding-block: .5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Clip the turn vertically, leaving room for a longer outgoing label. */
+  #work-index summary:has([aria-hidden]) {
+    clip-path: inset(0 -45vw 0 0);
+  }
+  #work-index summary:has([aria-hidden]) span {
+    padding-block: .5rem;
+    --ink-top: .4375rem;
+  }
+  #work-index summary span[aria-hidden] {
+    position: absolute;
+    left: 1rem;
+    pointer-events: none;
+  }
   #mobile-work:not([open]) .work-toggle { width: 100%; height: 100%; }
   #mobile-work[open] .work-toggle {
     position: fixed;
@@ -58,7 +80,7 @@ const { categories, unavailable, currentSlug } = Astro.props;
   }
   .sheet > a {
     bottom: max(1.375rem, env(safe-area-inset-bottom));
-    right: max(1.75rem, env(safe-area-inset-right));
+    left: max(1.25rem, env(safe-area-inset-left));
     padding-block: .625rem;
   }
   /* The header anchors both the full-width panel and this diagonal hover path.
@@ -139,6 +161,8 @@ const { categories, unavailable, currentSlug } = Astro.props;
     show(!expanded);
     toggle.focus({ preventScroll: true });
   });
+  // Release the scroll lock and inert content before native fragment navigation.
+  sheet.querySelector('a[href="/#contact"]')!.addEventListener("click", () => show(false, true));
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !expanded) return;
     show(false);

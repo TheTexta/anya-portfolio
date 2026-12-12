@@ -69,7 +69,7 @@ function parseCaseStudies(value: unknown): CaseStudySlot[] {
   const slugs = new Set<string>();
   return value.map((item, i) => {
     const slot = object(item);
-    const label = text(slot.label, `Tab label ${i + 1}`, 40, true).trim();
+    const label = text(slot.label, `Category label ${i + 1}`, 40, true).trim();
     const slug = slot.slug;
     if (slug !== null) {
       if (typeof slug !== "string" || slug.length > 100 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {

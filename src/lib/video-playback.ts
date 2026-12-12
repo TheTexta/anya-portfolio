@@ -28,13 +28,22 @@ export function attachVideoPlayback(video: HTMLVideoElement, url: string, qualit
   interruptedSwitches.delete(video);
   if (interrupted?.source === source) pending = interrupted.state;
   const controller = new AbortController();
+  const start = Number(video.dataset.start) || 0;
+  if (start > 0) {
+    // Native HLS and automatic loops can return to the encoded black leader.
+    const skipLeader = () => {
+      if (video.currentTime < start - 0.01 && video.duration > start) video.currentTime = start;
+    };
+    video.addEventListener("loadedmetadata", skipLeader, { signal: controller.signal });
+    video.addEventListener("seeking", skipLeader, { signal: controller.signal });
+  }
   const nativeSupported = !!video.canPlayType("application/vnd.apple.mpegurl");
   let manifestParsed = false;
   let loading = false;
   function startLoading() {
     if (!player || disposed || !manifestParsed || loading) return;
     loading = true;
-    player.startLoad();
+    player.startLoad(start || -1);
   }
   const snapshot = (): PlaybackState => ({ time: video.currentTime, playing: !video.paused && !video.ended });
   function unavailable() {

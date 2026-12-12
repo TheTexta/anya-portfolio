@@ -7,6 +7,12 @@ export function fitStudyCopy(box: HTMLElement) {
   let lastHeight = 0;
 
   function fit() {
+    // Stacked copy has a CSS line clamp instead of a fixed space to fill.
+    if (getComputedStyle(box).contain === "none") {
+      if (copy.textContent !== full) copy.textContent = full;
+      width = 0;
+      return;
+    }
     const height = copy.clientHeight;
     if (!height || (width === copy.clientWidth && lastHeight === height)) return;
     width = copy.clientWidth;

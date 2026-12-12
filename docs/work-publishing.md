@@ -68,16 +68,20 @@ The early preview may be a variant HLS playlist with no poster.
 
 ## Case studies
 
-Select up to three projects in **Homepage → Case studies**, name the tabs and
+Select up to three projects in **Homepage → Case studies**, label their categories and
 choose **Publish changes**. The homepage document stores only the ordered labels
 and stable project slugs in `caseStudies`. The public page reads published
 snapshots for those slugs. The excerpt fits the available space below the title
 and ends with an ellipsis only when truncated. **Read more** sits on a separate
 row at bottom right and opens `/work/<slug>`. The first
 available image or video poster supplies the preview. All selected studies appear
-in order. The sticky desktop selector follows the most visible study; its labels
-also scroll to each project. Desktop previews play muted while in view unless
-reduced motion is enabled. Each preview has its own bottom-left pause control.
+in order. The desktop Projects button shows the category label of the study
+at the centre of the reading area. Desktop previews play muted while in view unless
+reduced motion is enabled. Previews load as they approach the viewport and keep
+their playback position when scrolled away. Each preview has its own bottom-left
+pause control; a manual pause persists on returning.
+The poster sets the frame’s aspect ratio before playback. Once the stream loads,
+its dimensions take precedence unless the upload has an explicit crop.
 Republish a post to refresh its preview. Unpublishing hides
 it while retaining its selection so it can return when republished. Empty slots
 are skipped; with no selections the section is omitted.

@@ -22,7 +22,8 @@ const reference = fragment.slice(0, start) + `
   vec3 paperInk = mat4x3(violet, red, rose, indigo) * weights;
   vec3 nameInk = mat4x3(rose, violet, red, rose) * weights;
 
-  vec3 glint = discHighlight(paperInk, level, hover);
+  float grooves;
+  vec3 glint = discHighlight(paperInk, level, hover, grooves);
   vec3 print = mix(mix(paperInk, vec3(1.0, 0.98, 1.0), glint), mix(nameInk, indigo, glint), glyphCoverage());
 ` + fragment.slice(end);
 const grainReturn = "  return print + (0.035 + 0.030*bleed)*grain;";
@@ -31,8 +32,8 @@ const lightField = fragment.replace(grainReturn, "  return glint;");
 
 const still = {width: 682, height: 1200, time: 0, seed: [0, 0, 0, 0], hover: 0};
 
-async function render(page: Page, source: string, frame: typeof still, masks: number[]) {
-  return page.evaluate(({source, frame, masks}) => {
+async function render(page: Page, source: string, frame: typeof still, masks: number[], sweep = 0) {
+  return page.evaluate(({source, frame, masks, sweep}) => {
     const canvas = document.createElement("canvas");
     canvas.width = frame.width;
     canvas.height = frame.height;
@@ -67,6 +68,7 @@ async function render(page: Page, source: string, frame: typeof still, masks: nu
     gl.useProgram(program);
     const location = (name: string) => gl.getUniformLocation(program, name);
     gl.uniform1f(location("uTime"), frame.time);
+    gl.uniform1f(location("uNameSweep"), sweep);
     gl.uniform4fv(location("uFoldSeed"), frame.seed);
     gl.uniform2f(location("uBufferSize"), frame.width, frame.height);
     gl.uniform2f(location("uVisibleArea"), 1, 1);
@@ -83,7 +85,7 @@ async function render(page: Page, source: string, frame: typeof still, masks: nu
     });
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     return images;
-  }, {source, frame, masks});
+  }, {source, frame, masks, sweep});
 }
 
 async function pixelDifference(left: Buffer, right: Buffer) {
@@ -121,6 +123,28 @@ test("D remaps every pigment and pearl to indigo using one mask-independent refl
     }
   }
   expect(brightest, "exercise a strong glint, not only unlit pigment").toBeGreaterThan(128);
+});
+
+test("a narrow reflection crosses only the letters and leaves the original ink behind", async ({page}) => {
+  const frame = {...still, width:600, height:108};
+  const initial = await render(page, fragment, frame, [0, 255]);
+  const pixels = (image: string) => sharp(Buffer.from(image, "base64")).greyscale().raw().toBuffer();
+  const before = await pixels(initial[1]!);
+  for (const progress of [0.25, 0.5, 0.75]) {
+    const [paper, name] = await render(page, fragment, frame, [0, 255], progress);
+    expect(paper).toBe(initial[0]);
+    const after = await pixels(name!);
+    let lit = 0, x = 0;
+    for (let i = 0; i < after.length; i++) {
+      if (after[i]! - before[i]! < 40) continue;
+      lit++;
+      x += i % frame.width;
+    }
+    expect(lit / before.length).toBeGreaterThan(0.05);
+    expect(lit / before.length).toBeLessThan(0.25);
+    expect(Math.abs(x / lit / frame.width - progress)).toBeLessThan(0.13);
+  }
+  expect(await render(page, fragment, frame, [0, 255], 1)).toEqual(initial);
 });
 
 test("D's fallback pair is encoded from the same corrected zero-time artwork", async ({ page }) => {
