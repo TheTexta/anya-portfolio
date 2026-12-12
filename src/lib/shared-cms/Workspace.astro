@@ -28,6 +28,12 @@ const tray = `cms-account-${crypto.randomUUID()}`;
     </div>
   </header>
   <slot />
+  <footer class="cms-footer">
+    <div class="cms-footer-ticks" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <a href="https://dextery.dev/" target="_blank" rel="noopener noreferrer">© Dexter Young</a>
+  </footer>
 </div>
 <script>
   import { readTheme, setTheme } from "./core";

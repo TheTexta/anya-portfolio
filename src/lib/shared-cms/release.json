@@ -1,10 +1,10 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "files": {
     "access.ts": "126c65f2d21e8d54e5da24bab01111afec90b33a953031e2d773bb156b242812",
     "core.ts": "90560f66157f43a5da485e3e2ed0d851eb895672872799fa60d7093c92a21a5d",
-    "workspace.css": "bdf5e5343648f0e002859859f750b131618a0ab40f5abf102fb25490780d3c7c",
-    "Workspace.astro": "63ef53ce16d7c843a70b07adf09d2c23db88e4e880994080f6f5387fbf686c30",
+    "workspace.css": "c2b45d587febb1b43544ef7c73ff3ebb4ec61b5784b1b5bf1bedf3e482474384",
+    "Workspace.astro": "9baf29426de8bf19c52255cc4d8b7ea6ff013cec620dd4c387a64788d8dd2e48",
     "fonts/RedHatText.ttf": "35b67431612b0ac2f353399081b6b3f946c24a3131e6d082ab97b55c5a1806c2",
     "fonts/RedHatText-OFL.txt": "3218991713634d206bd0ad084af34dfbef40e7bb16f04c614ff64eef41179086",
     "fonts/RedHatDisplay.ttf": "eab64e58200ad828e24efb15489f44359fc125e732cce33d79b3bed8d27375ac",

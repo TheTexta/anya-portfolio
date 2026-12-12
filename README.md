@@ -14,7 +14,7 @@ and an optional protected publishing workspace at `/admin`.
   an [in-editor media library](docs/media-library.md) and explicit publication.
 - A [shared admin workspace](docs/shared-workspace.md) with monochrome Red Hat
   typography, compact navigation and an **Account** menu for appearance/sign-out,
-  publishing review, private responsive
+  a linked portfolio footer, publishing review, private responsive
   content previews and revision comparison; public styling remains independent.
 
 ## Run locally

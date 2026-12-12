@@ -1,13 +1,13 @@
 # Shared CMS workspace — local integration
 
-This checkout pins the shared CMS workspace at 1.1.0. Use the infrastructure
+This checkout pins the shared CMS workspace at 1.2.0. Use the infrastructure
 repository's `cms/sync.mjs` to update the vendored sources and fonts.
 
 ## Ownership and visual boundary
 
 - `src/layouts/AdminLayout.astro` wraps admin/login pages in the vendored
   `Workspace.astro`: Anya branding, View site, appearance, sign-out and
-  Homepage/Blog posts navigation.
+  Homepage/Blog posts navigation. Its footer opens Dexter Young's portfolio in a new tab.
 - `src/styles/admin-workspace.css` is the host adapter. It maps the existing
   editor's fields, buttons, borders, dialogs and BlockNote to shared monochrome,
   square-edged Red Hat Text/Display tokens. Selectors are scoped to `.cms`, except
