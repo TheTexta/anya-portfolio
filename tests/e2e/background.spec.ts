@@ -42,14 +42,14 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
       const solo = await measure(Math.ceil(start.bioBottom) + 20);
       expect(solo.bioBottom).toBeLessThan(0);
       expect(solo.sweep).toBe(0);
-      expect(solo.name.centre).toBeCloseTo((viewport.height + 32) / 2, 1);
+      expect(solo.name.centre).toBeCloseTo((viewport.height + 36) / 2, 1);
       const release = Math.round(start.studies - viewport.height - 16);
       const halfway = await measure(release - 280);
       expect(halfway.sweep).toBeCloseTo(0.5, 1);
       const held = await measure(release - 40);
       expect(held).toMatchObject({sweep:1, panel:0, name:solo.name});
       // The print stays flush under the header for the entire reflection.
-      expect(solo.clip).toBe("inset(32px 16px 16px round 8px)");
+      expect(solo.clip).toBe("inset(36px 16px 16px round 8px)");
       expect(halfway.clip).toBe(solo.clip);
       expect(held.clip).toBe(solo.clip);
       const exit = await measure(release + 250);

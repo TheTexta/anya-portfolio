@@ -29,7 +29,7 @@ for (const viewport of [{width: 1440, height: 1000}, {width: 390, height: 844}])
       const bioBox = (await paragraph.boundingBox())!;
       await expect(page.getByRole("heading", {level: 1})).toHaveText("Anya Kasuri");
       if (viewport.width >= 1024) {
-        expect(artwork).toEqual({x:16, y:48, width:1408, height:868});
+        expect(artwork).toEqual({x:16, y:52, width:1408, height:868});
         expect(bioBox.width).toBeCloseTo(1170.67, 0);
         expect(await wordmark.boundingBox()).toMatchObject({x:148, width:1144});
         const credit = (await page.locator("footer a").boundingBox())!;
@@ -81,7 +81,7 @@ test("the 2px underline follows the open menu, returns to the name and follows k
   const expectAligned = async () => {
     expect(await positions()).toEqual(initial);
     const underline = (await page.locator(".nav-underline").boundingBox())!;
-    expect(underline).toMatchObject({y:27, height:2});
+    expect(underline).toMatchObject({y:29, height:2});
     expect(initial.map(({baseline}) => underline.y - baseline)).toEqual([2, 2, 2]);
   };
   await expectAligned();

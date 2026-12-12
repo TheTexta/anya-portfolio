@@ -41,7 +41,7 @@ function runs(text: string, links: { start: number; end: number; href: string }[
   </head>
   <body class="bg-white font-sans text-[#280a20] antialiased selection:bg-[#280a20] selection:text-white">
     <SiteHeader index={index} currentSlug={Astro.params.slug} />
-    <main class="mx-auto mt-8 max-w-6xl px-6 sm:mt-12 sm:px-12 lg:mt-21">
+    <main class="mx-auto mt-8 max-w-6xl px-6 sm:mt-12 sm:px-12 lg:mt-20">
       <article class="pb-16">
         <h1 class={post ? "sr-only" : "text-2xl font-medium"}>{post?.title ?? "Project not found"}</h1>
         <div class="space-y-7">

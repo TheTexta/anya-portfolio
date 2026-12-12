@@ -15,9 +15,9 @@ async function checkHeader(page: Page, title: string) {
   const desktop = width >= 1024;
   await expect(page.getByRole("main").getByRole("heading", {level:1})).toHaveText(title);
   await expect(header.getByRole("heading", {level:1})).toHaveCount(0);
-  await expect(header).toHaveCSS("height", desktop ? "32px" : "64px");
+  await expect(header).toHaveCSS("height", desktop ? "36px" : "64px");
   await expect(header.locator(".nav-underline")).toHaveCSS("height", "2px");
-  await expect(header.locator(".nav-underline")).toHaveCSS("top", desktop ? "27px" : "44px");
+  await expect(header.locator(".nav-underline")).toHaveCSS("top", desktop ? "29px" : "44px");
   await expect(header.getByRole("link", {name:"Contact"})).toHaveCount(desktop ? 1 : 0);
   const name = header.getByRole("link", {name:"Anya Kasuri", exact:true});
   await expect(name).toHaveAttribute("href", "/");
@@ -49,8 +49,8 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}, {wid
     await expect(next).not.toHaveAttribute("aria-current", "page");
     await expect(page.locator("#mobile-work")).not.toHaveAttribute("data-transitioning", "");
     if (desktop) {
-      expect(await menu.boundingBox()).toMatchObject({x:0, y:32, width:viewport.width});
-      expect(await menu.getByRole("heading").last().boundingBox()).toMatchObject({x:968, y:65});
+      expect(await menu.boundingBox()).toMatchObject({x:0, y:36, width:viewport.width});
+      expect(await menu.getByRole("heading").last().boundingBox()).toMatchObject({x:968, y:70});
     } else {
       expect(await toggle.boundingBox()).toMatchObject({x:24, y:24, width:48, height:48});
       expect(await menu.getByRole("heading").first().boundingBox()).toMatchObject({x:32, y:76});

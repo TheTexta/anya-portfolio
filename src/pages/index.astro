@@ -116,6 +116,9 @@ const variant = requested === "a" || requested === "c" ? requested : "d";
     body[data-opening] .print :global(.artwork) { inset: 0 1rem; }
   }
   html { scroll-padding-top: var(--header-height); }
+  @media (prefers-reduced-motion: no-preference) {
+    html:has(#contact:target) { scroll-behavior: smooth; }
+  }
   body :global(header) { position: sticky; top: 0; }
   /* One edge, painted in header space. Neither glyphs nor icon switch
      layers when the edge passes them or the scroll direction changes. */

@@ -30,7 +30,7 @@ const { categories, unavailable, currentSlug } = Astro.props;
       <span>Projects</span>
     </summary>
     <div data-fold-panel class="absolute inset-x-0 top-full bg-white">
-      <div id="project-list" class="grid max-h-[calc(100dvh-var(--header-height))] grid-cols-3 gap-7 overflow-y-auto overscroll-contain border-b-2 border-ink px-8 pt-[2.0625rem] pb-[1.9375rem] text-sm text-ink">
+      <div id="project-list" class="grid max-h-[calc(100dvh-var(--header-height))] grid-cols-3 gap-7 overflow-y-auto overscroll-contain border-y-2 border-ink p-8 text-sm text-ink">
         {unavailable && <p class="col-span-full">The project index is temporarily unavailable.</p>}
         <WorkCategories categories={categories} currentSlug={currentSlug} />
       </div>

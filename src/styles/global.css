@@ -14,7 +14,7 @@
 
 @media (width >= 64rem) {
   :root {
-    --header-height: 2rem;
+    --header-height: 2.25rem;
     --footer-height: 1rem;
   }
 }
