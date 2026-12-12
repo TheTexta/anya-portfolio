@@ -27,13 +27,14 @@ export function initIntroduction() {
     const edge = Math.round(paper * headerHeight);
     header.style.setProperty("--edge", `${edge}px`);
     const inset = gutter * (1 - remaining);
+    const radius = `calc(var(--radius-media) * ${1 - remaining})`;
     let shift = inkShift * remaining;
     if (desktop.matches) {
       const sweep = Math.min(1, Math.max(0, (y - sweepStart) / sweepDistance));
       art.style.setProperty("--name-sweep", String(sweep));
-      print.style.clipPath = `inset(${edge}px ${inset}px ${inset}px round ${inset}px)`;
+      print.style.clipPath = `inset(${edge}px ${inset}px ${inset}px round ${radius})`;
     } else {
-      print.style.clipPath = `inset(0 ${inset}px round 0 0 ${inset}px ${inset}px)`;
+      print.style.clipPath = `inset(0 ${inset}px round 0 0 ${radius} ${radius})`;
       shift += y * 0.25;
     }
     const scale = 1 + (zoom - 1) * remaining;

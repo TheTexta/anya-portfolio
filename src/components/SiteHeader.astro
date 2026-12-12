@@ -10,13 +10,13 @@ const { index, currentSlug } = Astro.props;
 const Name = currentSlug ? "a" : "h1";
 ---
 
-<header class="relative z-30 flex min-h-16 items-center justify-between bg-white pr-4 text-[#04010a] lg:grid lg:min-h-12 lg:grid-cols-12 lg:gap-4 lg:pl-4 lg:text-ink">
+<header class="relative z-30 flex min-h-(--header-height) items-center justify-between bg-white pr-4 text-[#04010a] lg:grid lg:grid-cols-12 lg:gap-4 lg:pl-4 lg:text-ink">
   <WorkIndex categories={index?.categories ?? []} unavailable={index === null} currentSlug={currentSlug} />
   <Name data-work-background href={currentSlug ? "/" : undefined}
-    class="site-name relative text-[1.5625rem] leading-9 font-bold focus-visible:outline-offset-2 max-lg:pt-1 lg:col-span-2 lg:col-start-6 lg:justify-self-center lg:text-2xl lg:leading-9"><span>Anya Kasuri</span></Name>
+    class="site-name relative text-[1.5625rem] leading-9 font-bold focus-visible:outline-offset-2 max-lg:pt-1 lg:col-span-2 lg:col-start-6 lg:justify-self-center lg:text-2xl lg:leading-none"><span>Anya Kasuri</span></Name>
   <a data-work-background href="/#contact"
-    class="contact relative col-start-12 hidden justify-self-end text-2xl leading-9 font-bold lg:block min-[85rem]:justify-self-center"><span>Contact</span></a>
-  <span aria-hidden="true" class="nav-underline pointer-events-none absolute inset-x-0 top-11 h-[2px] bg-current lg:top-[2.1875rem]"></span>
+    class="contact relative col-start-12 hidden justify-self-end text-2xl leading-none font-bold lg:block min-[85rem]:justify-self-center"><span>Contact</span></a>
+  <span aria-hidden="true" class="nav-underline pointer-events-none absolute inset-x-0 top-11 h-[2px] bg-current lg:top-[1.6875rem]"></span>
 </header>
 
 <style>
@@ -33,7 +33,7 @@ const Name = currentSlug ? "a" : "h1";
     .site-name, .contact, :global(#work-index summary) {
       display: grid;
       align-items: center;
-      height: 3rem;
+      height: var(--header-height);
     }
     /* Centre the cap-to-baseline box like Figma. Only the underline moves. */
     .site-name span, .contact span, :global(#work-index summary span) {

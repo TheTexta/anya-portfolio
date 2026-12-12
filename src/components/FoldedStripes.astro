@@ -37,7 +37,7 @@ const nameInk = { a: originalName, c: marbledName, d: discName }[variant];
     background-size: max(100cqw, 56.83334cqh) auto;
     background-position: center calc(50% - var(--offset));
   }
-  :global(body[data-opening]) #portfolio-name { --offset: 1.5rem; }
+  :global(body[data-opening]) #portfolio-name { --offset: calc(var(--header-height) / 2); }
   /* Without WebGL, the same scroll position moves a glint inside the SVG mask. */
   .artwork:has(canvas.invisible) #portfolio-name::after {
     content: "";

@@ -26,11 +26,11 @@ const { categories, unavailable, currentSlug } = Astro.props;
 </details>
 <nav id="work-index" aria-label="Projects" class="-ml-4 hidden w-fit lg:col-span-5 lg:block">
   <details data-work-category>
-    <summary aria-controls="project-list" class="relative cursor-pointer list-none px-4 py-1.5 text-2xl leading-9 font-bold focus-visible:-outline-offset-4 [&::-webkit-details-marker]:hidden">
+    <summary aria-controls="project-list" class="relative cursor-pointer list-none px-4 text-2xl leading-none font-bold focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
       <span>Projects</span>
     </summary>
     <div data-fold-panel class="absolute inset-x-0 top-full bg-white">
-      <div id="project-list" class="grid max-h-[calc(100dvh-3rem)] grid-cols-3 gap-7 overflow-y-auto overscroll-contain border-b-2 border-ink px-8 pt-[2.0625rem] pb-[1.9375rem] text-sm text-ink">
+      <div id="project-list" class="grid max-h-[calc(100dvh-var(--header-height))] grid-cols-3 gap-7 overflow-y-auto overscroll-contain border-b-2 border-ink px-8 pt-[2.0625rem] pb-[1.9375rem] text-sm text-ink">
         {unavailable && <p class="col-span-full">The project index is temporarily unavailable.</p>}
         <WorkCategories categories={categories} currentSlug={currentSlug} />
       </div>
@@ -44,7 +44,6 @@ const { categories, unavailable, currentSlug } = Astro.props;
     white-space: nowrap;
   }
   #work-index summary span[data-category] {
-    padding-block: .5rem;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -52,9 +51,9 @@ const { categories, unavailable, currentSlug } = Astro.props;
   #work-index summary:has([aria-hidden]) {
     clip-path: inset(0 -45vw 0 0);
   }
-  #work-index summary:has([aria-hidden]) span {
-    padding-block: .5rem;
-    --ink-top: .4375rem;
+  #work-index summary:has([aria-hidden]) span, #work-index summary span[data-category] {
+    /* Leave room for descenders inside the clipped, cap-trimmed line. */
+    padding-block: .4375rem;
   }
   #work-index summary span[aria-hidden] {
     position: absolute;

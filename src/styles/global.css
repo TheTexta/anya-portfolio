@@ -4,4 +4,17 @@
   --font-sans: "Inter Variable", sans-serif;
   --font-editorial: "Source Serif 4 Variable", serif;
   --color-ink: #04000f;
+  --radius-media: 8px;
+}
+
+:root {
+  --header-height: 4rem;
+  --footer-height: 0px;
+}
+
+@media (width >= 64rem) {
+  :root {
+    --header-height: 2rem;
+    --footer-height: 1rem;
+  }
 }
