@@ -51,6 +51,7 @@ test("shared admin shell themes persist across navigation without changing publi
   await page.screenshot({ path: info.outputPath("login-dark-desktop.png"), fullPage: true });
   await signIn(page);
   await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Homepage" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Portfolio editor" })).toHaveCSS("height", "1px");
   expect(await page.locator("[data-cms-workspace]").evaluate(el => getComputedStyle(el).fontFamily)).toContain("CMS Text");
   expect(await page.locator("#paragraph-input").evaluate(el => getComputedStyle(el).color)).toBe("rgb(235, 235, 235)");
   expect(await page.getByLabel("Category label 1", { exact: true }).evaluate(el => getComputedStyle(el).borderTopColor)).toBe("rgb(235, 235, 235)");
@@ -74,7 +75,7 @@ test("shared admin shell themes persist across navigation without changing publi
   const posts = page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Blog posts" });
   await posts.click();
   await expect(posts).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Blog posts", exact: true })).toHaveClass("cms-heading");
+  await expect(page.getByRole("heading", { name: "Blog posts", exact: true })).toHaveCSS("height", "1px");
   await page.goto("/");
   await expect(page.locator("[data-cms-workspace]")).toHaveCount(0);
   expect(await page.locator("body").evaluate(el => getComputedStyle(el).fontFamily)).not.toContain("CMS Text");

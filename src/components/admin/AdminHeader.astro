@@ -2,11 +2,12 @@
 interface Props {
   title: string;
   description: string;
+  showTitle?: boolean;
 }
-const { title, description } = Astro.props;
+const { title, description, showTitle = false } = Astro.props;
 ---
 <div class="border-b border-black pb-6">
-  <h1 class="cms-heading">{title}</h1>
+  <h1 class={showTitle ? "cms-heading" : "sr-only"}>{title}</h1>
   <div class="mt-4 flex flex-wrap items-center justify-between gap-5">
     <p class="max-w-prose text-sm leading-relaxed">{description}</p>
     <div class="flex flex-wrap items-center gap-3">
