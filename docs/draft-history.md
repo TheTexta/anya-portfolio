@@ -66,6 +66,12 @@ category IDs do not prevent removing/replacing a category.
   published, the restored content remains unpublished changes until explicit
   publication. Unknown versions return 404; invalid content/media/category IDs
   return 400; stale revisions or active publication return 409.
+- `readHistoryVersion(client, id, source)` backs the protected
+  `GET /posts/:id/history?revision=N` comparison read. It returns only validated
+  title/category/ordered blocks for that post/revision, without media URLs, and
+  changes nothing. **History → Compare** renders it beside current editor content
+  as inert plain text; it includes unsaved editor changes and never restores them
+  implicitly. Restore remains a separate confirmed action.
 
 A removed historical category or media record must be repaired/reintroduced
 explicitly before that version can be restored. Restore never silently substitutes

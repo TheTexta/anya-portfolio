@@ -406,6 +406,8 @@ test("a delayed slash image replaces its query block at the chosen position afte
   await page.getByLabel("Choose a file", { exact: true }).setInputFiles({ name: "still.png", mimeType: "image/png", buffer: Buffer.from("fixture image") });
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await expect.poll(() => uploading).toBe(true);
+  await expect(page.locator("#media-file-summary")).toContainText("still.png");
+  await expect(page.getByRole("progressbar", { name: "Image upload progress" })).toBeVisible();
   await paragraphs.nth(2).locator(".bn-inline-content").click(); await page.keyboard.press("End"); await page.keyboard.type(" — still writing");
   release();
   await expect(page.locator('#post-body [data-content-type="image"]')).toHaveCount(1);
@@ -696,6 +698,7 @@ test("two placements share film readiness but renew and replace independently be
   expect(draft.blocks).toEqual([first, { ...second, videoId: "replacement" }]);
   expect(publications).toEqual([]);
   await page.locator("#post-publish").click();
+  await page.locator("#post-publish-confirm").click();
   await expect(page.locator("#post-state")).toHaveText("Published · Saved");
   await expect(page.locator("#post-status")).toContainText("Older video links may still work");
   expect(publications).toEqual([draft.revision]);

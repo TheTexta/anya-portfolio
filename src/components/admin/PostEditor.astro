@@ -15,6 +15,24 @@ const { id } = Astro.props;
     </div>
   </div>
   <p id="post-status" role="status" aria-live="polite" class="mt-5 text-sm leading-relaxed">Loading your draft…</p>
+  <section id="post-recovery" hidden aria-labelledby="recovery-heading" class="cms-notice mt-5">
+    <h2 id="recovery-heading" class="font-medium">Keep your edits before checking the latest draft</h2>
+    <p class="mt-2 max-w-prose text-sm">Autosave and publishing are paused. Do not reload this tab. Download a local copy, open the latest saved draft in another tab, then reconcile the changes. An unconfirmed save may already have succeeded; check before trying again.</p>
+    <div class="mt-3 flex flex-wrap gap-3">
+      <button id="post-download" type="button" class="publishing-button">Download local draft</button>
+      <a href={`/admin/posts/${encodeURIComponent(id)}`} target="_blank" rel="noopener noreferrer" class="publishing-button">Open latest draft<span class="sr-only"> (new tab)</span></a>
+    </div>
+  </section>
+  <dialog id="post-publish-review" aria-labelledby="publish-review-heading" aria-describedby="publish-review-note" class="cms-review">
+    <h2 id="publish-review-heading" class="text-xl font-medium">Review before publishing</h2>
+    <p id="publish-review-summary" class="text-sm leading-relaxed"></p>
+    <p id="publish-review-note" class="text-sm leading-relaxed">This saves and publishes the draft shown here, including its images and films. Everyone can view the published post. Cancel to check the private preview first.</p>
+    <p id="publish-review-status" role="status" class="text-sm"></p>
+    <div class="flex flex-wrap gap-3">
+      <button id="post-publish-confirm" type="button" class="publishing-button publishing-primary">Publish now</button>
+      <form method="dialog"><button type="submit" class="publishing-button">Keep editing</button></form>
+    </div>
+  </dialog>
   <dialog id="post-history" aria-labelledby="history-title" class="m-auto w-[min(34rem,92vw)] max-h-[85dvh] overflow-y-auto border border-black bg-white p-5 text-black backdrop:bg-black/40 sm:p-7">
     <div class="flex items-center justify-between gap-3">
       <h2 id="history-title" class="text-lg font-medium">Draft history</h2>
@@ -22,6 +40,10 @@ const { id } = Astro.props;
     </div>
     <p class="my-4 text-sm leading-relaxed">Restoring makes a new private draft. The live post stays as it is.</p>
     <ol id="history-list" class="text-sm"></ol>
+    <div id="history-comparison" hidden tabindex="-1" aria-label="Revision comparison" class="history-comparison mt-5 text-sm">
+      <section><h3 id="history-source-label" class="font-medium">Saved revision</h3><pre id="history-source"></pre></section>
+      <section><h3 class="font-medium">Current editor (including unsaved edits)</h3><pre id="history-current"></pre></section>
+    </div>
     <p id="history-status" role="status" class="mt-3 text-sm"></p>
     <button type="button" class="publishing-button mt-3" id="history-more" hidden>Older versions</button>
   </dialog>
@@ -38,7 +60,7 @@ const { id } = Astro.props;
     </div>
     <section aria-labelledby="body-heading" class="mt-8">
       <h2 id="body-heading" class="text-lg font-medium">Post body</h2>
-      <p id="body-help" class="sr-only">Type / for block commands, or use the writing tools.</p>
+      <p id="body-help" class="mt-2 text-sm leading-relaxed">Type / for block commands, or use the writing tools. Select a block and use Move up or Move down to change its reading order. Undo reverses the move.</p>
       <div id="body-toolbar" role="toolbar" aria-label="Post writing tools" class="mt-5 flex flex-wrap gap-2 border border-b-0 border-black p-3">
         <button id="block-paragraph" type="button" class="publishing-button">Add paragraph</button>
         <button id="block-heading" type="button" class="publishing-button">Add heading</button>
@@ -58,14 +80,16 @@ const { id } = Astro.props;
           <button id="post-link-cancel" type="button" class="publishing-button">Cancel</button>
         </div>
       </form>
-      <div id="post-body" class="publishing-editor min-w-0 border border-black" aria-describedby="body-help"></div>
-      <div id="block-command-menu" role="listbox" aria-label="Block commands" class="block-command-menu" hidden></div>
-      <div id="block-controls" class="mt-3 flex flex-wrap items-center gap-2">
+      <div id="block-controls" class="block-order flex flex-wrap items-center gap-2 border border-b-0 border-black p-3">
+        <label for="block-jump" class="sr-only">Go to block</label>
+        <select id="block-jump" class="publishing-field max-w-xs" aria-label="Go to block"></select>
         <p id="block-current" class="mr-2 text-sm">Selected block</p>
         <button id="block-up" type="button" class="publishing-button">Move up</button>
         <button id="block-down" type="button" class="publishing-button">Move down</button>
         <button id="block-remove" type="button" class="publishing-button">Remove block</button>
       </div>
+      <div id="post-body" class="publishing-editor min-w-0 border border-black" aria-describedby="body-help"></div>
+      <div id="block-command-menu" role="listbox" aria-label="Block commands" class="block-command-menu" hidden></div>
     </section>
     <section id="media-details" hidden aria-labelledby="media-details-heading" class="mt-8 border-t border-black pt-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -82,24 +106,37 @@ const { id } = Astro.props;
       </label>
     </section>
   </div>
-  <section id="post-preview" hidden aria-labelledby="post-preview-title" class="mx-auto mt-10 max-w-3xl pb-12">
-    <p class="mb-4 text-sm">Private preview</p>
-    <h2 id="post-preview-title" class="break-words text-3xl font-medium"></h2>
-    <p id="post-preview-category" class="mt-3 text-sm"></p>
-    <div id="post-preview-body" class="publishing-prose mt-8"></div>
+  <section id="post-preview" hidden aria-labelledby="post-preview-title" data-preview-size="desktop" class="mx-auto mt-10 max-w-3xl pb-12">
+    <div class="preview-tools">
+      <p class="text-sm">Private preview · current editor, not the live post</p>
+      <div role="group" aria-label="Preview width" class="flex flex-wrap gap-2">
+        <button id="preview-desktop" type="button" class="publishing-button" aria-pressed="true">Desktop</button>
+        <button id="preview-mobile" type="button" class="publishing-button" aria-pressed="false">Mobile</button>
+      </div>
+    </div>
+    <p class="cms-note my-4">Check content and reading order at each width. This is an editor preview, not an exact copy of the public page layout. No shareable public preview link is created.</p>
+    <div class="preview-paper">
+      <h2 id="post-preview-title" class="break-words text-3xl font-medium"></h2>
+      <p id="post-preview-category" class="mt-3 text-sm"></p>
+      <div id="post-preview-body" class="publishing-prose mt-8"></div>
+    </div>
   </section>
   <section id="media-upload-panel" hidden aria-labelledby="media-upload-heading" class="mt-8 border border-black p-5 sm:p-6">
     <h2 id="media-upload-heading" class="text-lg font-medium">Add media</h2>
+    <p class="cms-note mt-2">Already uploaded it? Choose from the library to reuse it without transferring another copy. Selecting media changes this draft only.</p>
+    <button id="media-browse" type="button" aria-controls="media-library" aria-expanded="false" class="publishing-button mt-4">Choose from library</button>
+    <div id="media-library" class="mt-5 border-t border-black pt-5" hidden></div>
     <p id="media-upload-help" class="mt-2 max-w-prose text-sm leading-relaxed" hidden></p>
     <label for="post-media-file" class="mt-5 block text-sm font-medium">Choose a file</label>
     <input id="post-media-file" type="file" class="publishing-file mt-2" />
+    <p id="media-file-summary" class="cms-note mt-2" role="status"></p>
     <div class="mt-4 flex flex-wrap gap-3">
       <button id="media-upload-start" type="button" class="publishing-button">Upload</button>
-      <button id="media-browse" type="button" aria-controls="media-library" aria-expanded="false" class="publishing-button">Choose from library</button>
       <button id="media-upload-cancel" type="button" class="publishing-button">Close</button>
     </div>
     <p id="media-upload-status" role="status" aria-live="polite" class="mt-4 text-sm leading-relaxed" hidden></p>
-    <div id="media-library" class="mt-5 border-t border-black pt-5" hidden></div>
+    <progress id="media-upload-progress" aria-label="Image upload progress" class="cms-progress mt-3" max="100" hidden></progress>
+    <p class="cms-note mt-3">Keep this tab open during transfer. Films can resume with the same original file; playback preparation continues afterwards. If an image response is lost, check the library before uploading again.</p>
   </section>
   <section id="video-jobs" aria-labelledby="video-jobs-heading" hidden class="mt-8 border-t border-black pt-6">
     <h2 id="video-jobs-heading" class="text-lg font-medium">Video uploads</h2>

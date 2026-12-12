@@ -1,8 +1,10 @@
 ---
-import "@fontsource-variable/inter/wght.css";
 import "../styles/global.css";
-interface Props { title: string }
-const { title } = Astro.props;
+import Workspace from "../lib/shared-cms/Workspace.astro";
+import "../styles/admin-workspace.css";
+interface Props { title: string; authenticated?: boolean }
+const { title, authenticated = false } = Astro.props;
+const posts = Astro.url.pathname.startsWith("/admin/posts");
 ---
 <!doctype html>
 <html lang="en">
@@ -13,9 +15,16 @@ const { title } = Astro.props;
     <link rel="icon" href="/favicon.ico" />
     <title>{title} — Anya Kasuri</title>
   </head>
-  <body class="bg-white font-sans text-black antialiased selection:bg-black selection:text-white">
-    <a href="#admin-main" class="sr-only focus:not-sr-only focus:fixed focus:left-6 focus:top-4 focus:z-50 focus:border focus:border-black focus:bg-white focus:px-4 focus:py-2">Skip to editor</a>
-    <slot />
+  <body class="anya-admin">
+    <a href="#admin-main" class="admin-skip">Skip to editor</a>
+    <Workspace title="Anya / Workspace">
+      <form slot="account" action="/api/admin/logout" method="post" hidden={!authenticated}><button type="submit">Sign out</button></form>
+      {authenticated && <Fragment slot="navigation">
+        <a href="/admin" aria-current={!posts ? "page" : undefined}>Homepage</a>
+        <a href="/admin/posts" aria-current={posts ? "page" : undefined}>Blog posts</a>
+      </Fragment>}
+      <slot />
+    </Workspace>
   </body>
 </html>
 <style is:global>

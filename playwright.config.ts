@@ -18,6 +18,8 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         CMS_ENABLED: "true", ANYA_PUBLISHING_ENABLED: "true", SITE_URL: "http://127.0.0.1:4322",
+        CMS_ACCESS_MODE: "shadow",
+        ANYA_E2E: "true",
         SUPABASE_URL: "http://127.0.0.1:54329", SUPABASE_ANON_KEY: "local-test-anon",
         SUPABASE_SERVICE_ROLE_KEY: "local-test-service", R2_ACCOUNT_ID: "local-test",
         ANYA_VIDEO_RECONCILE_SECRET: "1a".repeat(32), // Synthetic loopback fixture only.

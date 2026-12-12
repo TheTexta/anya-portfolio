@@ -6,7 +6,7 @@ import { HttpError, assertSameOrigin, json } from "../../../../lib/cms/http.serv
 import { requirePublishing } from "../../../../lib/publishing/config.server";
 import { identifier, revision, text } from "../../../../lib/publishing/content";
 import { databaseError, rpc } from "../../../../lib/publishing/database.server";
-import { listHistory, restoreDraft } from "../../../../lib/publishing/history.server";
+import { listHistory, readHistoryVersion, restoreDraft } from "../../../../lib/publishing/history.server";
 import { listMedia } from "../../../../lib/publishing/library.server";
 import { createPost, getPost, publishPost, reconcileVideoReferences, savePost } from "../../../../lib/publishing/operations.server";
 import { readPublishingJson as readJson } from "../../../../lib/publishing/http.server";
@@ -68,7 +68,10 @@ export const ALL: APIRoute = async ({ request, cookies, params }) => {
     }
     if (resource === "posts") {
       if (id && action === "history" && method === "GET") {
-        return json(await listHistory(client, id, new URL(request.url).searchParams.get("before")));
+        const params = new URL(request.url).searchParams;
+        const source = params.get("revision");
+        return json(source === null ? await listHistory(client, id, params.get("before"))
+          : await readHistoryVersion(client, id, source));
       }
       if (id && action === "restore" && method === "POST") {
         const { revision, sourceRevision } = await readJson(request);

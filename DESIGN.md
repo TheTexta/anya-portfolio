@@ -42,6 +42,16 @@ typography:
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.5
+  cms-body:
+    fontFamily: '"CMS Text", system-ui, sans-serif'
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.5
+  cms-heading:
+    fontFamily: '"CMS Display", "CMS Text", sans-serif'
+    fontSize: "1.75rem"
+    fontWeight: 500
+    lineHeight: 1.2
 rounded:
   artwork: "1rem"
   square: "0px"
@@ -108,8 +118,8 @@ C/D positions, widths and strengths vary once per document; navigation within th
 
 The shared admin header has two destinations: Homepage and Blog posts. Homepage contains the biography editor, résumé replacement and ordered category list. The post workspace uses a separate list and BlockNote writing surface, with distinct Save draft, Preview and Publish actions. Project admins can edit the publication order within their post using the block controls; no admin navigation or authoring library appears on public pages.
 
-`/admin` is an Operate surface within the same visual system, not a dashboard or a separate brand. Its surface brief is `.impeccable/surfaces/src-pages-admin-index-astro.md`. `AdminLayout.astro` keeps self-hosted Inter, black/white selection, and a keyboard skip link. Sign-in is a narrow, vertically centred form; the editor uses a `max-w-6xl` container with a compact action header.
+`/admin` is an Operate surface using shared CMS release 1.0.0: self-hosted Red Hat Text for controls/copy, Red Hat Display for headings, square monochrome controls and system/light/dark appearance. `AdminLayout.astro` hosts the shared navigation and keyboard skip link. The host adapter is scoped to `.cms`; public Inter/Source Serif styling and case-study design remain unchanged. Sign-in is a narrow, vertically centred form; the editor uses a `max-w-6xl` container with a compact action header. See [workspace ownership and boundaries](docs/shared-workspace.md).
 
-The editor stacks paragraph and selected-link details on phones, becoming a wider paragraph column and a narrower details column at `lg`. Page headings use `text-2xl font-medium`, section headings `text-lg font-medium`, labels/help/actions `text-sm`, and form values `text-base`. Primary buttons and fields use `min-h-11` (44px), square 1px borders, and visible black focus outlines. Inline preview phrases keep their natural text line boxes rather than becoming large controls.
+The editor stacks paragraph and selected-link details on phones, becoming a wider paragraph column and a narrower details column at `lg`. Admin page headings use 1.75rem Red Hat Display, section headings `text-lg font-medium`, labels/help/actions `text-sm`, and form values `text-base`. Primary buttons and fields use `min-h-11` (44px), square 1px borders, and visible theme-ink focus outlines. Inline preview phrases keep their natural text line boxes rather than becoming large controls.
 
-The black-filled Publish action is the primary control; secondary controls invert black/white on hover. Disabled controls use reduced opacity and disabled cursors. Status text names loading, unpublished edits, validation, upload, publishing, conflict, and success states without relying on colour. The link destination selector groups published projects by category. Saved preview details appear only in the editor.
+The ink-filled Publish action is primary; secondary controls use a neutral hover surface. Focus, form outlines and selection use theme tokens rather than fixed black. Disabled controls use reduced opacity and disabled cursors. Status text names loading, unpublished edits, validation, upload, publishing, conflict, and success states without relying on colour. The link destination selector groups published projects by category. Saved preview details appear only in the editor. Post publication has a final review; private content preview has desktop/mobile widths; draft history compares inert text side by side and restores only through the existing private save path.

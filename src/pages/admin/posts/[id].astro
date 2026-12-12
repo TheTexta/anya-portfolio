@@ -12,9 +12,9 @@ catch (error) {
   errorMessage = error instanceof HttpError ? error.message : "The editor is temporarily unavailable. Try again shortly.";
 }
 ---
-<AdminLayout title="Edit blog post">
+<AdminLayout title="Edit blog post" authenticated={!errorMessage}>
   <div class="mx-auto max-w-6xl px-6 py-8 sm:px-10 sm:py-12">
-    <AdminHeader title="Edit blog post" description="Write in blocks. Save privately, then publish when you’re ready." section="posts" />
+    <AdminHeader title="Edit blog post" description="Write in blocks. Save privately, then publish when you’re ready." />
     <main id="admin-main" class="pt-8">
       {errorMessage ? <p role="alert" class="border border-black p-4 text-sm">{errorMessage}</p> : <PostEditor id={Astro.params.id!} />}
     </main>

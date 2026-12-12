@@ -12,6 +12,9 @@ and an optional protected publishing workspace at `/admin`.
 - Protected Homepage and Blog posts workspaces for text, images and original films.
   Posts support private autosave, [draft history and restore](docs/draft-history.md),
   an [in-editor media library](docs/media-library.md) and explicit publication.
+- A [shared admin workspace](docs/shared-workspace.md) with monochrome Red Hat
+  typography, light/dark/system appearance, publishing review, private responsive
+  content previews and revision comparison; public styling remains independent.
 
 ## Run locally
 
@@ -89,6 +92,8 @@ and required test ports. These local tests do not replace approved backend accep
 
 - [CMS guide](docs/admin-cms.md): editing, authorization, uploads, setup gates,
   recovery, and recorded deployment/acceptance evidence.
+- [Shared workspace](docs/shared-workspace.md): authoring improvements, host/theme
+  boundaries and server-only shared-access shadow comparison.
 - [Project publishing](docs/work-publishing.md): categories, résumé, post editor, shared film service and rollout.
 - [Local media release candidate](docs/media-release-candidate.md): exact base,
   scope, offline checks and remaining approval gates.

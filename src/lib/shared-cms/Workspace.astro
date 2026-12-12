@@ -1,0 +1,41 @@
+---
+import "./workspace.css";
+interface Props {
+  title: string;
+  site?: string;
+}
+const { title, site = "/" } = Astro.props;
+---
+<div class="cms cms-workspace" data-cms-workspace>
+  <header class="cms-masthead">
+    <div class="cms-row">
+      <strong class="cms-brand">{title}</strong>
+      <div class="cms-actions">
+        <a href={site} target="_blank" rel="noopener noreferrer">View site</a>
+        <select class="cms-theme" aria-label="Appearance" data-cms-theme-select>
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+        <slot name="account" />
+      </div>
+    </div>
+    {Astro.slots.has("navigation") && (
+      <nav class="cms-nav" aria-label="Workspace"><slot name="navigation" /></nav>
+    )}
+  </header>
+  <slot />
+</div>
+<script>
+  import { readTheme, setTheme } from "./core";
+  function mount() {
+    document.querySelectorAll<HTMLElement>("[data-cms-workspace]").forEach(root => {
+      const input = root.querySelector<HTMLSelectElement>("[data-cms-theme-select]");
+      if (!input) return;
+      input.value = root.dataset.cmsTheme = readTheme();
+      input.onchange = () => setTheme(root, input.value);
+    });
+  }
+  mount();
+  document.addEventListener("astro:page-load", mount);
+</script>

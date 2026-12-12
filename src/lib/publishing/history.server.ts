@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HttpError } from "../cms/http.server";
-import { identifier, revision } from "./content";
+import { identifier, parseBlocks, revision, text } from "./content";
 import { databaseError, rpc } from "./database.server";
 import { savePost } from "./operations.server";
 
@@ -8,6 +8,20 @@ type HistoryPage = {
   versions: { revision: number; title: string; savedAt: string }[];
   nextBefore: number | null;
 };
+
+/** Authenticated editor route only. No media bytes, signed URLs or publication writes. */
+export async function readHistoryVersion(client: SupabaseClient, id: string, source: string) {
+  if (!/^(0|[1-9][0-9]{0,9})$/.test(source)) throw new HttpError(400, "Invalid history revision.");
+  const sourceRevision = revision(Number(source));
+  const { data, error } = await client.from("anya_work_post_history")
+    .select("title, category_id, blocks").eq("post_id", identifier(id)).eq("revision", sourceRevision).maybeSingle();
+  databaseError(error);
+  if (!data) throw new HttpError(404, "Saved version not found.");
+  return {
+    revision: sourceRevision, title: text(data.title, "Title", 200),
+    categoryId: identifier(data.category_id), blocks: parseBlocks(data.blocks),
+  };
+}
 
 /** Caller must check Anya editor membership before supplying the service client. */
 export async function listHistory(client: SupabaseClient, id: string, before?: string | null): Promise<HistoryPage> {

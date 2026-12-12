@@ -13,6 +13,8 @@ let revision = 0;
 let failPublish = false;
 let failWorkIndex = false;
 let withdrawn: string[] = [];
+let sharedMembership: boolean | null = false;
+let sharedChecks = 0;
 const sample = {
   slug: "screen-test", title: "Screen test", category_id: DEFAULT_CATEGORIES[0]!.id,
   blocks: [{type: "heading", text: "Production notes"}, {type: "paragraph", text: "Read the credits.", links: [{start: 9, end: 16, href: "https://example.test/credits"}]}],
@@ -62,6 +64,7 @@ createServer(async (request, response) => {
   if (url.pathname === "/__reset") {
     document = structuredClone(seeded); revision = 0; failPublish = false; failWorkIndex = false;
     withdrawn = [];
+    sharedMembership = false; sharedChecks = 0;
     sample.title = "Screen test";
     return send(200, {});
   }
@@ -71,7 +74,8 @@ createServer(async (request, response) => {
     if (typeof body.failWorkIndex === "boolean") failWorkIndex = body.failWorkIndex;
     if (Array.isArray(body.withdrawn)) withdrawn = body.withdrawn;
     if (typeof body.publishedTitle === "string") sample.title = body.publishedTitle;
-    return send(200, { document, revision });
+    if (body.sharedMembership === null || typeof body.sharedMembership === "boolean") sharedMembership = body.sharedMembership;
+    return send(200, { document, revision, sharedChecks });
   }
   if (url.pathname === "/auth/v1/token") {
     if (body.password !== "test-password") return send(400, { error_code: "invalid_credentials", msg: "Invalid credentials" });
@@ -81,6 +85,11 @@ createServer(async (request, response) => {
   if (url.pathname === "/auth/v1/user") return userId ? send(200, user(userId)) : send(401, { msg: "No session" });
   if (url.pathname === "/auth/v1/logout") { response.statusCode = 204; return response.end(); }
   if (url.pathname === "/rest/v1/rpc/anya_is_editor") return send(200, userId === editor);
+  if (url.pathname === "/rest/v1/rpc/cms_has_access") {
+    if (!userId || body.p_project !== "anya" || request.headers.apikey !== "local-test-anon") return send(403, {});
+    sharedChecks++;
+    return sharedMembership === null ? send(503, { error: "Synthetic unavailable membership" }) : send(200, sharedMembership);
+  }
   if (url.pathname === "/rest/v1/anya_portfolio_content") return send(200, { document, revision, updated_at: new Date().toISOString() });
   if (url.pathname === "/rest/v1/anya_work_categories") {
     const id = url.searchParams.get("id");

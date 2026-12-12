@@ -11,9 +11,9 @@ catch (error) {
   errorMessage = error instanceof HttpError ? error.message : "The editor is temporarily unavailable. Try again shortly.";
 }
 ---
-<AdminLayout title="Blog posts">
+<AdminLayout title="Blog posts" authenticated={!errorMessage}>
   <div class="mx-auto max-w-6xl px-6 py-8 sm:px-10 sm:py-12">
-    <AdminHeader title="Blog posts" description="Write, preview, and publish your work. Drafts stay private." section="posts" />
+    <AdminHeader title="Blog posts" description="Write, preview, and publish your work. Drafts stay private." />
     <main id="admin-main" class="pt-8">
       {errorMessage ? <p role="alert" class="border border-black p-4 text-sm">{errorMessage}</p> : (
         <div id="publishing-list">

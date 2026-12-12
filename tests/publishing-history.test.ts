@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HttpError } from "../src/lib/cms/http.server";
 import { DEFAULT_CATEGORIES } from "../src/lib/publishing/content";
-import { listHistory, restoreDraft } from "../src/lib/publishing/history.server";
+import { listHistory, readHistoryVersion, restoreDraft } from "../src/lib/publishing/history.server";
 import { savePost } from "../src/lib/publishing/operations.server";
 
 const editor = "00000000-0000-4000-8000-000000000001";
@@ -111,6 +111,13 @@ test("draft history captures the initial version, manual/idle saves and existing
     await s.media();
     await savePost(s.client, post, { revision: 0, title: "Manual save", categoryId: film.id, blocks });
     await savePost(s.client, post, { revision: 1, title: "Idle autosave", categoryId: film.id, blocks });
+    assert.deepEqual(await readHistoryVersion(s.client, post, "1"), {
+      revision: 1, title: "Manual save", categoryId: film.id, blocks,
+    });
+    await assert.rejects(readHistoryVersion(s.client, otherPost, "1"), isStatus(404));
+    for (const cursor of ["01", "-1", "1e2", "2000000001"]) {
+      await assert.rejects(readHistoryVersion(s.client, post, cursor), isStatus(400));
+    }
     await assert.rejects(savePost(s.client, post, { revision: 1, title: "Stale", categoryId: film.id, blocks: [] }), isStatus(409));
     assert.deepEqual((await listHistory(s.client, post)).versions.map(({ revision, title }) => ({ revision, title })), [
       { revision: 2, title: "Idle autosave" }, { revision: 1, title: "Manual save" }, { revision: 0, title: "Initial draft" },

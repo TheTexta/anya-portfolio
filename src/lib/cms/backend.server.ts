@@ -5,6 +5,7 @@ import { backendConfig, cmsEnabled, env } from "./config.server";
 import { parseDocument, type PortfolioRecord } from "./content";
 import { defaultDocument } from "./default-content";
 import { HttpError } from "./http.server";
+import { verifyEditor } from "./access.server";
 
 export function sessionClient(cookies: AstroCookies, request: Request) {
   const { url, key } = backendConfig();
@@ -33,11 +34,7 @@ export function serviceClient() {
 
 export async function requireEditor(cookies: AstroCookies, request: Request) {
   const client = sessionClient(cookies, request);
-  const { data: { user }, error } = await client.auth.getUser();
-  if (error || !user) throw new HttpError(401, "Your session has ended. Sign in again before publishing.");
-  const { data: allowed, error: membershipError } = await client.rpc("anya_is_editor");
-  if (membershipError) throw new HttpError(503, "Editor access could not be checked. Try again shortly.");
-  if (allowed !== true) throw new HttpError(403, "This account does not have access to Anya’s portfolio.");
+  const user = await verifyEditor(client);
   return { client, user };
 }
 

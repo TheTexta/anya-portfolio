@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { sessionClient } from "../../../lib/cms/backend.server";
+import { verifyEditor } from "../../../lib/cms/access.server";
 import { env } from "../../../lib/cms/config.server";
 import { assertSameOrigin, errorResponse, HttpError, readBody } from "../../../lib/cms/http.server";
 
@@ -14,8 +15,8 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     const client = sessionClient(cookies, request);
     const { error } = await client.auth.signInWithPassword({ email, password });
     if (error) return redirect("/admin?error=login", 303);
-    const { data: allowed, error: accessError } = await client.rpc("anya_is_editor");
-    if (accessError || allowed !== true) {
+    try { await verifyEditor(client); }
+    catch {
       await client.auth.signOut({ scope: "local" });
       return redirect("/admin?error=access", 303);
     }

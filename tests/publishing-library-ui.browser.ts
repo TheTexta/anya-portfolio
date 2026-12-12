@@ -102,6 +102,11 @@ test("inline library: native keyboard selection, search/pages, empty/error recov
       assert.equal(requests.at(-1)!.searchParams.get("q"), "Project %_");
       assert.equal(requests.at(-1)!.searchParams.get("offset"), "0");
       await expect(next).toBeHidden();
+      await page.getByRole("button", { name: "Clear search", exact: true }).click();
+      await expect(input).toHaveValue("");
+      await expect(page.getByRole("status")).toHaveText("1 image shown.");
+      assert.equal(requests.at(-1)!.searchParams.get("q"), "");
+      assert.equal(requests.at(-1)!.searchParams.get("offset"), "0");
       await page.close();
     });
     await t.test("session errors retain the picker and retry recovers to empty upload guidance", async () => {

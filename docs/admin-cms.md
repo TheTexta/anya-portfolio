@@ -31,6 +31,11 @@ after undo/redo; there is no separate mutable link registry.
 
 ## Editing
 
+The [shared workspace integration](./shared-workspace.md) covers admin navigation,
+appearance, post media/review/history tools and the optional server-only
+`CMS_ACCESS_MODE=shadow` comparison. Anya's existing membership and special RLS
+remain authoritative; this does not activate shared membership enforcement.
+
 - Type in the paragraph; select words and choose **Add link**. Select a linked
   phrase or its button below the paragraph to edit its destination. Choose a
   **Published project** to pin that work or **Custom URL** to enter a URL.

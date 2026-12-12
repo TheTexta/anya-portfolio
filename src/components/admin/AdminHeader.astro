@@ -2,25 +2,17 @@
 interface Props {
   title: string;
   description: string;
-  section: "homepage" | "posts";
 }
-const { title, description, section } = Astro.props;
-const button = "publishing-button";
+const { title, description } = Astro.props;
 ---
-<header class="border-b border-black pb-6">
+<div class="border-b border-black pb-6">
   <div class="flex flex-wrap items-start justify-between gap-5">
     <div>
       <h1 class="text-2xl font-medium">{title}</h1>
       <p class="mt-2 max-w-prose text-sm leading-relaxed">{description}</p>
     </div>
     <div class="flex flex-wrap items-center gap-3">
-      <a href="/" target="_blank" rel="noopener" class="px-2 py-3 text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">View site<span class="sr-only"> (opens a new tab)</span></a>
-      <form action="/api/admin/logout" method="post"><button class={button} type="submit">Sign out</button></form>
       <slot />
     </div>
   </div>
-  <nav aria-label="Administration" class="mt-7 flex flex-wrap gap-x-7 gap-y-2 text-sm">
-    <a href="/admin" aria-current={section === "homepage" ? "page" : undefined} class="min-h-11 border-b-2 border-transparent py-3 focus-visible:outline-2 focus-visible:outline-offset-4 aria-[current=page]:border-black aria-[current=page]:font-medium hover:underline">Homepage</a>
-    <a href="/admin/posts" aria-current={section === "posts" ? "page" : undefined} class="min-h-11 border-b-2 border-transparent py-3 focus-visible:outline-2 focus-visible:outline-offset-4 aria-[current=page]:border-black aria-[current=page]:font-medium hover:underline">Blog posts</a>
-  </nav>
-</header>
+</div>

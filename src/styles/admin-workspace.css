@@ -1,0 +1,56 @@
+/* Host adapter only. The shared release and all public styles stay unchanged. */
+.cms [hidden] { display: none !important; }
+.anya-admin > .admin-skip { position: fixed; top: .5rem; left: 1rem; z-index: 100; transform: translateY(-200%); padding: .75rem; background: #fff; color: #000; font: 500 1rem/1.5 "CMS Text", sans-serif; }
+.anya-admin > .admin-skip:focus { transform: none; outline: 2px solid #000; outline-offset: 3px; }
+.cms .admin-login { min-height: calc(100dvh - 6rem); }
+.cms :is(h1, h2, h3) { font-family: var(--cms-display); }
+.cms h1 { font-size: 1.75rem; line-height: 1.2; }
+.cms [class~="border-black"], .cms [class~="divide-black"] > * { border-color: var(--cms-rule); }
+.cms :is(input, textarea, select, dialog, .block-command-menu, .publishing-field, .publishing-editor.bn-editor, .publishing-editor .bn-editor),
+.cms [class~="bg-white"] { background-color: var(--cms-canvas); color: var(--cms-ink); }
+.cms [class~="text-black"] { color: var(--cms-ink); }
+.cms [class~="bg-black"] { background-color: var(--cms-ink); color: var(--cms-canvas); }
+.cms :is(input, textarea, select) { border-radius: 0; caret-color: var(--cms-ink); }
+.cms :is(input, textarea, select, .publishing-field) { border-color: var(--cms-ink); }
+.cms :is(input, textarea)::placeholder { color: var(--cms-muted); opacity: 1; }
+.cms .publishing-button, .cms button[class~="border-black"] {
+  min-height: 44px; border: 1px solid var(--cms-ink); border-radius: 0;
+  background: var(--cms-canvas); color: var(--cms-ink); font-family: var(--cms-text);
+}
+.cms .publishing-primary, .cms button[class~="bg-black"]:not(:disabled) { background: var(--cms-ink); color: var(--cms-canvas); }
+.cms .publishing-button:hover:not(:disabled), .cms button[class~="border-black"]:hover:not(:disabled) {
+  background: var(--cms-surface); color: var(--cms-ink);
+}
+.cms .publishing-button:disabled { opacity: .55; }
+.cms :is(.publishing-field, .publishing-editor [contenteditable="true"], .publishing-button, .publishing-file, button, input, textarea, select):focus-visible {
+  outline-color: var(--cms-ink);
+}
+.cms input::file-selector-button { border: 1px solid var(--cms-ink); background: var(--cms-canvas); color: var(--cms-ink); border-radius: 0; }
+.cms input::file-selector-button:hover { background: var(--cms-surface); color: var(--cms-ink); }
+.cms .block-command-menu button:is([aria-selected="true"], :hover) { background: var(--cms-ink); color: var(--cms-canvas); }
+.cms .publishing-editor :is(.bn-block-content.ProseMirror-selectednode, .ProseMirror-selectednode > .bn-block-content) > ::after {
+  border-color: var(--cms-ink);
+}
+.cms progress { accent-color: var(--cms-ink); border-color: var(--cms-rule); }
+.cms progress::-webkit-progress-bar { background: var(--cms-surface); }
+.cms progress::-webkit-progress-value { background: var(--cms-ink); }
+.cms progress::-moz-progress-bar { background: var(--cms-ink); }
+.cms .block-order { background: var(--cms-surface); }
+.cms #body-help { max-width: 72ch; }
+.cms .preview-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--cms-rule); padding-bottom: 1rem; }
+.cms .preview-paper { width: 100%; margin-inline: auto; padding: 2rem 1rem; border: 1px solid var(--cms-rule); }
+.cms [data-preview-size="mobile"] .preview-paper { max-width: 390px; }
+.cms .preview-tools button[aria-pressed="true"] { background: var(--cms-ink); color: var(--cms-canvas); }
+.cms .history-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.cms .history-comparison section { min-width: 0; border: 1px solid var(--cms-rule); padding: 1rem; }
+.cms .history-comparison pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 1rem; }
+.cms .media-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 1rem; }
+.cms .media-results > li { border-bottom: 1px solid var(--cms-rule); padding-block: 1rem; }
+.cms .media-results img { background: var(--cms-surface); }
+.cms .cms-review { overflow-y: auto; }
+.cms #publish-review-summary { white-space: pre-line; }
+.cms #post-history { width: min(64rem, 94vw); }
+@media (max-width: 639px) {
+  .cms .history-comparison { grid-template-columns: minmax(0, 1fr); }
+  .cms .cms-masthead { padding-inline: 1.5rem; }
+}

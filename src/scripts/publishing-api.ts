@@ -21,6 +21,29 @@ export async function requestPublishing<T>(path: string, method = "GET", body?: 
   return data as T;
 }
 
+/** Small image transfer only; multipart films keep their existing resumable path. */
+export function uploadPublishingImage<T>(body: FormData, progress: (percent?: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${publishingApi}/images`);
+    xhr.timeout = 120_000;
+    xhr.upload.onprogress = event => progress(event.lengthComputable ? event.loaded / event.total * 100 : undefined);
+    xhr.upload.onload = () => progress(undefined); // Bytes sent is not storage confirmation.
+    const uncertain = () => reject(new Error("Image upload not confirmed. Keep your draft open and check the library before uploading again."));
+    xhr.onerror = uncertain; xhr.ontimeout = uncertain; xhr.onabort = uncertain;
+    xhr.onload = () => {
+      let data: { error?: string } & T;
+      try { data = JSON.parse(xhr.responseText); } catch { uncertain(); return; }
+      if (!data || typeof data !== "object" || Array.isArray(data)) { uncertain(); return; }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new PublishingError(xhr.status === 401
+        ? "Your session has ended. Keep this tab open, sign in at /admin in another tab, then try again."
+        : data.error || "The image could not be uploaded. Check the library before trying again.", xhr.status));
+    };
+    xhr.send(body);
+  });
+}
+
 export interface WorkCategory { id: string; name: string }
 export interface InlineLink { start: number; end: number; href: string }
 export type WorkBlock =

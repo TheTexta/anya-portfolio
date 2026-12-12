@@ -17,11 +17,11 @@ Scope: protected sign-in, Homepage and Blog posts navigation, biography/link pre
 
 THESIS: Separate the two editing jobs. Homepage presents the biography and its link details first, with résumé and categories below. Blog posts opens a dedicated writing workspace.
 
-OWN-WORLD: Inherit the portfolio's white ground, black text, self-hosted Inter, dotted links, square 1px borders, and no decorative effects. Inputs and actions have explicit labels and keyboard focus; primary buttons and form fields have 44px minimum heights. Inline linked phrases retain the paragraph's natural line boxes.
+OWN-WORLD: Shared CMS release 1.0.0 now supplies the user-requested portfolio-workspace monochrome square visual system: self-hosted Red Hat Text/Display, shared navigation and system/light/dark tokens. This applies only under the admin `.cms` boundary; preserve public Inter/Source Serif styling. Inputs and actions have explicit labels and keyboard focus; primary buttons and form fields have 44px minimum heights. Inline linked phrases retain the paragraph's natural line boxes.
 
 STORY: Sign in, rewrite text, select words to link, adjust the selected link's preview, inspect an inline preview, then explicitly publish. Errors retain edits and explain recovery.
 
-FIRST VIEWPORT: A compact title/action header sits above publication status. Paragraph tools and text own the wider desktop column; the selected link's fields and preview occupy the adjacent narrower column. At phone widths they stack in that reading order.
+FIRST VIEWPORT: Shared workspace navigation precedes a compact title/action header and publication status. Paragraph tools and text own the wider desktop column; the selected link's fields and preview occupy the adjacent narrower column. At phone widths they stack in that reading order. Posts retain their writing workflow with library reuse, block navigation/reordering, private device-width content previews, publication review and plain-text revision comparison.
 
 FORM: User-pinned simple editor in the established visual world; no new visual identity or concept tournament. seed: none (unavailable).
 

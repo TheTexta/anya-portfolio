@@ -4,7 +4,8 @@ import {
 import { SuggestionMenu } from "@blocknote/core/extensions";
 import "@blocknote/core/style.css";
 import { createFilmPlayer } from "../lib/video-playback";
-import { message, PublishingError, requestPublishing, safeLink, type WorkBlock, type WorkCategory, type WorkPost } from "./publishing-api";
+import { message, PublishingError, requestPublishing, safeLink, uploadPublishingImage, type WorkBlock, type WorkCategory, type WorkPost } from "./publishing-api";
+import { progressValue, stages } from "../lib/shared-cms/core";
 import { installHistory } from "./publishing-history";
 import { openLibrary } from "./publishing-library";
 import { fromBodyBlocks, textToInline, toBodyBlocks, type BodyBlock } from "./publishing-blocks";
@@ -77,6 +78,9 @@ function initialize(root: HTMLElement) {
   const publishButton = get<HTMLButtonElement>("post-publish");
   const unpublishButton = get<HTMLButtonElement>("post-unpublish");
   const previewButton = get<HTMLButtonElement>("post-preview-toggle");
+  const review = get<HTMLDialogElement>("post-publish-review");
+  const reviewConfirm = get<HTMLButtonElement>("post-publish-confirm");
+  let reviewedValue = "";
   let post: WorkPost;
   let categories: WorkCategory[] = [];
   let editor: BodyEditor;
@@ -164,7 +168,7 @@ function initialize(root: HTMLElement) {
     });
     const serialized = JSON.stringify(value);
     const changed = !!saveIssue || serialized !== saved;
-    const blocked = busy || imageUploading || autoSaving || !!saveIssue;
+    const blocked = busy || imageUploading || autoSaving || !!saveIssue || review.open;
     const autosave = changed && !blocked && value.title && value.categoryId &&
       !value.blocks.some(block => block.type === "image" && !block.alt.trim()) ? serialized : "";
     // Progress polls, selection and signed URL renewals must not postpone saves.
@@ -190,6 +194,7 @@ function initialize(root: HTMLElement) {
       (!category.value ? "Choose a category to save or publish." : changed && !value.title ? "Add a title to save this draft." :
         changed && value.blocks.some(block => block.type === "image" && !block.alt.trim()) ? "Add an image description to every image before saving." : "");
     status.textContent = feedback; status.hidden = !feedback;
+    get("post-recovery").hidden = !saveIssue;
     get("body-toolbar").querySelectorAll<HTMLButtonElement>("button").forEach((button) => {
       button.disabled = busy || (imageUploading && (button.id === "block-image" || button.id === "block-video"));
     });
@@ -204,6 +209,16 @@ function initialize(root: HTMLElement) {
     get<HTMLButtonElement>("block-up").disabled = busy || index <= 0;
     get<HTMLButtonElement>("block-down").disabled = busy || index < 0 || index === editor.document.length - 1;
     get<HTMLButtonElement>("block-remove").disabled = busy;
+    const jump = get<HTMLSelectElement>("block-jump");
+    if (document.activeElement !== jump) {
+      const options = editor.document.map((block, position) => {
+        const text = block.type === "paragraph" || block.type === "heading"
+          ? inlineLabel(block.content) : block.props.caption || (block.type === "image" ? block.props.alt : "Film");
+        return new Option(`${position + 1}. ${block.type} — ${text.slice(0, 70) || "Empty"}`, block.id);
+      });
+      jump.replaceChildren(...options); jump.value = current.id;
+    }
+    jump.disabled = busy;
     const media = current.type === "image" || current.type === "video";
     get("media-details").hidden = !media;
     if (media) {
@@ -426,7 +441,7 @@ function initialize(root: HTMLElement) {
       // A fresh editor session resets the undo stack and requests new private URLs.
       busy = false; location.reload();
     } catch (error) { busy = false; refresh(); throw error; }
-  });
+  }, () => payload(), categoryId => categories.find(item => item.id === categoryId)?.name || categoryId || "No category");
   saveButton.addEventListener("click", () => { if (!busy && !imageUploading) void saveDraft(); });
   async function changePublication(action: "publish" | "unpublish") {
     const publishing = action === "publish";
@@ -444,11 +459,31 @@ function initialize(root: HTMLElement) {
     } catch (error) { showStatus(message(error)); }
     finally { busy = false; refresh(); }
   }
-  publishButton.addEventListener("click", async () => {
-    if (busy || !canPublish()) return;
+  publishButton.addEventListener("click", () => {
+    if (busy || autoSaving || saveIssue || !canPublish()) return;
     const missingAlt = payload().blocks.some((block) => block.type === "image" && !block.alt.trim());
     if (missingAlt) { showStatus("Add an image description to every image before publishing."); return; }
-    if (!(await saveDraft()) || dirty() || !canPublish()) return;
+    const value = payload();
+    reviewedValue = JSON.stringify(value);
+    const count = (type: WorkBlock["type"]) => value.blocks.filter(block => block.type === type).length;
+    get("publish-review-summary").textContent = `“${value.title}” · ${categories.find(item => item.id === value.categoryId)?.name || ""}\n${value.blocks.length} blocks in reading order · ${count("image")} images · ${count("video")} films · All image descriptions present; attached films ready.${value.blocks.length ? "" : " This post has no body content."}${post.status === "published" ? " This replaces the version currently live." : ""}`;
+    reviewConfirm.textContent = post.status === "published" ? "Update now" : "Publish now";
+    get("publish-review-status").textContent = "";
+    reviewConfirm.disabled = false;
+    review.showModal(); refresh();
+  });
+  review.addEventListener("close", refresh);
+  reviewConfirm.addEventListener("click", async () => {
+    if (busy || autoSaving || saveIssue || !canPublish()) return;
+    if (JSON.stringify(payload()) !== reviewedValue) {
+      get("publish-review-status").textContent = "The draft changed. Close this review and check it again before publishing.";
+      reviewConfirm.disabled = true; return;
+    }
+    reviewConfirm.disabled = true;
+    if (!(await saveDraft()) || dirty() || !canPublish()) { review.close(); return; }
+    // Closing review during a slow save cancels publication, not the private save.
+    if (!review.open) return;
+    review.close();
     await changePublication("publish");
   });
   unpublishButton.addEventListener("click", async () => {
@@ -461,6 +496,12 @@ function initialize(root: HTMLElement) {
   get("block-heading").addEventListener("click", () => insert({ type: "heading", props: { level: 2 } }));
   get("block-undo").addEventListener("click", () => { editor.undo(); editor.focus(); });
   get("block-redo").addEventListener("click", () => { editor.redo(); editor.focus(); });
+  get<HTMLSelectElement>("block-jump").addEventListener("change", event => {
+    if (busy) return;
+    editor.setTextCursorPosition((event.target as HTMLSelectElement).value); editor.focus(); updateSelection();
+    const selected = get("post-body").querySelector(`[data-id="${CSS.escape(selectedBlockId!)}"]`);
+    selected?.scrollIntoView({ block: "center", behavior: "instant" });
+  });
   get("block-up").addEventListener("click", () => { if (selectedBlockId) { editor.moveBlocksUp(selectedBlockId); editor.focus(); } });
   get("block-down").addEventListener("click", () => { if (selectedBlockId) { editor.moveBlocksDown(selectedBlockId); editor.focus(); } });
   get("block-remove").addEventListener("click", () => {
@@ -572,6 +613,7 @@ function initialize(root: HTMLElement) {
     const input = get<HTMLInputElement>("post-media-file");
     input.accept = kind === "image" ? "image/jpeg,image/png,image/webp" : "video/*,.mov,.mp4,.m4v,.mkv,.webm";
     input.value = ""; mediaStatus("");
+    get("media-file-summary").textContent = "";
     const start = get<HTMLButtonElement>("media-upload-start");
     start.disabled = kind === "video"; input.disabled = kind === "video"; videoPolicy = undefined;
     if (kind === "video") {
@@ -603,6 +645,10 @@ function initialize(root: HTMLElement) {
   get("block-image").addEventListener("click", () => openMedia("image"));
   get("block-video").addEventListener("click", () => openMedia("video"));
   get("media-upload-cancel").addEventListener("click", () => { closeMedia(); editor.focus(); });
+  get<HTMLInputElement>("post-media-file").addEventListener("change", event => {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    get("media-file-summary").textContent = file ? `${file.name} · ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(file.size / 1024 ** 2)} MiB · ${resumeVideoId ? "Original will be verified before resuming." : "Not uploaded yet."}` : "";
+  });
   get("media-upload-start").addEventListener("click", async () => {
     if (busy || !ready || get("media-upload-panel").hidden) return;
     const file = get<HTMLInputElement>("post-media-file").files?.[0];
@@ -617,9 +663,16 @@ function initialize(root: HTMLElement) {
         mediaStatus("Choose a JPEG, PNG, or WebP image no larger than 4 MiB."); start.disabled = false; return;
       }
       hideLibrary(); imageUploading = true; refresh(); mediaStatus("Uploading image…");
+      const progress = get<HTMLProgressElement>("media-upload-progress");
+      progress.removeAttribute("value"); progress.hidden = false;
       try {
         const body = new FormData(); body.set("file", file);
-        const result = await requestPublishing<{ id: string; url: string }>("/images", "POST", body);
+        const result = await uploadPublishingImage<{ id: string; url: string }>(body, value => {
+          if (request !== mediaPanelRequest) return;
+          const percent = progressValue(value);
+          if (percent === undefined) progress.removeAttribute("value"); else progress.value = percent;
+          mediaStatus(percent === undefined ? `${stages.confirming}…` : `${stages.uploading} image · ${percent}% of bytes sent`);
+        });
         const inserted = insertMedia({ type: "image", props: { assetId: result.id, url: result.url } }, point);
         if (request === mediaPanelRequest) {
           closeMedia();
@@ -627,7 +680,7 @@ function initialize(root: HTMLElement) {
         }
         showStatus("Add an image description before saving.");
       } catch (error) { if (request === mediaPanelRequest) mediaStatus(message(error)); else showStatus(message(error)); }
-      finally { imageUploading = false; if (request === mediaPanelRequest) start.disabled = false; refresh(); }
+      finally { progress.hidden = true; imageUploading = false; if (request === mediaPanelRequest) start.disabled = false; refresh(); }
     } else {
       const contentType = videoPolicy && videoContentType(file, videoPolicy.contentTypes);
       if (!videoPolicy || !file.size || file.size > videoPolicy.maxBytes || !contentType) {
@@ -729,7 +782,23 @@ function initialize(root: HTMLElement) {
     closeMedia();
     if (preview) renderPreview(); else { clearPreview(); editor.focus(); }
   });
+  for (const size of ["desktop", "mobile"] as const) get(`preview-${size}`).addEventListener("click", () => {
+    get("post-preview").dataset.previewSize = size;
+    get("preview-desktop").setAttribute("aria-pressed", String(size === "desktop"));
+    get("preview-mobile").setAttribute("aria-pressed", String(size === "mobile"));
+  });
+  get("post-download").addEventListener("click", () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ postId: id, basedOnRevision: post.revision, ...payload() }, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a"); link.href = url; link.download = "anya-local-draft.json";
+    link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
   window.addEventListener("beforeunload", (event) => { if (dirty() || autoSaving || busy || imageUploading || videos.uploading) event.preventDefault(); });
   window.addEventListener("pagehide", () => { ready = false; clearTimeout(pendingSave); closeLibrary?.(); clearPreview(); destroyCommands(); videos.destroy(); editor?.unmount(); });
   void load();
+}
+
+function inlineLabel(content: BodyBlock["content"]): string {
+  if (!Array.isArray(content)) return "";
+  return content.map(part => "text" in part ? part.text : "content" in part
+    ? (part.content as { text?: string }[]).map(item => item.text || "").join("") : "").join("");
 }

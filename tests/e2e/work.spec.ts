@@ -198,6 +198,8 @@ test("the post editor previews the ordered draft and publishes only on request",
   await expect.poll(() => draft.blocks).toEqual([{type:"paragraph",text:"A film in progress."}, {type:"heading",text:"Film credits"}]);
   expect(liveTitle).toBeNull();
   await page.getByRole("button", {name:"Publish", exact:true}).click();
+  expect(liveTitle).toBeNull();
+  await page.getByRole("button", {name:"Publish now", exact:true}).click();
   await expect.poll(() => liveTitle).toBe("First cut");
 });
 

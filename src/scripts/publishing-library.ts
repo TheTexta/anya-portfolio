@@ -32,13 +32,14 @@ export function openLibrary(
   input.type = "search"; input.maxLength = 100; input.autocomplete = "off";
   label.append(input);
   const search = button("Search"); search.type = "submit";
-  form.append(label, search);
+  const clear = button("Clear search");
+  form.append(label, search, clear);
   const note = element("p", "text-sm leading-relaxed",
     "Choose media for this draft. Usage shows saved versions only. Choosing an item won’t publish it.");
   const status = element("p", "text-sm leading-relaxed");
   status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite"); status.setAttribute("aria-atomic", "true");
   const retry = button("Try loading again"); retry.hidden = true;
-  const results = element("ul", "min-w-0 divide-y divide-black border-y border-black");
+  const results = element("ul", "media-results min-w-0 border-y border-black");
   results.setAttribute("aria-label", kind === "image" ? "Uploaded images" : "Known videos");
   const paging = element("div", "flex flex-wrap items-center gap-3");
   paging.setAttribute("aria-label", "Media pages");
@@ -67,6 +68,7 @@ export function openLibrary(
       row.append(image, unavailable);
     }
     row.append(element("p", "break-words text-sm font-medium", item.label));
+    row.append(element("p", "cms-note break-words", `ID: ${item.id}`));
     const states = (Object.keys(visibilityLabels) as MediaVisibility[]).filter((state) => item.visibility[state]);
     row.append(element("p", "text-sm", states.length
       ? states.map((state) => visibilityLabels[state]).join(" · ")
@@ -122,6 +124,11 @@ export function openLibrary(
   form.addEventListener("submit", (event) => {
     event.preventDefault(); if (disposed) return;
     query = input.value.trim(); offset = 0; previousOffsets.length = 0; void load(true);
+  });
+  clear.addEventListener("click", () => {
+    if (disposed) return;
+    input.value = ""; query = ""; offset = 0; previousOffsets.length = 0;
+    input.focus(); void load();
   });
   previous.addEventListener("click", () => {
     if (disposed || !previousOffsets.length) return;
