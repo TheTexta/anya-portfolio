@@ -54,7 +54,7 @@ from public.anya_work_saved_media_placements;
 -- Invoker rights plus explicit grants keep all private metadata service-only.
 -- Existing source tables retain their RLS and grants; these views add no policy.
 revoke all on public.anya_work_saved_media_placements, public.anya_work_media_placements
-  from public, anon, authenticated;
+  from public, anon, authenticated, service_role;
 grant select on public.anya_work_saved_media_placements, public.anya_work_media_placements to service_role;
 
 create function public.anya_work_list_media(

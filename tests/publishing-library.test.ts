@@ -50,6 +50,7 @@ test("private media listing: placements, snapshots, retained journal, bounded li
       create schema auth; create table auth.users(id uuid primary key);
       create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;
       grant usage on schema public, auth to anon, authenticated, service_role;
+      alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
       insert into auth.users values ('${editor}');
     `);
     for (const filename of [
@@ -149,6 +150,13 @@ test("private media listing: placements, snapshots, retained journal, bounded li
       }
     }
     await db.exec("set role service_role");
+    for (const view of ["anya_work_media_placements", "anya_work_saved_media_placements"]) {
+      const { rows } = await db.query<{ readable: boolean; writable: boolean }>(`
+        select has_table_privilege($1::text, 'select') as readable,
+          has_table_privilege($1::text, 'insert,update,delete,truncate,references,trigger') as writable
+      `, [`public.${view}`]);
+      assert.deepEqual(rows, [{ readable: true, writable: false }]);
+    }
     const tables = ["anya_work_assets", "anya_work_videos", "anya_work_posts", "anya_work_publications", "anya_work_post_history"];
     for (const table of tables) {
       assert.equal((await db.query<{ relrowsecurity: boolean }>("select relrowsecurity from pg_class where oid = $1::regclass", [`public.${table}`])).rows[0]!.relrowsecurity, true);
