@@ -6,10 +6,11 @@ interface Props { studies: Awaited<ReturnType<typeof loadCaseStudies>> }
 const { studies } = Astro.props;
 ---
 
-<section aria-label="Case studies" id="case-studies">
+<section aria-label="Selected Works" id="case-studies"
+  class="flex flex-col gap-12 pt-4 pb-8 lg:gap-8 lg:pb-4">
   {studies.map(({ id, label, title, slug, media, excerpt }) => {
     const film = media?.videoId ? filmPresentation.get(media.videoId) : undefined;
-    return <article id={id} aria-label={label} class:list={["grid gap-4 py-4", media ? "study lg:grid-cols-3" : "max-w-prose"]}>
+    return <article id={id} aria-label={label} class:list={["grid gap-8 lg:gap-4", media ? "study lg:grid-cols-3" : "max-w-prose"]}>
       {media && <div class="study-media relative min-w-0 self-start overflow-hidden rounded-media lg:col-span-2" data-stream={media.stream} data-start={film?.start}>
         <img src={film?.poster ?? media.src} alt={media.alt} loading="lazy" decoding="async" class="w-full object-cover" style={{ aspectRatio: film?.crop }} />
         {media.stream && <button type="button" hidden data-playing="true" aria-label={`Pause preview of ${title}`}
@@ -17,7 +18,7 @@ const { studies } = Astro.props;
           <span class="video-player__play-glyph" aria-hidden="true"><span></span><span></span></span>
         </button>}
       </div>}
-      <div class="flex min-w-0 flex-col gap-4 py-4 wrap-anywhere lg:gap-8 lg:py-0">
+      <div class="flex min-w-0 flex-col gap-4 wrap-anywhere lg:gap-8">
         <h2 class="text-[clamp(1.875rem,10.26vw,2.5rem)] leading-[2.1875rem] font-bold tracking-[0.03em] max-lg:text-justify lg:text-[clamp(1.875rem,2.78vw,2.5rem)] lg:tracking-normal">
           {title}
         </h2>
@@ -36,7 +37,7 @@ const { studies } = Astro.props;
   .summary > a::after { content: ""; position: absolute; inset: -.75rem 0; }
   /* The poster establishes the frame before playback, including on phones. */
   .study-media img { aspect-ratio: auto 16 / 9; }
-  article:not(.study) { min-height: 39.875rem; }
+  article:not(.study) { min-height: 37.875rem; }
   article:not(.study) .summary { contain: size; }
   .study-media button {
     color: white;
@@ -49,7 +50,9 @@ const { studies } = Astro.props;
   @media (width >= 64rem) {
     .summary { contain: size; }
     .study:nth-of-type(odd) .study-media { order: 1; }
-    .study:nth-of-type(even) h2 { text-align: right; }
+    /* Keep Figma's whole-pixel title measure without narrowing the outer grid. */
+    .study h2 { width: round(down, 100%, 1px); }
+    .study:nth-of-type(even) h2 { align-self: end; text-align: right; }
   }
   @media (hover: hover) {
     .study-media:not(:hover) button[data-playing="true"]:not(:focus-visible) { opacity: 0; }

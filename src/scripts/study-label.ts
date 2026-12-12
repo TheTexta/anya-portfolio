@@ -1,5 +1,7 @@
 export function initStudyLabel(header: HTMLElement, label: HTMLElement, realign: () => void) {
-  const studies = [...document.querySelectorAll<HTMLElement>("#case-studies article")];
+  const section = document.getElementById("case-studies");
+  if (!section) return;
+  const studies = [...section.querySelectorAll<HTMLElement>("article")];
   if (!studies.length) return;
 
   const desktop = matchMedia("(min-width: 64rem)");
@@ -8,6 +10,7 @@ export function initStudyLabel(header: HTMLElement, label: HTMLElement, realign:
   const original = label.textContent!;
   let outgoing: HTMLElement | undefined;
   let incoming: Animation | undefined;
+  let halfGap = 0;
 
   function settle() {
     incoming?.cancel();
@@ -17,11 +20,11 @@ export function initStudyLabel(header: HTMLElement, label: HTMLElement, realign:
   }
 
   function update(animate: boolean) {
-    // The study crossing the centre of the reading area owns the label.
+    // Split each gap between its neighbours so Projects never flashes between studies.
     const middle = (innerHeight + header.offsetHeight) / 2;
     const study = desktop.matches && studies.find(panel => {
       const { top, bottom } = panel.getBoundingClientRect();
-      return top <= middle && bottom > middle;
+      return top - halfGap <= middle && bottom + halfGap > middle;
     });
     const category = study && study.getAttribute("aria-label");
     const next = category || original;
@@ -54,6 +57,7 @@ export function initStudyLabel(header: HTMLElement, label: HTMLElement, realign:
 
   const layout = () => {
     settle();
+    halfGap = parseFloat(getComputedStyle(section).rowGap) / 2;
     update(false);
   };
   window.addEventListener("scroll", () => update(true), { passive: true });

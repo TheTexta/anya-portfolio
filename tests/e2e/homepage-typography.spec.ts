@@ -32,8 +32,10 @@ for (const viewport of [{width: 1440, height: 1000}, {width: 390, height: 844}])
         expect(artwork).toEqual({x:16, y:52, width:1408, height:868});
         expect(bioBox.width).toBeCloseTo(1170.67, 0);
         expect(await wordmark.boundingBox()).toMatchObject({x:148, width:1144});
-        const credit = (await page.locator("footer a").boundingBox())!;
+        const footer = (await page.locator("footer").boundingBox())!;
+        const credit = (await page.locator("footer span").boundingBox())!;
         expect(credit.x + credit.width / 2).toBeCloseTo(viewport.width / 2, 0);
+        expect(credit.y + credit.height / 2).toBeCloseTo(footer.y + footer.height / 2, 0);
         await expect(page.locator("footer")).toHaveCSS("height", "16px");
         expect(bioBox.y + bioBox.height / 2).toBeCloseTo(artwork.y + artwork.height / 2, 0);
         await expect(paragraph).toHaveCSS("font-size", "64px");
@@ -175,17 +177,17 @@ test("study copy uses the space above a separate Read more row at each width", a
   const desktop = await measure(long);
   expect(desktop.chars).toBeGreaterThan(700);
   expect(Math.abs(desktop.remaining)).toBeLessThan(20);
-  expect(desktop).toMatchObject({separate:true, pinned:true, mediaBottom:16, titleTop:16, linkFromBottom:16});
+  expect(desktop).toMatchObject({separate:true, pinned:true, mediaBottom:0, titleTop:0, linkFromBottom:0});
   expect(desktop.ratio).toBeCloseTo(16/9, 3);
   await short.scrollIntoViewIfNeeded();
   await expect.poll(async () => (await measure(short)).ratio).toBeCloseTo(4/3, 3);
-  expect((await measure(short)).mediaBottom).toBe(16);
+  expect((await measure(short)).mediaBottom).toBe(0);
   await page.setViewportSize({width:390,height:844});
   await long.scrollIntoViewIfNeeded();
   await expect(long.locator("span")).toHaveCSS("-webkit-line-clamp", "12");
   const mobile = await measure(long);
   expect(mobile.ratio).toBeCloseTo(16/9, 3);
-  expect(mobile).toMatchObject({separate:true, pinned:true, titleTop:249, linkFromBottom:32});
+  expect(mobile).toMatchObject({separate:true, pinned:true, titleTop:233, linkFromBottom:0});
   expect((await measure(short)).ratio).toBeCloseTo(4/3, 3);
   await expect(short.locator("span")).toHaveText("A second published project with a long title.");
   expect((await measure(short)).pinned).toBe(true);
@@ -201,25 +203,31 @@ test("desktop alternates by visible study, while phones always put the still fir
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
     const rows = page.locator("#case-studies article");
+    const rowGap = () => rows.evaluateAll(([first, second]) =>
+      second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom);
     const positions = () => rows.evaluateAll(articles => articles.map(article => {
       const title = article.querySelector("h2")!;
       const text = title.getBoundingClientRect();
+      const copy = title.parentElement!.getBoundingClientRect();
       const frame = article.querySelector(".study-media")!.getBoundingClientRect();
       return {
-        gap: Math.max(frame.left - text.right, text.left - frame.right, text.top - frame.bottom),
+        gap: Math.max(frame.left - copy.right, copy.left - frame.right, text.top - frame.bottom),
+        gutters: [Math.round(Math.min(text.left, frame.left)), Math.round(innerWidth - Math.max(text.right, frame.right))],
         mediaLeft: frame.left < text.left,
         title: getComputedStyle(title).textAlign,
       };
     }));
-    for (const width of [1440, 1024]) {
+    for (const width of [1920, 1440, 1024]) {
       await page.setViewportSize({width, height:900});
+      expect(await rowGap()).toBe(32);
       expect(await positions()).toEqual([
-        {gap:16, mediaLeft:false, title:"start"},
-        {gap:16, mediaLeft:true, title:"right"},
+        {gap:16, gutters:[16,16], mediaLeft:false, title:"start"},
+        {gap:16, gutters:[16,16], mediaLeft:true, title:"right"},
       ]);
     }
     await page.setViewportSize({width:390, height:844});
-    expect(await positions()).toEqual(Array(2).fill({gap:32, mediaLeft:false, title:"justify"}));
+    expect(await rowGap()).toBe(48);
+    expect(await positions()).toEqual(Array(2).fill({gap:32, gutters:[16,16], mediaLeft:false, title:"justify"}));
   } finally {
     await request.post(state, {data:{withdrawn:[]}});
   }
@@ -235,6 +243,14 @@ test("the desktop header follows studies in both directions without stealing foc
   await expect(studies.last().locator("img")).toHaveAttribute("src", /poster\.png\?audience$/);
   await page.keyboard.press("Tab");
   await expect(trigger).toBeFocused();
+  // The centre of the reading area crosses the empty space between two studies.
+  for (const [offset, label] of [[8, "Media Communications"], [24, "Production"]] as const) {
+    await studies.first().evaluate((el, offset) => {
+      const centre = (innerHeight + document.querySelector("header")!.offsetHeight) / 2;
+      scrollBy(0, el.getBoundingClientRect().bottom + offset - centre);
+    }, offset);
+    await expect(trigger).toHaveText(label);
+  }
   for (const i of [0, 1, 2, 1, 0]) {
     await studies.nth(i).evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 100));
     await expect(trigger).toHaveText(["Media Communications", "Production", "Audience Strategy"][i]!);
@@ -288,7 +304,7 @@ for (const width of [1440, 390]) {
       if (width < 1024) await page.locator("#mobile-work summary").click();
       await page.getByRole("link", {name:"Contact", exact:true}).click();
       await expect(page).toHaveURL(/\/#contact$/);
-      const contact = page.getByRole("region", {name:"Let’s work together."});
+      const contact = page.getByRole("region", {name:"Looking for work."});
       await expect(contact.getByRole("heading")).toBeInViewport({ratio:1});
       if (width >= 1024) await expect(page.getByRole("contentinfo")).toBeInViewport({ratio:.97});
       await expect(contact.getByRole("link", {name:"Email"})).toHaveAttribute("href", "mailto:anyakasurii@gmail.com");

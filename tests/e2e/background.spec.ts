@@ -43,7 +43,7 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
       expect(solo.bioBottom).toBeLessThan(0);
       expect(solo.sweep).toBe(0);
       expect(solo.name.centre).toBeCloseTo((viewport.height + 36) / 2, 1);
-      const release = Math.round(start.studies - viewport.height - 16);
+      const release = Math.round(start.studies - viewport.height);
       const halfway = await measure(release - 280);
       expect(halfway.sweep).toBeCloseTo(0.5, 1);
       const held = await measure(release - 40);
@@ -58,7 +58,7 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
       expect(exit.sweep).toBe(1);
       expect(await measure(release - 280)).toEqual(halfway);
     } else {
-      expect(start.studies).toBe(viewport.height + 16);
+      expect(start.studies).toBe(viewport.height);
       expect((await measure(viewport.height)).clip).toBe("inset(0px 16px round 0px 0px 8px 8px)");
       expect(start.inkCentre - moved.inkCentre).toBeGreaterThan(0);
       expect(start.inkCentre - moved.inkCentre).toBeLessThan(120);

@@ -21,7 +21,7 @@ export function initWorkRail(menu: HTMLElement, reduce: MediaQueryList) {
     panel.inert = !open;
     function finish() {
       details.open = open;
-      panel.style.removeProperty("clip-path");
+      panel.style.removeProperty("--fold-inset");
     }
     if (instant || reduce.matches || !header.animate || !CSS.registerProperty) { finish(); return; }
 
@@ -31,7 +31,7 @@ export function initWorkRail(menu: HTMLElement, reduce: MediaQueryList) {
     const top = header.offsetHeight;
     const closed = document.body.hasAttribute("data-opening") ? header.style.getPropertyValue("--edge") : `${top}px`;
     const full = `${top + panel.offsetHeight}px`;
-    panel.style.clipPath = `inset(0 0 max(0px, 100% + ${top}px - var(--project-edge)))`;
+    panel.style.setProperty("--fold-inset", `max(0px, 100% + ${top}px - var(--project-edge))`);
     const animation = header.animate({
       "--project-edge": [current || (open ? closed : full), open ? full : closed],
     }, {

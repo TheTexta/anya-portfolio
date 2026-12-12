@@ -46,7 +46,7 @@ const variant = requested === "a" || requested === "c" ? requested : "d";
   <body data-variant={variant} class="bg-white font-sans text-ink antialiased selection:bg-ink selection:text-white">
     <SiteHeader index={index} />
     <main class="px-4 text-black">
-      <div class="intro-track py-4">
+      <div class="intro-track pt-4">
         <div class="introduction relative isolate flex items-start justify-center text-white lg:items-center">
           <div class="print absolute inset-0 -z-10 overflow-hidden rounded-media bg-[#280a20]">
             <FoldedStripes variant={variant} comparison={variant === "a"} />
@@ -57,8 +57,8 @@ const variant = requested === "a" || requested === "c" ? requested : "d";
       {studies.length > 0 && <CaseStudies studies={studies} />}
       <Contact />
     </main>
-    <footer class="relative hidden h-(--footer-height) place-items-center text-xs leading-none font-bold lg:grid">
-      <a href="https://dextery.dev/" class="underline-offset-2 hover:underline">designed by: dexter.dev</a>
+    <footer class="hidden h-(--footer-height) items-center justify-center bg-white px-4 text-center text-xs font-bold lg:flex">
+      <a href="https://dextery.dev/" class="flex h-full items-center underline-offset-2 hover:underline"><span>designed by: dexter.dev</span></a>
     </footer>
   </body>
 </html>
@@ -69,13 +69,11 @@ const variant = requested === "a" || requested === "c" ? requested : "d";
 </script>
 
 <style>
-  footer::before {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    top: -1px;
-    border-top: 2px solid currentColor;
-    pointer-events: none;
+  @supports (text-box: trim-both cap alphabetic) {
+    footer span {
+      line-height: 1.5rem;
+      text-box: trim-both cap alphabetic;
+    }
   }
   .introduction {
     min-height: 39.375rem;

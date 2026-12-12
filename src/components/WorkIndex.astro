@@ -30,7 +30,7 @@ const { categories, unavailable, currentSlug } = Astro.props;
       <span>Projects</span>
     </summary>
     <div data-fold-panel class="absolute inset-x-0 top-full bg-white">
-      <div id="project-list" class="grid max-h-[calc(100dvh-var(--header-height))] grid-cols-3 gap-7 overflow-y-auto overscroll-contain border-y-2 border-ink p-8 text-sm text-ink">
+      <div id="project-list" class="grid max-h-[calc(100dvh-var(--header-height))] grid-cols-3 gap-7 overflow-y-auto overscroll-contain border-y-2 border-t-ink border-b-transparent p-8 text-sm text-ink">
         {unavailable && <p class="col-span-full">The project index is temporarily unavailable.</p>}
         <WorkCategories categories={categories} currentSlug={currentSlug} />
       </div>
@@ -39,6 +39,18 @@ const { categories, unavailable, currentSlug } = Astro.props;
 </nav>
 
 <style>
+  /* The rule and the reveal share one edge, even when a hover reverses. */
+  [data-fold-panel] {
+    clip-path: inset(0 0 var(--fold-inset, 0px));
+  }
+  [data-fold-panel]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: var(--fold-inset, 0px);
+    border-bottom: 2px solid currentColor;
+    pointer-events: none;
+  }
   #work-index summary span {
     max-width: calc(41.6667vw - 3rem);
     white-space: nowrap;
