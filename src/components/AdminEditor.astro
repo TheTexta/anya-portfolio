@@ -26,7 +26,7 @@ const initial = {
 const button = "min-h-11 cursor-pointer border border-black px-4 py-2 text-sm hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-black";
 const field = "mt-2 block min-h-11 w-full border border-black bg-white px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:opacity-50";
 ---
-<div id="portfolio-editor" class="mx-auto max-w-6xl px-6 py-8 sm:px-10 sm:py-12">
+<div id="portfolio-editor" class="cms-body">
   <AdminHeader title="Portfolio editor" description="Your homepage biography, project links, case studies, résumé and work categories.">
       <button id="publish" class={`${button} bg-black text-white disabled:bg-white disabled:text-black`} type="button" disabled>Publish changes</button>
   </AdminHeader>
@@ -37,7 +37,7 @@ const field = "mt-2 block min-h-11 w-full border border-black bg-white px-3 py-2
       <section aria-labelledby="paragraph-heading" class="min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <h2 id="paragraph-heading" class="text-lg font-medium">Paragraph</h2>
-          <button id="toggle-preview" type="button" aria-pressed="false" class="min-h-11 cursor-pointer px-2 text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">Preview paragraph</button>
+          <button id="toggle-preview" type="button" aria-pressed="false" class="cms-link">Preview paragraph</button>
         </div>
         <p id="paragraph-help" class="mt-2 max-w-prose text-sm leading-relaxed">Select words to add a link. Select an existing linked phrase to change its destination.</p>
         <div id="edit-surface" class="mt-5 border border-black">

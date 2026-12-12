@@ -40,6 +40,12 @@ test.beforeEach(async ({ context, request }) => {
 test("shared admin shell themes persist across navigation without changing public styling", async ({ page }, info) => {
   await page.goto("/admin");
   const appearance = page.getByLabel("Appearance", { exact: true });
+  const account = page.locator(".cms-toggle");
+  await expect(account).toHaveAccessibleName("Account");
+  await expect(appearance).toBeHidden();
+  await account.click();
+  await expect(account).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".cms-account").getByRole("link", { name: "View site", exact: true })).toBeVisible();
   await appearance.selectOption("dark");
   await expect(page.locator("[data-cms-workspace]")).toHaveAttribute("data-cms-theme", "dark");
   await page.screenshot({ path: info.outputPath("login-dark-desktop.png"), fullPage: true });
@@ -51,12 +57,24 @@ test("shared admin shell themes persist across navigation without changing publi
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: info.outputPath("homepage-dark-mobile.png"), fullPage: true, style: "astro-dev-toolbar {display:none!important}" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await page.locator(".cms-brand").evaluate(el => el.getBoundingClientRect().left)).toBe(16);
+  await account.click();
   await appearance.selectOption("light");
   await page.reload();
+  await expect(appearance).toBeHidden();
+  await account.click();
   await expect(appearance).toHaveValue("light");
   await appearance.selectOption("system");
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await page.locator("[data-cms-workspace]").evaluate(el => getComputedStyle(el).colorScheme)).toBe("light dark");
+  await account.click();
+  await expect(appearance).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const posts = page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Blog posts" });
+  await posts.click();
+  await expect(posts).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Blog posts", exact: true })).toHaveClass("cms-heading");
   await page.goto("/");
   await expect(page.locator("[data-cms-workspace]")).toHaveCount(0);
   expect(await page.locator("body").evaluate(el => getComputedStyle(el).fontFamily)).not.toContain("CMS Text");
@@ -66,6 +84,7 @@ test("shadow mode keeps legacy grants during RPC failure and never grants an unr
   await request.post(`${backend}/__state`, { data: { sharedMembership: null } });
   await signIn(page);
   expect((await (await request.post(`${backend}/__state`, { data: {} })).json()).sharedChecks).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await request.post(`${backend}/__state`, { data: { sharedMembership: true } });
   await page.getByLabel("Email", { exact: true }).fill("other@example.test");
@@ -95,7 +114,9 @@ test("block navigation, reordering and private device previews precede explicit 
   await page.screenshot({ path: info.outputPath("private-mobile-preview.png"), fullPage: true });
   await page.getByRole("button", { name: "Back to writing", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByLabel("Appearance", { exact: true }).selectOption("dark");
+  await page.locator(".cms-toggle").click();
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: info.outputPath("post-dark-mobile.png"), style: "astro-dev-toolbar {display:none!important}" });
   await page.locator("#block-controls").screenshot({ path: info.outputPath("block-controls-dark-mobile.png") });

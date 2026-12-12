@@ -3,12 +3,12 @@ interface Props { id: string }
 const { id } = Astro.props;
 ---
 <div id="publishing-editor" data-post-id={id}>
-  <a href="/admin/posts" class="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">Back to posts</a>
+  <a href="/admin/posts" class="cms-link">Back to posts</a>
   <div class="mt-4 flex flex-wrap items-center justify-between gap-4 border-b border-black pb-6">
     <p id="post-state" role="status" class="text-sm">Loading post…</p>
     <div class="flex flex-wrap items-center gap-3">
-      <button id="post-history-open" type="button" aria-haspopup="dialog" class="publishing-button" disabled>History</button>
-      <button id="post-preview-toggle" type="button" aria-pressed="false" class="publishing-button" disabled>Preview</button>
+      <button id="post-history-open" type="button" aria-haspopup="dialog" class="cms-link" disabled>History</button>
+      <button id="post-preview-toggle" type="button" aria-pressed="false" class="cms-link" disabled>Preview</button>
       <button id="post-save" type="button" class="publishing-button" disabled>Save draft</button>
       <button id="post-publish" type="button" class="publishing-button publishing-primary" disabled>Publish</button>
       <button id="post-unpublish" type="button" class="publishing-button" hidden disabled>Unpublish</button>

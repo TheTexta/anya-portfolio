@@ -109,6 +109,7 @@ test("edit, select words, link, preview, publish, and sign out", async ({ page }
   await publicPage.goto("/");
   await expect(publicPage.locator(".biography")).toHaveText("Anya makes films. See TVM.", { useInnerText: true });
   await expect(publicPage.getByRole("link", { name: "TVM", exact: true })).toHaveAttribute("href", "https://www.tvmtelevision.com/");
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Edit Anya’s portfolio" })).toBeVisible();
 });

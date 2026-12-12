@@ -12,7 +12,7 @@ catch (error) {
 }
 ---
 <AdminLayout title="Blog posts" authenticated={!errorMessage}>
-  <div class="mx-auto max-w-6xl px-6 py-8 sm:px-10 sm:py-12">
+  <div class="cms-body">
     <AdminHeader title="Blog posts" description="Write, preview, and publish your work. Drafts stay private." />
     <main id="admin-main" class="pt-8">
       {errorMessage ? <p role="alert" class="border border-black p-4 text-sm">{errorMessage}</p> : (

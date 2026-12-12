@@ -1,8 +1,7 @@
 # Shared CMS workspace — local integration
 
-This checkout integrates shared CMS release `1.0.0` without changing its vendored
-sources or fonts. No deployment, production request, migration, grant, environment
-update or publication was performed.
+This checkout pins the shared CMS workspace at 1.1.0. Use the infrastructure
+repository's `cms/sync.mjs` to update the vendored sources and fonts.
 
 ## Ownership and visual boundary
 
@@ -18,6 +17,27 @@ update or publication was performed.
   presentation, media player and global tokens are unchanged.
 - Existing IDs, keyboard/slash/link/undo behavior, private autosave, résumé and
   category workflows, film journals/resume and explicit publication remain.
+
+### Compact Figma masthead
+
+The host uses the Infrastructure CMS references `117:645`, `133:1005`,
+`133:1129` and `117:708` from `QccgILPVCw0Uofge2n2i3e`.
+The shared workspace owns the full-width rule, ticks, 16px masthead inset,
+32px desktop / 60px mobile bar, centered navigation and Account disclosure.
+**Account** reveals **View site**, **Appearance** and authenticated **Sign out**;
+Homepage / Blog posts retain `aria-current="page"` for the active underline.
+
+Editor pages use `.cms-body` for shared 48px / 20px / 16px content gutters and
+`.cms-heading` for centered thin-ruled titles. Quiet preview/history/back actions
+use `.cms-link`; publishing and recovery retain their existing controls and IDs.
+The host deliberately does not override the masthead inset or the shared heading
+size. No public layout, editor implementation, authentication or save flow changes.
+Browser tests now open Account before changing appearance or signing out.
+
+Host verification for this compact-masthead change: the workspace and admin
+Chromium suites passed all 15 tests, including theme persistence, sign-out,
+publication cancellation, conflict recovery and 320px overflow. `git diff --check`
+and `npm run check` passed.
 
 ## Authoring
 

@@ -6,11 +6,9 @@ interface Props {
 const { title, description } = Astro.props;
 ---
 <div class="border-b border-black pb-6">
-  <div class="flex flex-wrap items-start justify-between gap-5">
-    <div>
-      <h1 class="text-2xl font-medium">{title}</h1>
-      <p class="mt-2 max-w-prose text-sm leading-relaxed">{description}</p>
-    </div>
+  <h1 class="cms-heading">{title}</h1>
+  <div class="mt-4 flex flex-wrap items-center justify-between gap-5">
+    <p class="max-w-prose text-sm leading-relaxed">{description}</p>
     <div class="flex flex-wrap items-center gap-3">
       <slot />
     </div>

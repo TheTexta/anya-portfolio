@@ -17,8 +17,8 @@ const posts = Astro.url.pathname.startsWith("/admin/posts");
   </head>
   <body class="anya-admin">
     <a href="#admin-main" class="admin-skip">Skip to editor</a>
-    <Workspace title="Anya / Workspace">
-      <form slot="account" action="/api/admin/logout" method="post" hidden={!authenticated}><button type="submit">Sign out</button></form>
+    <Workspace title="Anya Kasuri">
+      <form slot="account" action="/api/admin/logout" method="post" hidden={!authenticated}><button class="cms-link" type="submit">Sign out</button></form>
       {authenticated && <Fragment slot="navigation">
         <a href="/admin" aria-current={!posts ? "page" : undefined}>Homepage</a>
         <a href="/admin/posts" aria-current={posts ? "page" : undefined}>Blog posts</a>

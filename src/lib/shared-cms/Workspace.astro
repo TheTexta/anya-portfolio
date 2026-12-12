@@ -5,24 +5,27 @@ interface Props {
   site?: string;
 }
 const { title, site = "/" } = Astro.props;
+const tray = `cms-account-${crypto.randomUUID()}`;
 ---
 <div class="cms cms-workspace" data-cms-workspace>
   <header class="cms-masthead">
-    <div class="cms-row">
+    <div class="cms-bar">
       <strong class="cms-brand">{title}</strong>
-      <div class="cms-actions">
-        <a href={site} target="_blank" rel="noopener noreferrer">View site</a>
-        <select class="cms-theme" aria-label="Appearance" data-cms-theme-select>
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-        <slot name="account" />
-      </div>
+      {Astro.slots.has("navigation") && (
+        <nav class="cms-nav" aria-label="Workspace"><slot name="navigation" /></nav>
+      )}
+      <button type="button" class="cms-toggle" aria-controls={tray} aria-expanded="false">Account</button>
+      <span data-header-gutter-ticks aria-hidden="true"></span>
     </div>
-    {Astro.slots.has("navigation") && (
-      <nav class="cms-nav" aria-label="Workspace"><slot name="navigation" /></nav>
-    )}
+    <div class="cms-account" id={tray} hidden>
+      <a href={site} target="_blank" rel="noopener noreferrer">View site</a>
+      <select class="cms-theme" aria-label="Appearance" data-cms-theme-select>
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+      <slot name="account" />
+    </div>
   </header>
   <slot />
 </div>
@@ -31,7 +34,22 @@ const { title, site = "/" } = Astro.props;
   function mount() {
     document.querySelectorAll<HTMLElement>("[data-cms-workspace]").forEach(root => {
       const input = root.querySelector<HTMLSelectElement>("[data-cms-theme-select]");
-      if (!input) return;
+      const header = root.querySelector("header");
+      const button = root.querySelector<HTMLButtonElement>(".cms-toggle");
+      const tray = root.querySelector<HTMLElement>(".cms-account");
+      if (!input || !header || !button || !tray) return;
+      const show = (open: boolean) => {
+        tray.hidden = !open;
+        button.setAttribute("aria-expanded", String(open));
+        button.textContent = open ? "Close" : "Account";
+      };
+      button.onclick = () => show(tray.hasAttribute("hidden"));
+      header.onkeydown = (event) => {
+        if (event.key === "Escape" && !event.defaultPrevented && !tray.hidden) {
+          show(false);
+          button.focus();
+        }
+      };
       input.value = root.dataset.cmsTheme = readTheme();
       input.onchange = () => setTheme(root, input.value);
     });
