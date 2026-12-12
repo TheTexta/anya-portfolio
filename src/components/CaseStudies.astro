@@ -9,7 +9,7 @@ const { studies } = Astro.props;
 <section aria-label="Case studies" id="case-studies">
   {studies.map(({ id, label, title, slug, media, excerpt }) => {
     const film = media?.videoId ? filmPresentation.get(media.videoId) : undefined;
-    return <article id={id} aria-label={label} class:list={["grid gap-4 py-4 lg:py-8", media ? "study lg:grid-cols-3" : "max-w-prose"]}>
+    return <article id={id} aria-label={label} class:list={["grid gap-4 py-4", media ? "study lg:grid-cols-3" : "max-w-prose"]}>
       {media && <div class="study-media relative min-w-0 self-start overflow-hidden rounded-2xl lg:col-span-2" data-stream={media.stream} data-start={film?.start}>
         <img src={film?.poster ?? media.src} alt={media.alt} loading="lazy" decoding="async" class="w-full object-cover" style={{ aspectRatio: film?.crop }} />
         {media.stream && <button type="button" hidden data-playing="true" aria-label={`Pause preview of ${title}`}

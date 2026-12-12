@@ -173,11 +173,11 @@ test("study copy uses the space above a separate Read more row at each width", a
   const desktop = await measure(long);
   expect(desktop.chars).toBeGreaterThan(700);
   expect(Math.abs(desktop.remaining)).toBeLessThan(20);
-  expect(desktop).toMatchObject({separate:true, pinned:true, mediaBottom:32, titleTop:32, linkFromBottom:32});
+  expect(desktop).toMatchObject({separate:true, pinned:true, mediaBottom:16, titleTop:16, linkFromBottom:16});
   expect(desktop.ratio).toBeCloseTo(16/9, 3);
   await short.scrollIntoViewIfNeeded();
   await expect.poll(async () => (await measure(short)).ratio).toBeCloseTo(4/3, 3);
-  expect((await measure(short)).mediaBottom).toBe(32);
+  expect((await measure(short)).mediaBottom).toBe(16);
   await page.setViewportSize({width:390,height:844});
   await long.scrollIntoViewIfNeeded();
   await expect(long.locator("span")).toHaveCSS("-webkit-line-clamp", "12");
