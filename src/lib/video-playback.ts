@@ -1,5 +1,6 @@
 import { enhanceVideoPlayer, type VideoPlayerOptions, type VideoQuality, type VideoQualityHost } from "./shared-video/player";
 import { parseVideoMaster, videoResolutionChoices } from "./video-quality";
+import { localVideoDiagnostics } from "./video-diagnostics";
 import "./shared-video/player.css";
 
 type PlaybackState = { time: number; playing: boolean };
@@ -220,5 +221,7 @@ export function attachVideoPlayback(video: HTMLVideoElement, url: string, qualit
 
 /** One presentation prop; playback and fullscreen remain tied to the original video. */
 export function createFilmPlayer(video: HTMLVideoElement, options: Omit<VideoPlayerOptions, "attachSource"> = {}) {
-  return enhanceVideoPlayer(video, { ...options, attachSource: attachVideoPlayback });
+  return enhanceVideoPlayer(video, {
+    ...options, onMeasurement: options.onMeasurement ?? localVideoDiagnostics(), attachSource: attachVideoPlayback,
+  });
 }

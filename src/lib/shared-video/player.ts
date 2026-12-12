@@ -6,12 +6,18 @@ export type VideoQualityHost = {
   setChoices(choices: readonly VideoQuality[], select: (id: string) => void): void;
 };
 export type VideoSourceAttachment = (video: HTMLVideoElement, url: string, quality: VideoQualityHost) => () => void;
+export type VideoPlayerMeasurement =
+  | Readonly<{ type: "first-frame"; durationMs: number; intent: "autoplay" | "play" | "external" }>
+  | Readonly<{ type: "rebuffer"; durationMs: number }>
+  | Readonly<{ type: "playback-error"; reason: "autoplay-denied" | "play-denied" | "play-failed" | "media-error" | "source-error" }>;
 export type VideoPlayerOptions = {
   controls?: VideoControls;
   /** Fresh sources start muted and inline. Set false to leave playback to the host. */
   autoplay?: boolean;
   /** Optional streaming adapter. Its cleanup must cancel pending work and release the old source. */
   attachSource?: VideoSourceAttachment;
+  /** Local, opt-in observation only; no IDs/URLs/raw errors, storage, or transmission. */
+  onMeasurement?: (measurement: VideoPlayerMeasurement) => void | Promise<void>;
 };
 export type VideoSourceOptions = { preserve?: boolean; poster?: string };
 
@@ -56,6 +62,103 @@ function nativeSource(video: HTMLVideoElement, url: string) {
   return () => { video.pause(); video.removeAttribute("src"); video.load(); };
 }
 
+/** Observe compositor frames, never equate play()/playing with a presented frame. */
+function measurePlayback(video: HTMLVideoElement, callback: NonNullable<VideoPlayerOptions["onMeasurement"]>) {
+  const document = video.ownerDocument;
+  const remove: (() => void)[] = [];
+  let disposed = false, suspended = false, pageHidden = false, presented = false;
+  let inPlay = !video.paused && !video.ended;
+  let revision = 0, frameRevision = 0, frame: number | undefined;
+  let startup: { started: number; intent: "autoplay" | "play" | "external" } | undefined;
+  let buffering: number | undefined;
+  const now = () => { try { return performance.now(); } catch { return NaN; } };
+  const emit = (measurement: VideoPlayerMeasurement) => {
+    try { void Promise.resolve(callback(measurement)).catch(() => {}); } catch { /* Never affect playback. */ }
+  };
+  const active = () => !disposed && !suspended && !pageHidden && !document.hidden && !video.paused && !video.ended && !video.seeking;
+  function cancelFrame() {
+    frameRevision++;
+    try { if (frame !== undefined) video.cancelVideoFrameCallback(frame); } catch { /* Optional browser API. */ }
+    frame = undefined;
+  }
+  function interrupt() {
+    startup = undefined; buffering = undefined;
+    cancelFrame();
+  }
+  function schedule() {
+    if (!active() || frame !== undefined || (!startup && buffering === undefined && presented) ||
+        typeof video.requestVideoFrameCallback !== "function") return;
+    const request = ++frameRevision;
+    try {
+      frame = video.requestVideoFrameCallback(() => {
+        if (request !== frameRevision) return;
+        frame = undefined;
+        if (!active()) return;
+        const first = startup, stalled = buffering, end = now();
+        startup = undefined; buffering = undefined; presented = true;
+        const started = first?.started ?? stalled;
+        if (started === undefined || !Number.isFinite(end - started) || end < started) return;
+        if (first) emit({ type: "first-frame", durationMs: end - started, intent: first.intent });
+        else emit({ type: "rebuffer", durationMs: end - started });
+      });
+    } catch { frame = undefined; /* No event-based approximation on unsupported browsers. */ }
+  }
+  function begin(intent: "autoplay" | "play" | "external") {
+    if (disposed || suspended) return;
+    if (!inPlay && !document.hidden && !pageHidden && !video.seeking) startup = { started: now(), intent };
+    inPlay = true;
+    schedule();
+  }
+  function fail(reason: Extract<VideoPlayerMeasurement, { type: "playback-error" }>["reason"]) {
+    if (disposed || suspended) return;
+    interrupt(); inPlay = false; revision++;
+    emit({ type: "playback-error", reason });
+  }
+  function listen(target: EventTarget, name: string, handler: () => void) {
+    target.addEventListener(name, handler);
+    remove.push(() => target.removeEventListener(name, handler));
+  }
+  listen(video, "play", () => begin("external"));
+  listen(video, "playing", schedule);
+  listen(video, "waiting", () => {
+    if (!active() || !presented || startup || buffering !== undefined) return;
+    buffering = now(); schedule();
+  });
+  for (const name of ["pause", "ended", "emptied"]) listen(video, name, () => {
+    interrupt(); inPlay = false; revision++;
+  });
+  listen(video, "seeking", () => { interrupt(); presented = false; });
+  listen(video, "seeked", schedule);
+  listen(video, "error", () => fail("media-error"));
+  listen(video, "playback-unavailable", () => fail("source-error"));
+  listen(document, "visibilitychange", () => { if (document.hidden) interrupt(); else schedule(); });
+  if (document.defaultView) {
+    listen(document.defaultView, "pagehide", () => { pageHidden = true; interrupt(); });
+    listen(document.defaultView, "pageshow", () => { pageHidden = false; schedule(); });
+  }
+  schedule(); // An already-playing video has no known initial play-intent timestamp.
+  return {
+    playIntent(intent: "autoplay" | "play") {
+      const request = ++revision;
+      begin(intent);
+      return (error: unknown) => {
+        if (request !== revision) return;
+        let denied = false;
+        try { denied = !!error && typeof error === "object" && "name" in error && error.name === "NotAllowedError"; } catch { /* No raw error exposure. */ }
+        fail(denied ? intent === "autoplay" ? "autoplay-denied" : "play-denied" : "play-failed");
+      };
+    },
+    sourceChange() {
+      suspended = true; interrupt(); presented = false; inPlay = false; revision++;
+    },
+    sourceAttached() { suspended = false; },
+    dispose() {
+      disposed = true; interrupt(); revision++;
+      remove.forEach((off) => off());
+    },
+  };
+}
+
 /** The existing video remains the source of truth, including changes made by external controls. */
 export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayerOptions = {}) {
   const mode = options.controls ?? "overlay";
@@ -95,6 +198,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
   let seek: HTMLInputElement | undefined;
   let time: HTMLSpanElement | undefined;
   let status: HTMLParagraphElement | undefined;
+  const measurement = options.onMeasurement ? measurePlayback(video, options.onMeasurement) : undefined;
 
   function on(target: EventTarget, name: string, handler: EventListener, capture = false) {
     target.addEventListener(name, handler, capture);
@@ -187,16 +291,17 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     if (wasFullscreen && !full) restoreFullscreenFocus();
     wasFullscreen = full;
   }
-  function attemptPlay(request = generation) {
+  function attemptPlay(request = generation, intent: "autoplay" | "play" = "play") {
     if (disposed || request !== generation) return;
+    const rejected = measurement?.playIntent(intent);
     // Browser play() is asynchronous; late rejection from an obsolete source is irrelevant.
     try {
       void video.play().catch((error: unknown) => {
         // A deliberate pause while play() is pending is not a playback failure.
         if (error instanceof DOMException && error.name === "AbortError" && video.paused) return;
-        if (!disposed && request === generation) { notify("Playback could not start. Press Play to try again."); sync(); }
+        if (!disposed && request === generation) { notify("Playback could not start. Press Play to try again."); sync(); rejected?.(error); }
       });
-    } catch { if (!disposed && request === generation) notify("Playback could not start. Press Play to try again."); }
+    } catch (error) { if (!disposed && request === generation) { notify("Playback could not start. Press Play to try again."); rejected?.(error); } }
   }
   function togglePlayback() {
     notify("");
@@ -391,6 +496,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     const snapshot = source.preserve ? pending ?? { time: video.currentTime, playing: !video.paused && !video.ended } : undefined;
     const audio = { muted: video.muted, volume: video.volume };
     const request = ++generation;
+    measurement?.sourceChange();
     qualityRevision++;
     if (!source.preserve) selectedQuality = "auto";
     qualityChoices = []; qualitySelect = undefined;
@@ -399,6 +505,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     restoreMetadata = undefined;
     changingSource = true;
     releaseSource?.(); releaseSource = undefined;
+    measurement?.sourceAttached();
     pending = snapshot;
     video.playsInline = true;
     video.muted = source.preserve ? audio.muted : true;
@@ -441,7 +548,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
       attaching = false;
       deferredSelection?.();
       // A lazy streaming adapter may wait for play before loading metadata.
-      if (!disposed && request === generation && video.autoplay) attemptPlay(request);
+      if (!disposed && request === generation && video.autoplay) attemptPlay(request, snapshot ? "play" : "autoplay");
     } catch {
       if (!disposed && request === generation) {
         notify("Video playback is unavailable. Try refreshing the film.");
@@ -460,6 +567,7 @@ export function enhanceVideoPlayer(video: HTMLVideoElement, options: VideoPlayer
     dispose() {
       if (disposed) return;
       disposed = true; generation++;
+      measurement?.dispose();
       const focusedInside = element.contains(document.activeElement);
       listeners.forEach((remove) => remove());
       if (restoreMetadata) video.removeEventListener("loadedmetadata", restoreMetadata);

@@ -245,9 +245,12 @@ test("video policy comes from the project service and size refusals are clear wi
 test("private video preview preserves validated expiry while dropping unrelated service fields", () => {
   const preview = { playbackUrl: "https://private.example.test/preview", posterUrl: "https://private.example.test/poster",
     expiresAt: "2026-12-08T12:00:00.000Z" };
-  assert.deepEqual(parseVideoPreview({ ...preview, internalToken: "never-return" }), preview);
-  assert.equal(parseVideoPreview({ ...preview, expiresAt: 1_800_000_000 }).expiresAt, 1_800_000_000);
-  assert.throws(() => parseVideoPreview({ ...preview, expiresAt: "private arbitrary service text" }), /invalid preview expiry/);
+  const response = { ...preview, id: "selected", internalToken: "never-return" };
+  assert.deepEqual(parseVideoPreview(response, "selected"), preview);
+  assert.equal(parseVideoPreview({ ...response, expiresAt: 1_800_000_000 }, "selected").expiresAt, 1_800_000_000);
+  assert.throws(() => parseVideoPreview({ ...response, expiresAt: "private arbitrary service text" }, "selected"), /invalid preview expiry/);
+  assert.throws(() => parseVideoPreview(response, "other"), /selected film/);
+  assert.throws(() => parseVideoPreview(preview, "selected"), /selected film/);
 });
 
 test("public image authorization serializes its containment filter as JSONB, not a PostgreSQL array", async () => {

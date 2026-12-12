@@ -9,7 +9,9 @@ and an optional protected publishing workspace at `/admin`.
 - Up to three CMS-selected case studies stacked in reading order, with a sticky desktop selector that follows scrolling and **Read more** links.
 - Dotted biography links open published projects directly, including without JavaScript.
 - A category index with individual project pages, and a résumé download when a PDF is published.
-- Protected Homepage and Blog posts workspaces for text, images and original films, with private drafts and explicit publication.
+- Protected Homepage and Blog posts workspaces for text, images and original films.
+  Posts support private autosave, [draft history and restore](docs/draft-history.md),
+  an [in-editor media library](docs/media-library.md) and explicit publication.
 
 ## Run locally
 
@@ -54,6 +56,9 @@ npm run test:e2e # Local browser fixtures; Chrome by default
 npm run build   # Production build
 ```
 
+The isolated private-host retirement requester tests also require Python 3
+(standard library only; no Python packages).
+
 Pull requests and `main` pushes run `.github/workflows/checks.yml`: locked-install
 diagnostics/unit tests, a disabled-CMS build, and browser acceptance against the
 loopback fixtures. CI uses the pinned Node 22 release and Playwright Chromium
@@ -85,5 +90,7 @@ and required test ports. These local tests do not replace approved backend accep
 - [CMS guide](docs/admin-cms.md): editing, authorization, uploads, setup gates,
   recovery, and recorded deployment/acceptance evidence.
 - [Project publishing](docs/work-publishing.md): categories, résumé, post editor, shared film service and rollout.
+- [Local media release candidate](docs/media-release-candidate.md): exact base,
+  scope, offline checks and remaining approval gates.
 - [Design system](DESIGN.md) and [product scope](PRODUCT.md).
 - [Image sources and attribution](src/assets/SOURCES.md).

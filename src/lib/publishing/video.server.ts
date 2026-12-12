@@ -3,14 +3,11 @@ import { env } from "../cms/config.server";
 import { HttpError } from "../cms/http.server";
 import { VIDEO_ID, text } from "./content";
 import { databaseError } from "./database.server";
-import { parseProcessingProgress, type VideoProcessingProgress } from "../shared-video/upload";
+import { parseProcessingProgress, type MultipartVideoState } from "../shared-video/upload";
 
-export type VideoState = {
-  id: string; status: "uploading" | "processing" | "ready" | "published" | "failed";
-  size?: number;
-  partSize?: number; parts?: { partNumber: number; etag: string }[];
-  progress?: VideoProcessingProgress;
-  playbackUrl?: string; posterUrl?: string; error?: string; retryable?: boolean;
+export type VideoState = MultipartVideoState & {
+  parts?: { partNumber: number; etag: string }[];
+  retryable?: boolean;
 };
 export type VideoPolicy = { maxBytes: number; contentTypes: string[]; maxDurationSeconds?: number };
 export type VideoPreview = { playbackUrl: string; posterUrl?: string; expiresAt?: string | number };
@@ -26,7 +23,7 @@ export function deliveryUrl(value: unknown): string {
   return value;
 }
 
-export async function videoRequest(path: string, method = "GET", body?: unknown, idempotencyKey?: string): Promise<Record<string, unknown>> {
+export async function videoRequest(path: string, method = "GET", body?: unknown, idempotencyKey?: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const base = env("ANYA_VIDEO_API_URL");
   const token = env("ANYA_VIDEO_API_TOKEN");
   if (!base || !token) throw new HttpError(503, "Video uploads are not configured yet.");
@@ -34,7 +31,7 @@ export async function videoRequest(path: string, method = "GET", body?: unknown,
   if (checked.search || checked.hash) throw new HttpError(503, "Video uploads are not configured correctly.");
   try {
     const response = await fetch(`${base.replace(/\/$/, "")}${path}`, {
-      method, redirect: "error", signal: AbortSignal.timeout(15_000),
+      method, redirect: "error", signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]),
       headers: {
         Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
@@ -75,7 +72,8 @@ export async function loadVideoPolicy(): Promise<VideoPolicy> {
     ...(typeof duration === "number" ? { maxDurationSeconds: duration } : {}) };
 }
 
-export function parseVideoPreview(preview: Record<string, unknown>): VideoPreview {
+export function parseVideoPreview(preview: Record<string, unknown>, expectedId: string): VideoPreview {
+  if (preview.id !== expectedId) throw new HttpError(502, "The video service did not confirm the selected film.");
   const result: VideoPreview = {
     playbackUrl: deliveryUrl(preview.playbackUrl),
     ...(preview.posterUrl ? { posterUrl: deliveryUrl(preview.posterUrl) } : {}),
@@ -96,6 +94,8 @@ export function parseVideoState(data: Record<string, unknown>): VideoState {
     throw new HttpError(502, "The video service returned an invalid upload state.");
   }
   const result: VideoState = { id: data.id, status: data.status as VideoState["status"] };
+  // An older service omits this marker. It never implies full publication readiness.
+  if (result.status === "processing" && typeof data.previewReady === "boolean") result.previewReady = data.previewReady;
   const progress = parseProcessingProgress(data.progress);
   if (progress) result.progress = progress;
   if (typeof data.size === "number" && Number.isSafeInteger(data.size) && data.size > 0) result.size = data.size;

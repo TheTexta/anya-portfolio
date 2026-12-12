@@ -5,8 +5,9 @@ const { id } = Astro.props;
 <div id="publishing-editor" data-post-id={id}>
   <a href="/admin/posts" class="inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">Back to posts</a>
   <div class="mt-4 flex flex-wrap items-center justify-between gap-4 border-b border-black pb-6">
-    <p id="post-state" class="text-sm">Loading post…</p>
+    <p id="post-state" role="status" class="text-sm">Loading post…</p>
     <div class="flex flex-wrap items-center gap-3">
+      <button id="post-history-open" type="button" aria-haspopup="dialog" class="publishing-button" disabled>History</button>
       <button id="post-preview-toggle" type="button" aria-pressed="false" class="publishing-button" disabled>Preview</button>
       <button id="post-save" type="button" class="publishing-button" disabled>Save draft</button>
       <button id="post-publish" type="button" class="publishing-button publishing-primary" disabled>Publish</button>
@@ -14,6 +15,16 @@ const { id } = Astro.props;
     </div>
   </div>
   <p id="post-status" role="status" aria-live="polite" class="mt-5 text-sm leading-relaxed">Loading your draft…</p>
+  <dialog id="post-history" aria-labelledby="history-title" class="m-auto w-[min(34rem,92vw)] max-h-[85dvh] overflow-y-auto border border-black bg-white p-5 text-black backdrop:bg-black/40 sm:p-7">
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="history-title" class="text-lg font-medium">Draft history</h2>
+      <form method="dialog"><button class="publishing-button">Close</button></form>
+    </div>
+    <p class="my-4 text-sm leading-relaxed">Restoring makes a new private draft. The live post stays as it is.</p>
+    <ol id="history-list" class="text-sm"></ol>
+    <p id="history-status" role="status" class="mt-3 text-sm"></p>
+    <button type="button" class="publishing-button mt-3" id="history-more" hidden>Older versions</button>
+  </dialog>
   <button id="post-retry" type="button" class="publishing-button mt-3" hidden>Try loading again</button>
   <noscript><p class="mt-5 border border-black p-4">Enable JavaScript to write and publish posts.</p></noscript>
   <div id="post-writing" hidden>
@@ -57,7 +68,10 @@ const { id } = Astro.props;
       </div>
     </section>
     <section id="media-details" hidden aria-labelledby="media-details-heading" class="mt-8 border-t border-black pt-6">
-      <h2 id="media-details-heading" class="text-lg font-medium">Selected media</h2>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="media-details-heading" class="text-lg font-medium">Selected media</h2>
+        <button id="media-replace" type="button" class="publishing-button">Replace in this block</button>
+      </div>
       <div id="media-alt-row" class="mt-4">
         <label for="media-alt" class="text-sm font-medium">Image description
           <input id="media-alt" type="text" maxlength="500" class="publishing-field mt-2" />
@@ -81,9 +95,11 @@ const { id } = Astro.props;
     <input id="post-media-file" type="file" class="publishing-file mt-2" />
     <div class="mt-4 flex flex-wrap gap-3">
       <button id="media-upload-start" type="button" class="publishing-button">Upload</button>
+      <button id="media-browse" type="button" aria-controls="media-library" aria-expanded="false" class="publishing-button">Choose from library</button>
       <button id="media-upload-cancel" type="button" class="publishing-button">Close</button>
     </div>
     <p id="media-upload-status" role="status" aria-live="polite" class="mt-4 text-sm leading-relaxed" hidden></p>
+    <div id="media-library" class="mt-5 border-t border-black pt-5" hidden></div>
   </section>
   <section id="video-jobs" aria-labelledby="video-jobs-heading" hidden class="mt-8 border-t border-black pt-6">
     <h2 id="video-jobs-heading" class="text-lg font-medium">Video uploads</h2>

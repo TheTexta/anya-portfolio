@@ -5,6 +5,7 @@ if (document.getElementById("publishing-list")) initialize();
 function initialize() {
   const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   let posts: WorkPost[] = [];
+  let mediaCleanupPending = false;
   let categories: WorkCategory[] = [];
   let creating = false;
   const title = get<HTMLInputElement>("new-post-title");
@@ -26,17 +27,20 @@ function initialize() {
       info.append(categoryName, state); row.append(link, info); list.append(row);
     }
     list.hidden = !visible.length;
-    get("posts-status").textContent = visible.length ? `${visible.length} ${visible.length === 1 ? "post" : "posts"}.`
+    const summary = visible.length ? `${visible.length} ${visible.length === 1 ? "post" : "posts"}.`
       : posts.length ? "No posts match this filter." : "No posts yet. Create your first draft above.";
+    get("posts-status").textContent = mediaCleanupPending
+      ? `${summary} Older video links may still work while cleanup is pending. Refresh this page in a few minutes.`
+      : summary;
   }
   async function load() {
     get("posts-retry").hidden = true; get("posts-status").textContent = "Loading posts…";
     try {
       const [categoryResult, result] = await Promise.all([
         requestPublishing<{ categories: WorkCategory[] }>("/categories"),
-        requestPublishing<{ posts: WorkPost[] }>("/posts"),
+        requestPublishing<{ posts: WorkPost[]; mediaCleanupPending: boolean }>("/posts"),
       ]);
-      categories = categoryResult.categories; posts = result.posts;
+      categories = categoryResult.categories; posts = result.posts; mediaCleanupPending = result.mediaCleanupPending;
       category.replaceChildren(new Option("Choose a category", ""));
       categories.forEach((item) => category.append(new Option(item.name, item.id)));
       category.disabled = !categories.length; create.disabled = !categories.length; render();

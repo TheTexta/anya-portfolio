@@ -47,29 +47,47 @@ export async function savePost(client: SupabaseClient, id: string, input: Record
   return adminPost(saved);
 }
 
-/** Durable retry queue: removal is idempotent and scoped to one immutable generation.
- * Failed cleanup never removes a newer generation's reference. Reconcile on admin
- * visits/mutations or POST /reconcile; no external scheduler/deployment is assumed.
+export type VideoRetirementResult = {
+  attempted: number; retired: number; failed: number; mediaCleanupPending: boolean;
+};
+
+/** One durable batch, shared by editor recovery and the isolated scheduler.
+ * Claims/backoff survive crashes and prevent failing refs starving later rows.
+ * Only an exact immutable, desired=false reference can be removed or acknowledged.
  */
-export async function reconcileVideoReferences(client: SupabaseClient): Promise<boolean> {
-  await rpc(client, "anya_work_expire_publications");
-  const { data, error } = await client.from("anya_work_video_refs")
-    .select("operation_id, video_id, reference").eq("desired", false).eq("synced", false).limit(6);
-  databaseError(error);
-  let pending = false;
-  await Promise.all((data || []).map(async (ref) => {
+export async function reconcileVideoRetirements(client: SupabaseClient, signal?: AbortSignal): Promise<VideoRetirementResult> {
+  const claim = randomUUID();
+  const refs = await rpc<{ operation_id: string; video_id: string; reference: string }[]>(
+    client, "anya_work_claim_video_retirements", { p_claim: claim },
+  );
+  let retired = 0;
+  await Promise.all(refs.map(async (ref) => {
+    let synced = false;
     try {
-      await videoRequest(`/videos/${encodeURIComponent(ref.video_id)}/unpublish`, "POST", { reference: ref.reference });
-      const result = await client.from("anya_work_video_refs").update({ synced: true })
-        .eq("operation_id", ref.operation_id).eq("video_id", ref.video_id).eq("desired", false);
-      if (result.error) pending = true;
+      const released = await videoRequest(`/videos/${encodeURIComponent(ref.video_id)}/unpublish`, "POST", { reference: ref.reference }, undefined, signal);
+      // Other generations/sites may still use this film. Match this release,
+      // not its global playback status or remaining reference count.
+      synced = released.id === ref.video_id && released.reference === ref.reference;
     } catch {
-      // An ambiguous remote response is not acknowledged. Retry the exact same
-      // reference next time; never compensate by removing all refs for a video.
-      pending = true;
+      // No upstream text/IDs/URLs are logged or stored. Ambiguous responses,
+      // including 404, remain pending; never remove every reference for a video.
+    }
+    try {
+      const acknowledged = await rpc<boolean>(client, "anya_work_finish_video_retirement", {
+        p_operation: ref.operation_id, p_video: ref.video_id, p_claim: claim, p_synced: synced,
+      });
+      if (synced && acknowledged) retired += 1;
+    } catch {
+      // Lost acknowledgements retry idempotently after the durable retry time.
     }
   }));
-  return pending || (data?.length || 0) >= 6;
+  const failed = refs.length - retired;
+  const pending = await rpc<boolean>(client, "anya_work_video_retirement_pending");
+  return { attempted: refs.length, retired, failed, mediaCleanupPending: failed > 0 || pending };
+}
+
+export async function reconcileVideoReferences(client: SupabaseClient): Promise<boolean> {
+  return (await reconcileVideoRetirements(client)).mediaCleanupPending;
 }
 
 async function touch(client: SupabaseClient, operation: string) {
@@ -94,9 +112,13 @@ export async function publishPost(client: SupabaseClient, id: string, input: Rec
           throw new HttpError(409, "Wait until every original video has finished processing before publishing.");
         }
         await touch(client, operation.id);
-        await videoRequest(`/videos/${encodeURIComponent(block.videoId)}/publish`, "POST", {
-          reference: `anya-work:${operation.post_id}:${operation.id}`,
-        });
+        const reference = `anya-work:${operation.post_id}:${operation.id}`;
+        const grant = await videoRequest(`/videos/${encodeURIComponent(block.videoId)}/publish`, "POST", { reference });
+        // A different post or the outgoing revision can already make this film
+        // public. Its global status alone cannot acknowledge the new reference.
+        if (grant.id !== block.videoId || grant.reference !== reference) {
+          throw new HttpError(502, "The film reference could not be confirmed. Your previous post is still available.");
+        }
         const published = parseVideoState(await videoRequest(`/videos/${encodeURIComponent(block.videoId)}`));
         if (published.id !== block.videoId || published.status !== "published" || !published.playbackUrl) {
           throw new HttpError(502, "The video publication could not be verified. Your previous post is still available.");
@@ -116,7 +138,7 @@ export async function publishPost(client: SupabaseClient, id: string, input: Rec
     // Snapshot is committed before old references are released. Cleanup failure
     // leaves a durable queue, not a partially replaced public post.
     let mediaCleanupPending = true;
-    try { mediaCleanupPending = await reconcileVideoReferences(client); } catch { /* retry on the next visit */ }
+    try { mediaCleanupPending = await reconcileVideoReferences(client); } catch { /* durable scheduler/editor retry */ }
     return { ...adminPost(saved), mediaCleanupPending };
   } catch (error) {
     // Commit may have succeeded despite a lost response. Aborting only affects

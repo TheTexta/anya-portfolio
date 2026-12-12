@@ -14,12 +14,15 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
   const editor = "00000000-0000-4000-8000-000000000001";
   const post = "00000000-0000-4000-8000-000000000201";
   const categoryId = DEFAULT_CATEGORIES[0].id;
-  const blocks = [{ type: "video", videoId: "original-video" }];
+  const blocks = ["Opening", "Closing"].map(caption => ({ type: "video", videoId: "original-video", caption }));
   let loseCommitResponse = false;
   const client = {
     rpc: async (name: string, args: Record<string, unknown> = {}) => {
       const params = Object.entries(args);
       try {
+        if (name === "anya_work_claim_video_retirements") {
+          return { data: (await db.query("select * from public.anya_work_claim_video_retirements($1)", [args.p_claim])).rows, error: null };
+        }
         const result = await db.query<{ result: unknown }>(
           `select public.${name}(${params.map(([key], index) => `${key} => $${index + 1}`).join(",")}) as result`,
           params.map(([_, value]) => value && typeof value === "object" ? JSON.stringify(value) : value),
@@ -61,8 +64,11 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
   } as unknown as SupabaseClient;
   const remoteRefs = new Set<string>();
   let failPublish = false;
+  let badGrant: "id" | "reference" | "missing" | undefined;
   let failUnpublish = false;
   let expireDuringPublish = false;
+  let previewOnly = false;
+  let publishRequests = 0;
   try {
     await db.exec(`
       create role anon; create role authenticated; create role service_role bypassrls;
@@ -70,7 +76,12 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
       create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;
       insert into auth.users values ('${editor}');
     `);
-    for (const filename of ["202611090001_anya_portfolio_cms.sql", "202612070001_anya_work_publishing.sql"]) {
+    for (const filename of [
+      "202611090001_anya_portfolio_cms.sql", "202612070001_anya_work_publishing.sql",
+      "202612080004_anya_category_names.sql", "202612120001_anya_case_studies.sql",
+      "202612120002_anya_video_retirement.sql", "202612120003_anya_draft_history.sql",
+      "202612120004_anya_media_library.sql",
+    ]) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${filename}`, import.meta.url), "utf8"));
     }
     await db.query("select public.anya_work_create_post($1, 'stable-slug', 'First', $2, $3)", [post, categoryId, editor]);
@@ -81,12 +92,14 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
     globalThis.fetch = async (input, init) => {
       assert.equal(new Headers(init?.headers).get("authorization"), "Bearer project-only-token");
       const path = new URL(String(input)).pathname;
-      const state = () => ({ id: "original-video", status: remoteRefs.size ? "published" : "ready", partSize: 8 * 1024 ** 2,
+      const state = () => ({ id: "original-video", status: previewOnly ? "processing" : remoteRefs.size ? "published" : "ready",
+        ...(previewOnly ? { previewReady: true } : {}), partSize: 8 * 1024 ** 2,
         ...(remoteRefs.size ? { playbackUrl: "https://media.example.test/anya/original-video/index.m3u8" } : {}) });
       if (path === "/videos/original-video" && (init?.method || "GET") === "GET") return Response.json(state());
       const { reference } = JSON.parse(init?.body as string);
       assert.match(reference, /^anya-work:00000000-0000-4000-8000-000000000201:/);
       if (path.endsWith("/publish")) {
+        publishRequests++;
         remoteRefs.add(reference);
         if (expireDuringPublish) {
           expireDuringPublish = false;
@@ -94,12 +107,14 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
           await db.exec("select public.anya_work_expire_publications()");
         }
         if (failPublish) { failPublish = false; return new Response("ambiguous remote write", { status: 500 }); }
-        return Response.json(state());
+        if (badGrant === "missing") return Response.json(state());
+        return Response.json({ ...state(), ...(badGrant === "id" ? { id: "different-video" } : {}),
+          reference: badGrant === "reference" ? "different-reference" : reference });
       }
       assert.equal(path, "/videos/original-video/unpublish");
       if (failUnpublish) { failUnpublish = false; return new Response("retry later", { status: 500 }); }
       remoteRefs.delete(reference);
-      return Response.json({});
+      return Response.json({ id: "original-video", reference, referenceCount: remoteRefs.size });
     };
 
     // The remote publish succeeds, but its response and first compensation fail.
@@ -109,19 +124,34 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
     assert.equal(remoteRefs.size, 1);
     assert.equal((await db.query("select * from public.anya_work_published_posts")).rows.length, 0);
     assert.deepEqual((await db.query("select desired, synced from public.anya_work_video_refs")).rows, [{ desired: false, synced: false }]);
+    assert.equal(await reconcileVideoReferences(client), true); // durable backoff also applies to editor visits
+    await db.exec("update public.anya_work_video_refs set retirement_next_attempt_at = now() - interval '1 second'");
     assert.equal(await reconcileVideoReferences(client), false);
     assert.equal(remoteRefs.size, 0);
 
+    const previousRequests = publishRequests;
     const first = await publishPost(client, post, { revision: 1 }, "publish");
     assert.equal(first.revision, 2);
+    assert.equal(publishRequests - previousRequests, 1);
+    const snapshot = (await db.query<{ blocks: unknown[] }>("select blocks from public.anya_work_published_posts")).rows[0]!;
+    assert.deepEqual(snapshot.blocks, blocks.map(block => ({
+      ...block, playbackUrl: "https://media.example.test/anya/original-video/index.m3u8",
+    })));
     const firstReference = [...remoteRefs][0]!;
     await savePost(client, post, { revision: 2, title: "Second", categoryId, blocks });
+    for (badGrant of ["reference", "id", "missing"] as const) {
+      await assert.rejects(publishPost(client, post, { revision: 3 }, "publish"), /reference could not be confirmed/);
+      assert.deepEqual([...remoteRefs], [firstReference]);
+      assert.equal((await db.query<{ title: string }>("select title from public.anya_work_published_posts")).rows[0]!.title, "First");
+    }
+    badGrant = undefined;
     failUnpublish = true;
     const second = await publishPost(client, post, { revision: 3 }, "publish");
     assert.equal(second.revision, 4);
     assert.equal(second.mediaCleanupPending, true);
     assert.equal(remoteRefs.size, 2);
     assert.equal((await db.query<{ title: string }>("select title from public.anya_work_published_posts")).rows[0]!.title, "Second");
+    await db.exec("update public.anya_work_video_refs set retirement_next_attempt_at = now() - interval '1 second' where not desired and not synced");
     assert.equal(await reconcileVideoReferences(client), false);
     assert.equal(remoteRefs.size, 1);
     assert.equal(remoteRefs.has(firstReference), false);
@@ -143,6 +173,15 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
       (error: unknown) => error instanceof HttpError && error.status === 409);
     assert.equal((await db.query<{ title: string }>("select title from public.anya_work_published_posts")).rows[0]!.title, "Third");
     assert.deepEqual([...remoteRefs], [committedReference]);
+
+    // An early private preview must not admit publication or replace a live snapshot.
+    previewOnly = true;
+    const writesBefore = publishRequests;
+    await assert.rejects(publishPost(client, post, { revision: 7 }, "publish"),
+      (error: unknown) => error instanceof HttpError && error.status === 409);
+    assert.equal(publishRequests, writesBefore);
+    assert.deepEqual([...remoteRefs], [committedReference]);
+    assert.equal((await db.query<{ title: string }>("select title from public.anya_work_published_posts")).rows[0]!.title, "Third");
   } finally {
     globalThis.fetch = originalFetch;
     if (before.url === undefined) delete process.env.ANYA_VIDEO_API_URL; else process.env.ANYA_VIDEO_API_URL = before.url;

@@ -88,6 +88,10 @@ createServer(async (request, response) => {
   }
   if (url.pathname === "/rest/v1/rpc/anya_work_has_resume") return send(200, false);
   if (url.pathname === "/rest/v1/rpc/anya_work_get_categories") return send(200, {categories:DEFAULT_CATEGORIES, revision:0});
+  if (["/rest/v1/rpc/anya_work_claim_video_retirements", "/rest/v1/rpc/anya_work_video_retirement_pending"].includes(url.pathname)) {
+    if (authorization !== "Bearer local-test-service") return send(403, { error: "Fixture service access required" });
+    return send(200, url.pathname.endsWith("anya_work_video_retirement_pending") ? false : []);
+  }
   if (url.pathname === "/rest/v1/anya_work_published_posts") {
     const slug = url.searchParams.get("slug");
     if (!slug && failWorkIndex) return send(503, {code:"fixture_unavailable"});

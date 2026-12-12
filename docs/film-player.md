@@ -39,6 +39,32 @@ players; late private refresh responses are ignored rather than resurrecting a
 player or updating the draft. `playback-unavailable` is observed on the affected
 video only, so another film's error does not expose the wrong message.
 
+The editor also accepts an explicitly ready **limited private preview** while
+full processing continues. Polling never replaces a mounted player's source.
+That preview may be a single signed variant playlist without a poster; it cannot
+make a processing film publishable.
+
+## Local-only diagnostics
+
+On an Astro development server opened through `localhost`, `127.0.0.1` or `[::1]`,
+append `?videoDiagnostics=1` to the page URL and reload. For an editor upload,
+put the flag on `/admin/posts/<id>`; for playback it also works on local work
+pages. Browser Console entries prefixed **[Anya film diagnostics]** show:
+
+- Upload-call duration, outcome, resumed part count, retries and completion result.
+- Play-intent-to-first-presented-frame time, rebuffer duration and fixed playback
+  error categories, as provided by the shared callbacks.
+
+The adapter wires `transferVideo` and `enhanceVideoPlayer` without changing the
+vendored sources. Diagnostics are off by default, unavailable in production
+builds or non-loopback browsers, and never sent over the network or persisted.
+There is no measurement buffer, beacon, analytics endpoint, ID, filename, signed
+URL or raw exception in these summaries. Existing upload recovery storage is
+unchanged and receives no measurements. Remove the flag and reload to stop.
+Unsupported compositor-frame APIs do not invent first-frame timings, and failed
+observations cannot break upload or playback. Synthetic local timings are not
+production performance evidence.
+
 ## Visual direction
 
 Experience on public film pages; Operate in the private preview. Inherit Anya's

@@ -6,6 +6,8 @@ import { HttpError, assertSameOrigin, json } from "../../../../lib/cms/http.serv
 import { requirePublishing } from "../../../../lib/publishing/config.server";
 import { identifier, revision, text } from "../../../../lib/publishing/content";
 import { databaseError, rpc } from "../../../../lib/publishing/database.server";
+import { listHistory, restoreDraft } from "../../../../lib/publishing/history.server";
+import { listMedia } from "../../../../lib/publishing/library.server";
 import { createPost, getPost, publishPost, reconcileVideoReferences, savePost } from "../../../../lib/publishing/operations.server";
 import { readPublishingJson as readJson } from "../../../../lib/publishing/http.server";
 import { assetResponse, readAsset, readUpload, uploadAsset } from "../../../../lib/publishing/storage.server";
@@ -61,7 +63,18 @@ export const ALL: APIRoute = async ({ request, cookies, params }) => {
       // save cannot return an old list paired with a newer revision.
       return json(await rpc(client, "anya_work_get_categories"));
     }
+    if (resource === "media" && parts.length === 1 && method === "GET") {
+      return json(await listMedia(client, new URL(request.url).searchParams));
+    }
     if (resource === "posts") {
+      if (id && action === "history" && method === "GET") {
+        return json(await listHistory(client, id, new URL(request.url).searchParams.get("before")));
+      }
+      if (id && action === "restore" && method === "POST") {
+        const { revision, sourceRevision } = await readJson(request);
+        await rpc(client, "anya_work_expire_publications");
+        return json(await restoreDraft(client, id, { revision, sourceRevision }));
+      }
       if (!id && method === "GET") {
         const mediaCleanupPending = await reconcileVideoReferences(client);
         const { data, error } = await client.from("anya_work_posts")
@@ -113,7 +126,7 @@ export const ALL: APIRoute = async ({ request, cookies, params }) => {
         }
         if (action === "preview" && method === "GET") {
           const preview = await videoRequest(`${path}/preview`);
-          return json(parseVideoPreview(preview));
+          return json(parseVideoPreview(preview, id));
         }
         if (action === "parts" && method === "POST") {
           const { partNumber } = await readJson(request);

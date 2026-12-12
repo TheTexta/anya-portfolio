@@ -1,8 +1,11 @@
 import { message, requestPublishing } from "./publishing-api";
-import { fingerprintVideo, processingLabel, sameVideoFile, transferVideo, videoFileIdentity as identity,
+import { localVideoDiagnostics } from "../lib/video-diagnostics";
+import { fingerprintVideo, processingLabel, sameVideoFile, transferVideo, videoAvailability, videoFileIdentity as identity,
   type MultipartVideoState, type VideoFileIdentity as FileIdentity, type VideoProcessingProgress } from "../lib/shared-video/upload";
 export { fingerprintVideo, sameVideoFile } from "../lib/shared-video/upload";
 export type VideoState = MultipartVideoState & { retryable?: boolean };
+type VideoUpdate = Pick<VideoState, "id" | "status" | "playbackUrl" | "posterUrl" | "previewReady">;
+type VideoPreview = { playbackUrl: string; posterUrl?: string; expiresAt?: string | number };
 
 /** Normalize browser MIME aliases without changing the original's recovery identity. */
 export function videoContentType(file: Pick<File, "name" | "type">, allowed: readonly string[]): string | undefined {
@@ -39,16 +42,21 @@ interface VideoJob {
 export class VideoUploads {
   private jobs: VideoJob[] = [];
   private active = new Set<string>();
+  private preparing = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private closed = false;
   private storageKey: string;
   private progressRows = new Map<string, HTMLElement>();
   private transfers = new Map<string, AbortController>();
+  private checks = new WeakMap<VideoJob, object>();
+  // Only readiness is retained here; signed playback stays in the editor's memory.
+  private previewPhases = new Map<string, "limited" | "full">();
+  private earlyPreviews = new Set<string>();
 
   constructor(
     private postId: string,
     private list: HTMLElement,
-    private onVideo: (state: Pick<VideoState, "id" | "status" | "playbackUrl" | "posterUrl">) => void,
+    private onVideo: (state: VideoUpdate) => void,
     private onAttach: (id: string) => void,
     private onRemove: (id: string) => void,
     private onReselect: (id?: string) => void,
@@ -59,28 +67,39 @@ export class VideoUploads {
       const stored: unknown = JSON.parse(localStorage.getItem(this.storageKey) || "[]");
       if (Array.isArray(stored)) this.jobs = stored.filter((value): value is VideoJob =>
         value?.postId === postId && typeof value.id === "string" && typeof value.file?.name === "string"
-        && Number.isFinite(value.file?.size)).map((job) => ({ ...job, progress: job.file.size ? job.progress : undefined, error: undefined }));
+        && Number.isFinite(value.file?.size) && value.file.size > 0).map((job) => ({ ...job, error: undefined }));
     } catch { /* Uploads also work when browser storage is unavailable. */ }
   }
 
-  get uploading() { return this.active.size > 0; }
+  get uploading() { return this.preparing > 0 || this.active.size > 0; }
   get recovered() { return this.jobs.filter((job) => job.pendingAttachment && !job.pendingCreation && !job.detached).map((job) => ({ id: job.id, status: job.status })); }
   state(id: string) { return this.jobs.find((job) => job.id === id)?.status; }
-  draftSaved() {
-    this.jobs.forEach((job) => { job.pendingAttachment = false; });
+  hasEarlyPreview(id: string) { return this.earlyPreviews.has(id); }
+  draftSaved(ids: ReadonlySet<string>) {
+    this.jobs.forEach((job) => { if (ids.has(job.id)) job.pendingAttachment = false; });
     this.persist();
   }
   detach(id: string) {
     const job = this.jobs.find((item) => item.id === id);
-    if (job) { job.detached = true; job.pendingAttachment = false; this.persist(); this.render(); }
+    if (!job) return;
+    this.checks.delete(job);
+    this.previewPhases.delete(id); this.earlyPreviews.delete(id);
+    if (job.file.size) { job.detached = true; job.pendingAttachment = false; }
+    else this.jobs = this.jobs.filter(item => item !== job);
+    this.persist(); this.render();
   }
 
-  async refresh() {
+  async refresh(onlyId?: string) {
+    if (this.closed) return;
     this.render();
-    await Promise.allSettled(this.jobs.filter((job) => !job.pendingCreation && !this.active.has(job.id)).map(async (job) => {
+    await Promise.allSettled(this.jobs.map(async (job) => {
+      if (job.pendingCreation || job.detached || this.active.has(job.id) || (onlyId && job.id !== onlyId)) return;
+      const check = {};
+      this.checks.set(job, check);
+      const current = () => !this.closed && this.checks.get(job) === check;
       try {
         const state = await requestPublishing<VideoState>(`/videos/${encodeURIComponent(job.id)}`);
-        if (this.active.has(job.id)) return;
+        if (!current()) return;
         job.status = state.status; job.processing = state.progress;
         job.error = state.error; job.retryable = state.retryable;
         const size = job.file.size || state.size;
@@ -90,17 +109,19 @@ export class VideoUploads {
             sum + Math.max(0, Math.min(partSize, size - (partNumber - 1) * partSize)), 0);
           job.progress = Math.min(100, Math.round(100 * confirmed / size));
         }
-        if (state.status === "ready" || state.status === "published") {
-          const preview = await requestPublishing<{ playbackUrl: string; posterUrl?: string }>(`/videos/${encodeURIComponent(job.id)}/preview`);
-          this.onVideo({ ...state, ...preview });
-        } else this.onVideo(state);
-      } catch (error) { job.error = message(error); }
+        await this.notifyVideo(state, current);
+      } catch (error) { if (current()) job.error = message(error); }
     }));
-    this.persist(); this.render(); this.schedule(); this.onChange();
+    if (!this.closed) { this.persist(); this.render(); this.schedule(); this.onChange(); }
   }
 
   track(id: string) {
-    if (this.jobs.some((job) => job.id === id)) return;
+    const existing = this.jobs.find(job => job.id === id);
+    if (existing) {
+      existing.detached = false;
+      this.previewPhases.delete(id);
+      this.persist(); this.render(); return;
+    }
     this.jobs.push({ id, postId: this.postId, status: "processing",
       file: { name: "Existing video", size: 0, type: "", lastModified: 0 } });
     this.persist(); this.render();
@@ -110,7 +131,11 @@ export class VideoUploads {
     if (!file.size || !(file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name))) {
       throw new Error("Choose an original video file, such as MP4, MOV, or WebM.");
     }
-    const fingerprint = await fingerprintVideo(file);
+    this.preparing++;
+    let fingerprint: string;
+    try { fingerprint = await fingerprintVideo(file); }
+    finally { this.preparing--; }
+    if (this.closed) return;
     let job = resumeId ? this.jobs.find((item) => item.id === resumeId) : undefined;
     if (resumeId && (!job || !sameVideoFile(job.file, identity(file)) || !job.fingerprint || job.fingerprint !== fingerprint)) {
       throw new Error("This is not the original file for this upload. Reselect the same original; its file details and sampled bytes must match.");
@@ -127,6 +152,7 @@ export class VideoUploads {
     }
     if (job.pendingCreation && !job.contentType) job.contentType = options.contentType;
     const current = job;
+    this.checks.delete(current);
     const controller = new AbortController();
     this.transfers.set(current.id, controller);
     this.active.add(current.id); current.error = undefined; current.transferLabel = undefined; this.render(); this.onChange();
@@ -135,13 +161,19 @@ export class VideoUploads {
         const oldId = current.id;
         const created = await this.createJob(current);
         this.active.delete(oldId); this.transfers.delete(oldId);
-        current.id = created.id; current.pendingCreation = false; current.pendingAttachment = !current.detached;
+        current.id = created.id; current.pendingCreation = false;
         this.active.add(current.id); this.transfers.set(current.id, controller);
         this.persist(); this.render();
-        if (!current.detached) (options.onAttach || this.onAttach)(current.id);
+        if (!current.detached) {
+          try { (options.onAttach || this.onAttach)(current.id); }
+          catch (error) { this.detach(current.id); throw error; }
+          current.pendingAttachment = true;
+          this.persist();
+        }
       }
       const state = await transferVideo({
         file, videoId: current.id, signal: controller.signal,
+        onMeasurement: localVideoDiagnostics(),
         proxy: {
           getState: (videoId) => requestPublishing<VideoState>(`/videos/${encodeURIComponent(videoId)}`),
           getPartUrl: async (videoId, partNumber) =>
@@ -155,8 +187,7 @@ export class VideoUploads {
         },
       });
       current.status = state.status; current.processing = state.progress; current.progress = 100;
-      this.onVideo(current);
-      if (state.status === "ready" || state.status === "published") await this.refreshJob(current);
+      await this.notifyVideo(state);
     } catch (error) {
       // This transfer already has a recovery row. Show its error there once.
       current.error = message(error);
@@ -174,6 +205,7 @@ export class VideoUploads {
     });
   }
   private async retryProcessing(job: VideoJob) {
+    this.checks.delete(job);
     job.error = undefined;
     try {
       await requestPublishing(`/videos/${encodeURIComponent(job.id)}/retry`, "POST", {});
@@ -183,7 +215,7 @@ export class VideoUploads {
   }
   private async cancel(job: VideoJob) {
     if (!window.confirm("Cancel this original-video upload? The unfinished upload and its block will be removed from this draft.")) return;
-    this.transfers.get(job.id)?.abort();
+    this.checks.delete(job); this.transfers.get(job.id)?.abort();
     job.pendingAttachment = false; job.detached = true; this.persist();
     try {
       if (job.pendingCreation) {
@@ -199,24 +231,33 @@ export class VideoUploads {
     } catch (error) { job.error = `Cancellation was not confirmed. ${message(error)}`; }
     this.persist(); this.render(); this.onChange();
   }
-  private async refreshJob(job: VideoJob) {
-    const state = await requestPublishing<VideoState>(`/videos/${encodeURIComponent(job.id)}`);
-    job.status = state.status; job.processing = state.progress;
-    if (state.status === "ready" || state.status === "published") {
-      this.onVideo({ ...state, ...await requestPublishing<{ playbackUrl: string; posterUrl?: string }>(`/videos/${encodeURIComponent(job.id)}/preview`) });
-    } else this.onVideo(state);
+  private async notifyVideo(state: VideoState, current = () => true) {
+    if (this.closed) return;
+    const phase = videoAvailability(state);
+    const limited = phase === "limited";
+    if (limited) this.earlyPreviews.add(state.id); else this.earlyPreviews.delete(state.id);
+    const update = { id: state.id, status: state.status, previewReady: limited };
+    this.onVideo(update);
+    if (phase === "none") { this.previewPhases.delete(state.id); return; }
+    if (this.previewPhases.get(state.id) === phase) return;
+    const preview = await requestPublishing<VideoPreview>(`/videos/${encodeURIComponent(state.id)}/preview`);
+    if (this.closed || !current()) return;
+    this.previewPhases.set(state.id, phase);
+    this.onVideo({ ...update, playbackUrl: preview.playbackUrl, posterUrl: preview.posterUrl });
   }
 
   private persist(required = false) {
-    try { localStorage.setItem(this.storageKey, JSON.stringify(this.jobs)); }
+    // Library-only placements are recovered from the saved post. They never
+    // own an original-file transfer, a resume key or a cancellation control.
+    try { localStorage.setItem(this.storageKey, JSON.stringify(this.jobs.filter(job => job.file.size > 0))); }
     catch {
       if (required) throw new Error("Your browser could not save the upload recovery key. Enable storage for this site before starting an original-video upload.");
     }
   }
   private schedule() {
     if (this.timer) clearTimeout(this.timer);
-    if (!this.closed && this.jobs.some((job) => !job.pendingCreation && (job.status === "processing" ||
-      (job.status === "uploading" && !job.file.size && !job.detached)))) this.timer = setTimeout(() => void this.refresh(), 5000);
+    if (!this.closed && this.jobs.some((job) => !job.pendingCreation && !job.detached && (job.status === "processing" ||
+      (job.status === "uploading" && !job.file.size)))) this.timer = setTimeout(() => void this.refresh(), 5000);
   }
   private renderProgress(job: VideoJob) {
     const row = this.progressRows.get(job.id);
@@ -248,6 +289,11 @@ export class VideoUploads {
       const status = document.createElement("p"); status.className = "mt-2 text-sm leading-relaxed"; status.setAttribute("role", "status");
       status.dataset.progress = "";
       row.append(title, status);
+      if (this.hasEarlyPreview(job.id)) {
+        const note = document.createElement("p"); note.className = "mt-2 text-sm leading-relaxed";
+        note.textContent = "Limited private preview available. Open Preview to watch. Publishing waits until processing finishes.";
+        row.append(note);
+      }
       if (job.detached) { const note = document.createElement("p"); note.className = "mt-2 text-sm"; note.textContent = "Removed from this draft."; row.append(note); }
       if (job.error) { const error = document.createElement("p"); error.className = "mt-2 text-sm leading-relaxed"; error.setAttribute("role", "alert"); error.textContent = job.error; row.append(error); }
       const progress = document.createElement("progress"); progress.max = 100;
@@ -259,7 +305,7 @@ export class VideoUploads {
         retry.addEventListener("click", () => canReselect ? this.onReselect(job.id)
           : job.status === "failed" ? void this.retryProcessing(job) : void this.refresh()); row.append(retry);
       }
-      if (job.status === "uploading") {
+      if (job.status === "uploading" && job.file.size > 0) {
         const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "publishing-button ml-3 mt-3";
         cancel.textContent = "Cancel upload"; cancel.addEventListener("click", () => void this.cancel(job)); row.append(cancel);
       }

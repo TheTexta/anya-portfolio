@@ -4,7 +4,9 @@ import {
 import { SuggestionMenu } from "@blocknote/core/extensions";
 import "@blocknote/core/style.css";
 import { createFilmPlayer } from "../lib/video-playback";
-import { message, requestPublishing, safeLink, type WorkBlock, type WorkCategory, type WorkPost } from "./publishing-api";
+import { message, PublishingError, requestPublishing, safeLink, type WorkBlock, type WorkCategory, type WorkPost } from "./publishing-api";
+import { installHistory } from "./publishing-history";
+import { openLibrary } from "./publishing-library";
 import { fromBodyBlocks, textToInline, toBodyBlocks, type BodyBlock } from "./publishing-blocks";
 import { VideoUploads, videoContentType, type VideoState } from "./publishing-videos";
 
@@ -36,9 +38,8 @@ const videoSpec = createBlockSpec({
   render(block, editor) {
     const figure = document.createElement("figure"); figure.contentEditable = "false"; figure.tabIndex = 0;
     figure.className = "border border-black p-4"; figure.setAttribute("aria-label", "Video block");
-    if (block.props.posterUrl) {
-      const poster = document.createElement("img"); poster.src = block.props.posterUrl; poster.alt = ""; figure.append(poster);
-    }
+    const poster = document.createElement("img");
+    poster.dataset.filmPoster = block.props.videoId; poster.alt = ""; poster.hidden = true; figure.append(poster);
     const label = document.createElement("p"); label.className = "text-sm";
     label.textContent = "Video";
     figure.append(label);
@@ -59,7 +60,7 @@ const schema = BlockNoteSchema.create({
 });
 type BodyEditor = BlockNoteEditor<typeof schema.blockSchema, typeof schema.inlineContentSchema, typeof schema.styleSchema>;
 type PartialBodyBlock = Parameters<BodyEditor["insertBlocks"]>[0][number];
-type InsertionPoint = { id: string; replaceEmpty: boolean };
+type InsertionPoint = { id: string; replaceEmpty: boolean; replaceAsset?: string };
 type VideoPolicy = { maxBytes: number; contentTypes: string[]; maxDurationSeconds?: number };
 
 const root = document.getElementById("publishing-editor");
@@ -80,6 +81,10 @@ function initialize(root: HTMLElement) {
   let categories: WorkCategory[] = [];
   let editor: BodyEditor;
   let saved = "";
+  let autoSaving = false;
+  let saveIssue: "Save conflict" | "Save unconfirmed" | undefined;
+  let pendingSave: ReturnType<typeof setTimeout> | undefined;
+  let scheduledValue = "";
   let busy = false;
   let ready = false;
   let preview = false;
@@ -89,10 +94,13 @@ function initialize(root: HTMLElement) {
   let selectedBlockId: string | undefined;
   let mediaBlockId: string | undefined;
   let previewCleanups: (() => void)[] = [];
-  let previewVideoUpdates = new Map<string, (state: Pick<VideoState, "playbackUrl" | "posterUrl">) => void>();
+  type VideoUpdate = Pick<VideoState, "id" | "status" | "previewReady" | "playbackUrl" | "posterUrl">;
+  const previewVideoUpdates = new Set<(state: VideoUpdate) => void>();
+  const playback = new Map<string, { playbackUrl: string; posterUrl?: string }>();
   let videoPolicy: VideoPolicy | undefined;
   let mediaPanelRequest = 0;
   let mediaInsertion: InsertionPoint | undefined;
+  let closeLibrary: (() => void) | undefined;
   let lastMessage = "";
   let successMessage = false;
   let closeCommands = () => {};
@@ -100,6 +108,7 @@ function initialize(root: HTMLElement) {
   let linkSelection: ReturnType<BodyEditor["prosemirrorState"]["selection"]["getBookmark"]> | undefined;
   let linkDocument: BodyEditor["prosemirrorState"]["doc"] | undefined;
   let attachedVideoIds = new Set<string>();
+  let loadingDraft = true;
 
   const videos = new VideoUploads(id, get("video-job-list"), updateVideo,
     (videoId) => { insert({ type: "video", props: { videoId } }); },
@@ -118,8 +127,8 @@ function initialize(root: HTMLElement) {
   function bodyBlocks() {
     return fromBodyBlocks(editor.document as BodyBlock[]).filter((block) => !(block.type === "paragraph" || block.type === "heading") || block.text.trim());
   }
-  function payload() {
-    const blocks: WorkBlock[] = bodyBlocks().map((block) => {
+  function payload(source?: WorkPost) {
+    const blocks: WorkBlock[] = (source ? source.blocks : bodyBlocks()).map((block) => {
       if (block.type === "image") {
         const { url: _url, ...stored } = block; return stored;
       }
@@ -128,21 +137,47 @@ function initialize(root: HTMLElement) {
       }
       return block;
     });
-    return { title: title.value.trim(), categoryId: category.value || null, blocks };
+    return { title: source ? source.title : title.value.trim(), categoryId: source ? source.categoryId : category.value || null, blocks };
   }
-  function dirty() { return ready && JSON.stringify(payload()) !== saved; }
+  function dirty() { return ready && (!!saveIssue || JSON.stringify(payload()) !== saved); }
   function canPublish() {
     if (!ready || !title.value.trim() || !category.value || imageUploading) return false;
     return payload().blocks.every((block) => block.type !== "video" || ["ready", "published"].includes(videos.state(block.videoId) || ""));
   }
   function refresh() {
     if (!ready) return;
-    const currentVideoIds = new Set(payload().blocks.flatMap((block) => block.type === "video" ? [block.videoId] : []));
-    for (const videoId of attachedVideoIds) if (!currentVideoIds.has(videoId)) videos.detach(videoId);
+    const value = payload();
+    const currentVideoIds = new Set(value.blocks.flatMap((block) => block.type === "video" ? [block.videoId] : []));
+    for (const videoId of attachedVideoIds) if (!currentVideoIds.has(videoId)) {
+      videos.detach(videoId); playback.delete(videoId);
+    }
+    for (const videoId of currentVideoIds) if (!attachedVideoIds.has(videoId)) {
+      videos.track(videoId);
+      if (!loadingDraft) void videos.refresh(videoId);
+    }
     attachedVideoIds = currentVideoIds;
-    const changed = dirty();
-    const blocked = busy || imageUploading;
-    saveButton.disabled = blocked || !changed || !title.value.trim() || !category.value;
+    get("post-body").querySelectorAll<HTMLImageElement>("img[data-film-poster]").forEach(image => {
+      const poster = playback.get(image.dataset.filmPoster!)?.posterUrl;
+      if (poster && image.getAttribute("src") !== poster) image.src = poster;
+      if (!poster) image.removeAttribute("src");
+      image.hidden = !poster;
+    });
+    const serialized = JSON.stringify(value);
+    const changed = !!saveIssue || serialized !== saved;
+    const blocked = busy || imageUploading || autoSaving || !!saveIssue;
+    const autosave = changed && !blocked && value.title && value.categoryId &&
+      !value.blocks.some(block => block.type === "image" && !block.alt.trim()) ? serialized : "";
+    // Progress polls, selection and signed URL renewals must not postpone saves.
+    if (scheduledValue !== autosave) {
+      clearTimeout(pendingSave); scheduledValue = autosave;
+      if (autosave) pendingSave = setTimeout(() => void saveDraft(true), 2500);
+    }
+    get<HTMLButtonElement>("post-history-open").disabled = busy;
+    get("media-upload-panel").inert = busy;
+    get("video-jobs").inert = busy;
+    get("post-link-form").inert = busy;
+    get<HTMLButtonElement>("media-replace").disabled = busy || imageUploading;
+    saveButton.disabled = busy || imageUploading || autoSaving || !changed || !title.value.trim() || !category.value;
     publishButton.disabled = blocked || !canPublish();
     unpublishButton.disabled = blocked;
     unpublishButton.hidden = post.status !== "published";
@@ -150,8 +185,10 @@ function initialize(root: HTMLElement) {
     previewButton.disabled = busy;
     title.disabled = busy; category.disabled = busy;
     editor.isEditable = !busy;
-    get("post-state").textContent = `${post.status === "published" ? "Published" : "Draft"}${changed ? " · Unsaved changes" : " · Saved"}`;
-    const feedback = busy ? "Saving…" : (changed && successMessage ? "" : lastMessage) || (!category.value ? "Choose a category to save or publish." : "");
+    get("post-state").textContent = `${post.status === "published" ? "Published" : "Draft"} · ${autoSaving ? "Saving draft…" : saveIssue || (changed ? "Unsaved changes" : "Saved")}`;
+    const feedback = busy ? "Saving…" : (changed && successMessage ? "" : lastMessage) ||
+      (!category.value ? "Choose a category to save or publish." : changed && !value.title ? "Add a title to save this draft." :
+        changed && value.blocks.some(block => block.type === "image" && !block.alt.trim()) ? "Add an image description to every image before saving." : "");
     status.textContent = feedback; status.hidden = !feedback;
     get("body-toolbar").querySelectorAll<HTMLButtonElement>("button").forEach((button) => {
       button.disabled = busy || (imageUploading && (button.id === "block-image" || button.id === "block-video"));
@@ -178,20 +215,12 @@ function initialize(root: HTMLElement) {
       alt.disabled = busy; caption.disabled = busy; mediaBlockId = current.id;
     } else mediaBlockId = undefined;
   }
-  function updateVideo(state: Pick<VideoState, "id" | "status" | "playbackUrl" | "posterUrl">) {
-    if (!editor || !ready) return;
-    const existing = editor.document.find((block) => block.type === "video" && block.props.videoId === state.id);
-    if (!existing) return;
-    if (existing.type === "video" && (state.playbackUrl || state.posterUrl)) {
-      const props = {
-        ...(state.playbackUrl ? { playbackUrl: state.playbackUrl } : {}),
-        ...(state.posterUrl ? { posterUrl: state.posterUrl } : {}),
-      };
-      if ((props.playbackUrl && props.playbackUrl !== existing.props.playbackUrl) || (props.posterUrl && props.posterUrl !== existing.props.posterUrl)) {
-        editor.updateBlock(existing.id, { type: "video", props });
-      }
-    }
-    previewVideoUpdates.get(state.id)?.(state);
+  function updateVideo(state: VideoUpdate) {
+    if (!ready || !attachedVideoIds.has(state.id)) return;
+    // Signed playback and background processing must not generate undo steps.
+    if (state.playbackUrl) playback.set(state.id, { playbackUrl: state.playbackUrl, posterUrl: state.posterUrl });
+    if (state.status === "failed" || (state.status === "processing" && !state.previewReady)) playback.delete(state.id);
+    for (const update of previewVideoUpdates) update(state);
     refresh();
   }
   function insert(block: PartialBodyBlock) {
@@ -206,10 +235,19 @@ function initialize(root: HTMLElement) {
   function insertMedia(block: PartialBodyBlock, point: InsertionPoint) {
     const anchor = editor.getBlock(point.id);
     if (!anchor) throw new Error("The insertion block was removed. Choose Add image or Add video again at the new position.");
+    if (point.replaceAsset) {
+      const previousId = anchor.type === "image" ? anchor.props.assetId : anchor.type === "video" ? anchor.props.videoId : undefined;
+      if (anchor.type !== block.type || previousId !== point.replaceAsset) {
+        throw new Error("This block changed. Select it again before replacing the media.");
+      }
+      if (anchor.type === "image" || anchor.type === "video") {
+        block = { ...block, props: { ...block.props, caption: anchor.props.caption } } as PartialBodyBlock;
+      }
+    }
     // A slash-only paragraph becomes the media block; never leave its empty query block behind.
     const replace = point.replaceEmpty && (anchor.type === "paragraph" || anchor.type === "heading")
       && !anchor.content.length && !anchor.children.length;
-    const inserted = replace
+    const inserted = replace || point.replaceAsset
       ? editor.replaceBlocks([anchor.id], [{ ...block, id: anchor.id }]).insertedBlocks[0]!
       : editor.insertBlocks([block], anchor.id, "after")[0]!;
     refresh();
@@ -325,18 +363,19 @@ function initialize(root: HTMLElement) {
       ready = true; saved = JSON.stringify(payload());
       installCommands();
       editor.onChange(() => refresh()); editor.onSelectionChange(() => updateSelection());
-      for (const block of post.blocks) if (block.type === "video") videos.track(block.videoId);
+      videos.draftSaved(new Set(post.blocks.flatMap(block => block.type === "video" ? [block.videoId] : [])));
       for (const job of videos.recovered) {
         if (!editor.document.some((block) => block.type === "video" && block.props.videoId === job.id)) {
           insert({ type: "video", props: { videoId: job.id } });
         }
       }
       lastMessage = videos.recovered.length ? "Recovered video upload. Save draft to keep it." : "";
-      get("post-writing").hidden = false; refresh();
+      get("post-writing").hidden = false; refresh(); loadingDraft = false;
       void videos.refresh();
     } catch (error) { showStatus(message(error)); get("post-retry").hidden = false; }
   }
-  async function saveDraft(): Promise<boolean> {
+  async function saveDraft(automatic = false): Promise<boolean> {
+    if (busy || autoSaving || (automatic && saveIssue) || imageUploading || !ready) return false;
     if (!dirty()) return true;
     const value = payload();
     if (!value.title) { showStatus("Add a title before saving."); title.focus(); return false; }
@@ -344,42 +383,77 @@ function initialize(root: HTMLElement) {
     if (value.blocks.some((block) => block.type === "image" && !block.alt.trim())) {
       showStatus("Add an image description to every image before saving."); return false;
     }
-    busy = true; refresh();
+    autoSaving = automatic; busy = !automatic; refresh();
     try {
-      const result = await requestPublishing<{ revision: number }>(path, "PUT", { ...value, revision: post.revision });
-      post.revision = result.revision; post.title = value.title; post.categoryId = value.categoryId; post.blocks = value.blocks;
+      const revision = post.revision;
+      try {
+        const result = await requestPublishing<{ revision: number }>(path, "PUT", { ...value, revision });
+        if (result.revision !== revision + 1) throw new Error("Unexpected revision.");
+      } catch (error) {
+        if (error instanceof PublishingError && error.status < 500) throw error;
+        // A lost response can hide a committed write, even if the author undid
+        // the edit in the meantime. Only adopt the exact submitted revision.
+        saveIssue = "Save unconfirmed";
+        const latest = await requestPublishing<WorkPost>(path).catch(() => null);
+        if (latest?.id !== post.id || latest.revision !== revision + 1 || latest.status !== post.status ||
+            !Array.isArray(latest.blocks) || JSON.stringify(payload(latest)) !== JSON.stringify(value)) {
+          throw new Error("Save not confirmed. Keep this tab open and check the latest draft before retrying.");
+        }
+      }
+      saveIssue = undefined;
+      post.revision = revision + 1; post.title = value.title; post.categoryId = value.categoryId; post.blocks = value.blocks;
       saved = JSON.stringify(value);
-      videos.draftSaved();
+      videos.draftSaved(new Set(value.blocks.flatMap(block => block.type === "video" ? [block.videoId] : [])));
       lastMessage = post.status === "published" ? "Draft saved. Published version unchanged." : "Draft saved. Not published.";
       successMessage = true;
-      busy = false; refresh(); return true;
-    } catch (error) { busy = false; showStatus(message(error)); refresh(); return false; }
+      return !dirty();
+    } catch (error) {
+      if (error instanceof PublishingError && error.status === 409) saveIssue = "Save conflict";
+      // Suppress a retry loop for an unchanged snapshot after network/validation errors.
+      scheduledValue = JSON.stringify(value);
+      showStatus(message(error));
+      return false;
+    } finally { busy = false; autoSaving = false; refresh(); }
   }
+  installHistory(path, () => post.revision, async sourceRevision => {
+    if (busy || autoSaving || dirty() || imageUploading || videos.uploading) {
+      throw new Error("Finish uploads and save your current edits before restoring an earlier draft.");
+    }
+    busy = true; closeMedia(); refresh();
+    try {
+      const draft = await requestPublishing<WorkPost>(`${path}/restore`, "POST", { revision: post.revision, sourceRevision });
+      if (draft.id !== post.id || draft.revision !== post.revision + 1) throw new Error("Restore not confirmed. Reload to check the latest version.");
+      // A fresh editor session resets the undo stack and requests new private URLs.
+      busy = false; location.reload();
+    } catch (error) { busy = false; refresh(); throw error; }
+  });
   saveButton.addEventListener("click", () => { if (!busy && !imageUploading) void saveDraft(); });
+  async function changePublication(action: "publish" | "unpublish") {
+    const publishing = action === "publish";
+    const expectedStatus = publishing ? "published" : "draft";
+    busy = true; closeCommands(); refresh(); showStatus(publishing ? "Publishing…" : "Unpublishing…");
+    try {
+      const result = await requestPublishing<WorkPost & { mediaCleanupPending?: boolean }>(`${path}/${action}`, "POST", { revision: post.revision });
+      if (result.id !== post.id || result.revision !== post.revision + 1 || result.status !== expectedStatus) {
+        throw new Error("Publication change not confirmed. Check the latest post in another tab before retrying.");
+      }
+      post.revision = result.revision; post.status = result.status;
+      lastMessage = publishing ? "Published." : "Unpublished. Draft kept.";
+      if (result.mediaCleanupPending) lastMessage += " Older video links may still work while cleanup is pending. Check Blog posts again shortly.";
+      successMessage = !result.mediaCleanupPending;
+    } catch (error) { showStatus(message(error)); }
+    finally { busy = false; refresh(); }
+  }
   publishButton.addEventListener("click", async () => {
     if (busy || !canPublish()) return;
     const missingAlt = payload().blocks.some((block) => block.type === "image" && !block.alt.trim());
     if (missingAlt) { showStatus("Add an image description to every image before publishing."); return; }
-    if (!(await saveDraft())) return;
-    busy = true; closeCommands(); refresh(); showStatus("Publishing…");
-    try {
-      const result = await requestPublishing<{ revision: number }>(`${path}/publish`, "POST", { revision: post.revision });
-      post.revision = result.revision; post.status = "published";
-      lastMessage = "Published.";
-      successMessage = true;
-      busy = false; refresh();
-    } catch (error) { busy = false; showStatus(message(error)); refresh(); }
+    if (!(await saveDraft()) || dirty() || !canPublish()) return;
+    await changePublication("publish");
   });
   unpublishButton.addEventListener("click", async () => {
     if (busy || !window.confirm("Unpublish this post? It will disappear from the public site, but your draft and media will be kept.")) return;
-    busy = true; closeCommands(); refresh(); showStatus("Unpublishing…");
-    try {
-      const result = await requestPublishing<{ revision: number }>(`${path}/unpublish`, "POST", { revision: post.revision });
-      post.revision = result.revision; post.status = "draft";
-      lastMessage = "Unpublished. Draft kept.";
-      successMessage = true;
-      busy = false; refresh();
-    } catch (error) { busy = false; showStatus(message(error)); refresh(); }
+    await changePublication("unpublish");
   });
   title.addEventListener("input", refresh); category.addEventListener("change", refresh);
   get("post-retry").addEventListener("click", () => void load());
@@ -394,7 +468,6 @@ function initialize(root: HTMLElement) {
     const current = editor.getBlock(selectedBlockId);
     const hasContent = current?.type === "image" || current?.type === "video" || (current?.content && JSON.stringify(current.content) !== "[]");
     if (hasContent && !window.confirm("Remove this block? You can use Undo to restore it.")) return;
-    if (current?.type === "video") videos.detach(current.props.videoId);
     editor.removeBlocks([selectedBlockId]); editor.focus(); refresh();
   });
   get("media-alt").addEventListener("input", () => {
@@ -447,12 +520,51 @@ function initialize(root: HTMLElement) {
   });
   get("post-link-cancel").addEventListener("click", () => { get("post-link-form").hidden = true; editor.focus(); });
 
+  const browse = get<HTMLButtonElement>("media-browse");
+  const library = get("media-library");
+  function hideLibrary() {
+    closeLibrary?.(); closeLibrary = undefined; library.hidden = true; library.replaceChildren();
+    browse.setAttribute("aria-expanded", "false");
+  }
+  function closeMedia() {
+    mediaPanelRequest++; hideLibrary(); get("media-upload-panel").hidden = true;
+  }
+  browse.onclick = () => {
+    if (closeLibrary) { hideLibrary(); return; }
+    const request = mediaPanelRequest;
+    const point = mediaInsertion!;
+    library.hidden = false; browse.setAttribute("aria-expanded", "true");
+    closeLibrary = openLibrary(library, mediaKind, item => {
+      if (request !== mediaPanelRequest || !closeLibrary) return;
+      if (busy || imageUploading) { mediaStatus("Wait for the current save or upload to finish."); return; }
+      try {
+        if (mediaKind === "video") {
+          const inserted = insertMedia({ type: "video", props: { videoId: item.id } }, point);
+          closeMedia();
+          editor.setTextCursorPosition(inserted.id); editor.focus();
+        } else {
+          const inserted = insertMedia({ type: "image", props: { assetId: item.id, alt: item.alt || "",
+            url: `/api/admin/publishing/images/${encodeURIComponent(item.id)}` } }, point);
+          closeMedia(); editor.setTextCursorPosition(inserted.id); updateSelection(); get("media-alt").focus();
+          if (!item.alt) showStatus("Add an image description before saving.");
+        }
+      } catch (error) { mediaStatus(message(error)); }
+    });
+  };
+  get("media-replace").onclick = () => {
+    const block = mediaBlockId && editor.getBlock(mediaBlockId);
+    if (!block || (block.type !== "image" && block.type !== "video")) return;
+    void openMedia(block.type, undefined, { id: block.id, replaceEmpty: false,
+      replaceAsset: block.type === "image" ? block.props.assetId : block.props.videoId });
+  };
   async function openMedia(kind: "image" | "video", resumeId?: string, point = insertionPoint(true)) {
+    if (busy || !ready) return;
     const request = ++mediaPanelRequest;
+    hideLibrary(); browse.hidden = Boolean(resumeId); browse.disabled = false;
     closeCommands();
     mediaKind = kind; resumeVideoId = resumeId; mediaInsertion = point;
     get("media-upload-panel").hidden = false;
-    get("media-upload-heading").textContent = resumeId ? "Resume video" : kind === "image" ? "Add image" : "Add video";
+    get("media-upload-heading").textContent = resumeId ? "Resume video" : `${point.replaceAsset ? "Replace" : "Add"} ${kind}`;
     const help = get("media-upload-help");
     help.textContent = kind === "image" ? "JPEG, PNG or WebP · up to 4 MiB"
       : resumeId ? "Choose the same original file to resume." : "";
@@ -484,14 +596,15 @@ function initialize(root: HTMLElement) {
           ? ` · ${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(duration >= 60 ? duration / 60 : duration)} ${duration >= 60 ? "min" : "sec"} max` : "";
         help.textContent = `${resumeId ? "Choose the same original file. " : ""}${formats} · ${size} ${unit}${durationLimit}`;
         help.hidden = false; mediaStatus("");
-        start.disabled = false; input.disabled = false; input.focus();
+        start.disabled = false; input.disabled = false; if (library.hidden) input.focus();
       } catch (error) { if (request === mediaPanelRequest) mediaStatus(message(error)); }
     } else input.focus();
   }
   get("block-image").addEventListener("click", () => openMedia("image"));
   get("block-video").addEventListener("click", () => openMedia("video"));
-  get("media-upload-cancel").addEventListener("click", () => { mediaPanelRequest++; get("media-upload-panel").hidden = true; editor.focus(); });
+  get("media-upload-cancel").addEventListener("click", () => { closeMedia(); editor.focus(); });
   get("media-upload-start").addEventListener("click", async () => {
+    if (busy || !ready || get("media-upload-panel").hidden) return;
     const file = get<HTMLInputElement>("post-media-file").files?.[0];
     if (!file || imageUploading) { mediaStatus("Choose a file first."); return; }
     const point = mediaInsertion!;
@@ -503,13 +616,13 @@ function initialize(root: HTMLElement) {
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || !file.size || file.size > 4 * 1024 * 1024) {
         mediaStatus("Choose a JPEG, PNG, or WebP image no larger than 4 MiB."); start.disabled = false; return;
       }
-      imageUploading = true; refresh(); mediaStatus("Uploading image…");
+      hideLibrary(); imageUploading = true; refresh(); mediaStatus("Uploading image…");
       try {
         const body = new FormData(); body.set("file", file);
         const result = await requestPublishing<{ id: string; url: string }>("/images", "POST", body);
         const inserted = insertMedia({ type: "image", props: { assetId: result.id, url: result.url } }, point);
         if (request === mediaPanelRequest) {
-          get("media-upload-panel").hidden = true;
+          closeMedia();
           editor.setTextCursorPosition(inserted.id); updateSelection(); get<HTMLInputElement>("media-alt").focus();
         }
         showStatus("Add an image description before saving.");
@@ -521,15 +634,15 @@ function initialize(root: HTMLElement) {
         mediaStatus("Choose a video within the configured size limit and accepted formats shown above.");
         start.disabled = false; return;
       }
-      mediaStatus("");
+      mediaStatus(""); hideLibrary(); browse.disabled = true;
       try {
         // The manager attaches a durable video block before transferring the original bytes.
         await videos.upload(file, resumeId, {
           contentType, onAttach: (videoId) => insertMedia({ type: "video", props: { videoId } }, point),
         });
-        if (request === mediaPanelRequest) { get("media-upload-panel").hidden = true; resumeVideoId = undefined; }
+        if (request === mediaPanelRequest) { closeMedia(); resumeVideoId = undefined; }
       } catch (error) { if (request === mediaPanelRequest) mediaStatus(message(error)); else showStatus(message(error)); }
-      finally { if (request === mediaPanelRequest) start.disabled = false; refresh(); }
+      finally { if (request === mediaPanelRequest) { start.disabled = false; browse.disabled = false; } refresh(); }
     }
   });
   function clearPreview() { previewCleanups.forEach((cleanup) => cleanup()); previewCleanups = []; previewVideoUpdates.clear(); }
@@ -537,6 +650,13 @@ function initialize(root: HTMLElement) {
     const video = document.createElement("video"); video.controls = true; video.playsInline = true; video.preload = "metadata";
     video.setAttribute("aria-label", block.caption || "Post video");
     const note = document.createElement("p"); note.className = "mt-3 text-sm leading-relaxed"; note.setAttribute("role", "status");
+    const availability = document.createElement("p"); availability.className = "mt-3 text-sm leading-relaxed";
+    availability.setAttribute("role", "status");
+    function showAvailability(limited: boolean) {
+      availability.hidden = !limited;
+      availability.textContent = limited ? "Limited private preview available. Other qualities are still processing. Publishing is not available yet." : "";
+    }
+    showAvailability(videos.hasEarlyPreview(block.videoId));
     const renew = document.createElement("button"); renew.type = "button"; renew.className = "publishing-button mt-3";
     renew.textContent = "Refresh private playback"; renew.setAttribute("aria-label", `Refresh private playback${block.caption ? `: ${block.caption}` : ""}`);
     figure.append(video);
@@ -557,19 +677,21 @@ function initialize(root: HTMLElement) {
       try {
         const fresh = await requestPublishing<{ playbackUrl: string; posterUrl?: string }>(`/videos/${encodeURIComponent(block.videoId)}/preview`);
         if (disposed) return;
-        const current = editor.document.find((item) => item.type === "video" && item.props.videoId === block.videoId);
-        if (current) editor.updateBlock(current.id, { type: "video", props: { playbackUrl: fresh.playbackUrl, posterUrl: fresh.posterUrl || "" } });
+        playback.set(block.videoId, fresh);
         setSource(fresh.playbackUrl, fresh.posterUrl, true);
       } catch (error) { if (!disposed) note.textContent = `${message(error)} Check the processing status below, then try Refresh private playback again.`; }
       finally { if (!disposed) renew.disabled = false; }
     });
-    if (block.playbackUrl) setSource(block.playbackUrl, block.posterUrl);
+    const source = playback.get(block.videoId) || block;
+    if (source.playbackUrl) setSource(source.playbackUrl, source.posterUrl);
     else { player.element.hidden = true; note.textContent = "Video is uploading or processing. When it is ready, choose Refresh private playback."; }
-    previewVideoUpdates.set(block.videoId, (state) => {
+    previewVideoUpdates.add((state) => {
+      if (state.id !== block.videoId) return;
+      showAvailability(state.status === "processing" && state.previewReady === true);
       // Background processing checks never rebuild or reset an already playing preview.
       if (!hasSource && state.playbackUrl) setSource(state.playbackUrl, state.posterUrl);
     });
-    figure.append(player.element, note, renew);
+    figure.append(player.element, availability, note, renew);
     previewCleanups.push(() => { disposed = true; video.removeEventListener("playback-unavailable", unavailable); player.dispose(); });
   }
   function renderPreview() {
@@ -604,10 +726,10 @@ function initialize(root: HTMLElement) {
     preview = !preview; previewButton.setAttribute("aria-pressed", String(preview));
     previewButton.textContent = preview ? "Back to writing" : "Preview";
     get("post-writing").hidden = preview; get("post-preview").hidden = !preview;
-    get("media-upload-panel").hidden = true;
+    closeMedia();
     if (preview) renderPreview(); else { clearPreview(); editor.focus(); }
   });
-  window.addEventListener("beforeunload", (event) => { if (dirty() || busy || imageUploading || videos.uploading) event.preventDefault(); });
-  window.addEventListener("pagehide", () => { clearPreview(); destroyCommands(); videos.destroy(); editor?.unmount(); });
+  window.addEventListener("beforeunload", (event) => { if (dirty() || autoSaving || busy || imageUploading || videos.uploading) event.preventDefault(); });
+  window.addEventListener("pagehide", () => { ready = false; clearTimeout(pendingSave); closeLibrary?.(); clearPreview(); destroyCommands(); videos.destroy(); editor?.unmount(); });
   void load();
 }

@@ -491,6 +491,257 @@ test("conditional load/save errors remain visible and saving a published post st
   await expect(page.locator("#post-status")).toHaveText("Draft saved. Published version unchanged.");
 });
 
+test("autosave serializes private writes and retains edits made during a slow save", async ({ page }) => {
+  const draft = await openEditor(page);
+  const writes: { title: string; revision: number }[] = [];
+  let resume!: () => void;
+  const gate = new Promise<void>(resolve => { resume = resolve; });
+  await page.route(`**/api/admin/publishing/posts/${id}`, async route => {
+    const data = route.request().postDataJSON();
+    writes.push({ title: data.title, revision: data.revision });
+    if (writes.length === 1) await gate;
+    Object.assign(draft, data, { revision: draft.revision + 1 });
+    return route.fulfill({ json: draft });
+  });
+  const title = page.getByLabel("Title", { exact: true });
+  await title.fill("First edit");
+  await expect(page.locator("#post-state")).toContainText("Saving draft");
+  await title.fill("Second edit");
+  await expect(page.locator("#post-publish")).toBeDisabled();
+  resume();
+  await expect(page.locator("#post-state")).toHaveText("Draft · Saved", { timeout: 8000 });
+  expect(writes).toEqual([{ title: "First edit", revision: 0 }, { title: "Second edit", revision: 1 }]);
+  await expect(title).toHaveValue("Second edit");
+});
+
+test("an undo during a committed autosave with a lost response is saved against the verified revision", async ({ page }) => {
+  const draft = await openEditor(page);
+  const writes: number[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**/api/admin/publishing/posts/${id}`, async route => {
+    if (route.request().method() === "PUT") {
+      const input = route.request().postDataJSON();
+      writes.push(input.revision);
+      Object.assign(draft, input, { revision: draft.revision + 1 });
+      if (writes.length === 1) { await gate; return route.abort("failed"); }
+    }
+    return route.fulfill({ json: draft });
+  });
+  const title = page.locator("#post-title");
+  await title.fill("Temporary edit");
+  await expect.poll(() => writes.length).toBe(1);
+  await title.fill("A working draft");
+  release();
+  await expect.poll(() => draft.revision, { timeout: 8000 }).toBe(2);
+  await expect(page.locator("#post-state")).toHaveText("Draft · Saved");
+  expect(writes).toEqual([0, 1]);
+  expect(draft.title).toBe("A working draft");
+});
+
+test("unconfirmed saves keep the editor dirty, pause autosave and block publication", async ({ page }) => {
+  await openEditor(page);
+  let writes = 0;
+  await page.route(`**/api/admin/publishing/posts/${id}`, route => {
+    if (route.request().method() === "PUT") writes++;
+    return route.abort("failed");
+  });
+  await page.locator("#post-title").fill("Unconfirmed edit");
+  await page.locator("#post-save").click();
+  await expect(page.locator("#post-state")).toContainText("Save unconfirmed");
+  await page.locator("#post-title").fill("A working draft");
+  await expect(page.locator("#post-publish")).toBeDisabled();
+  await expect(page.locator("#post-save")).toBeEnabled();
+  expect(writes).toBe(1);
+});
+
+test("library replacement changes only the selected image, preserves its caption and supports undo", async ({ page }, info) => {
+  const original = { type: "image" as const, assetId: "00000000-0000-4000-8000-000000000001", alt: "First still", caption: "Opening scene" };
+  const second = { ...original, caption: "Closing scene" };
+  const replacement = "00000000-0000-4000-8000-000000000002";
+  const draft = await openEditor(page, [original, second]);
+  await page.route("**/api/admin/publishing/images/*", route => route.fulfill({ status: 404 }));
+  await page.route("**/api/admin/publishing/media?*", route => {
+    expect(new URL(route.request().url()).searchParams.get("kind")).toBe("image");
+    return route.fulfill({ json: { items: [{
+      id: replacement, kind: "image", label: "Second still", alt: "New description", visibility: { published: true },
+      usedIn: [{ title: "Another project", visibility: "published", revision: 4 }], usageCount: 1,
+    }], limit: 12, nextOffset: null } });
+  });
+  await page.locator("#post-body figure").last().click();
+  await page.locator("#media-replace").click();
+  await page.locator("#media-browse").click();
+  await expect(page.locator("#media-library")).toContainText("Another project — Published, revision 4");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator("#media-library")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.locator("#media-upload-panel").screenshot({ path: info.outputPath(`library-${width}.png`) });
+  }
+  await page.getByRole("button", { name: "Choose image: Second still" }).click();
+  await expect(page.locator("#media-caption")).toHaveValue(second.caption);
+  await expect(page.locator("#media-alt")).toHaveValue("New description");
+  await page.locator("#block-undo").click();
+  await expect(page.locator("#post-body figure").last()).toHaveAttribute("aria-label", "First still");
+  await page.locator("#block-redo").click();
+  await page.locator("#post-save").click();
+  await expect(page.locator("#post-state")).toContainText("Saved");
+  expect(draft.blocks).toEqual([original, { ...second, assetId: replacement, alt: "New description" }]);
+});
+
+test("a removed video placement cannot be revived by a late upload reservation", async ({ page }) => {
+  await openEditor(page, [{ type: "paragraph", text: "Anchor" }, { type: "paragraph", text: "Keep" }]);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/admin/publishing/video-policy", route => route.fulfill({ json: { maxBytes: 100, contentTypes: ["video/mp4"] } }));
+  await page.route("**/api/admin/publishing/videos", async route => {
+    await gate;
+    return route.fulfill({ json: { id: "late-film" } });
+  });
+  await page.route("**/api/admin/publishing/videos/late-film", route => route.fulfill({ json: { id: "late-film", status: "uploading" } }));
+  await page.getByText("Anchor", { exact: true }).click();
+  await page.locator("#block-video").click();
+  await expect(page.locator("#post-media-file")).toBeEnabled();
+  await page.locator("#post-media-file").setInputFiles({ name: "late.mp4", mimeType: "video/mp4", buffer: Buffer.from("film") });
+  await page.locator("#media-upload-start").click();
+  await expect(page.locator("#video-job-list")).toContainText("Starting upload");
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#block-remove").click();
+  release();
+  await expect(page.locator("#video-job-list")).toContainText("insertion block was removed");
+  await page.locator("#post-save").click();
+  await expect(page.locator("#post-state")).toHaveText("Draft · Saved");
+  await page.reload();
+  await expect(page.locator("#post-body")).toContainText("Keep");
+  await expect(page.locator('#post-body [data-content-type="video"]')).toHaveCount(0);
+});
+
+test("reusing a film checks readiness again after undo and ignores the old placement's pending response", async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let reads = 0;
+  await page.route("**/api/admin/publishing/video-policy", route => route.fulfill({ json: { maxBytes: 100, contentTypes: ["video/mp4"] } }));
+  await page.route("**/api/admin/publishing/media?*", route => route.fulfill({ json: { items: [{
+    id: "library-film", kind: "video", label: "Behind the scenes", visibility: { draft: true }, usedIn: [], usageCount: 0,
+  }], limit: 12, nextOffset: null } }));
+  await page.route("**/api/admin/publishing/videos/library-film", async route => {
+    if (++reads === 1) {
+      await gate;
+      return route.fulfill({ json: { id: "library-film", status: "failed" } });
+    }
+    return route.fulfill({ json: { id: "library-film", status: "ready" } });
+  });
+  await page.route("**/api/admin/publishing/videos/library-film/preview", route => route.fulfill({
+    json: { playbackUrl: "/private.m3u8?signature=fixture", posterUrl: "/private.jpg?signature=fixture" },
+  }));
+  await page.route("**/private.jpg?*", route => route.fulfill({ status: 204 }));
+  const draft = await openEditor(page);
+  await page.locator("#block-video").click();
+  await page.locator("#media-browse").click();
+  await page.getByRole("button", { name: "Choose video: Behind the scenes" }).click();
+  await expect.poll(() => reads).toBe(1);
+  await expect(page.locator("#post-publish")).toBeDisabled();
+  await page.locator("#block-undo").click();
+  await expect(page.locator("#video-jobs")).toBeHidden();
+  await page.locator("#block-redo").click();
+  await expect(page.locator("#video-job-list")).toContainText("Playback ready");
+  const old = page.waitForResponse(response => response.url().endsWith("/videos/library-film"));
+  release(); await old;
+  await expect(page.locator("#post-publish")).toBeEnabled();
+  await page.locator("#post-save").click();
+  await expect(page.locator("#post-state")).toHaveText("Draft · Saved");
+  expect(draft.blocks).toEqual([{ type: "video", videoId: "library-film" }]);
+  expect(await page.evaluate(id => localStorage.getItem(`anya:publishing:videos:${id}`), id)).toBe("[]");
+});
+
+test("two placements share film readiness but renew and replace independently before explicit publication", async ({ page }) => {
+  const first = { type: "video" as const, videoId: "original", caption: "Opening" };
+  const second = { ...first, caption: "Closing" };
+  const publications: number[] = [];
+  let previews = 0;
+  await page.addInitScript(() => { HTMLMediaElement.prototype.canPlayType = () => "probably"; });
+  await page.route("**/api/admin/publishing/video-policy", route => route.fulfill({ json: { maxBytes: 100, contentTypes: ["video/mp4"] } }));
+  await page.route("**/api/admin/publishing/media?*", route => route.fulfill({ json: { items: [{
+    id: "replacement", kind: "video", label: "Other film", visibility: { draft: true }, usedIn: [], usageCount: 0,
+  }], limit: 12, nextOffset: null } }));
+  await page.route("**/api/admin/publishing/videos/*", route => route.fulfill({ json: {
+    id: route.request().url().split("/").at(-1), status: "ready",
+  } }));
+  await page.route("**/api/admin/publishing/videos/*/preview", route => route.fulfill({ json: {
+    playbackUrl: `/test-video-preview?renewal=${++previews}`,
+  } }));
+  await page.route("**/test-video-preview?*", route => route.fulfill({ status: 204 }));
+  await page.route(`**/posts/${id}/publish`, route => {
+    const { revision } = route.request().postDataJSON();
+    publications.push(revision);
+    return route.fulfill({ json: { id, revision: revision + 1, status: "published", mediaCleanupPending: true } });
+  });
+  const draft = await openEditor(page, [first, second]);
+  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("100% · Playback ready");
+  await page.locator("#post-preview-toggle").click();
+  const players = page.locator("#post-preview video");
+  await expect(players.first()).toHaveAttribute("src", /renewal=1$/);
+  await expect(players.last()).toHaveAttribute("src", /renewal=1$/);
+  await page.getByRole("button", { name: "Refresh private playback: Closing" }).click();
+  await expect(players.last()).toHaveAttribute("src", /renewal=2$/);
+  await expect(players.first()).toHaveAttribute("src", /renewal=1$/);
+  await page.locator("#post-preview-toggle").click();
+  await page.locator("#post-body figure").last().click();
+  await page.locator("#media-replace").click();
+  await page.locator("#media-browse").click();
+  await page.getByRole("button", { name: "Choose video: Other film" }).click();
+  await expect(page.locator("#video-job-list [data-progress]")).toHaveCount(2);
+  await page.locator("#post-save").click();
+  await expect(page.locator("#post-state")).toHaveText("Draft · Saved");
+  expect(draft.blocks).toEqual([first, { ...second, videoId: "replacement" }]);
+  expect(publications).toEqual([]);
+  await page.locator("#post-publish").click();
+  await expect(page.locator("#post-state")).toHaveText("Published · Saved");
+  await expect(page.locator("#post-status")).toContainText("Older video links may still work");
+  expect(publications).toEqual([draft.revision]);
+});
+
+test("history restores a saved version privately and leaves publish explicit", async ({ page }) => {
+  const draft = await openEditor(page);
+  await page.getByLabel("Title", { exact: true }).fill("Later title");
+  await page.locator("#post-save").click();
+  await expect(page.locator("#post-state")).toHaveText("Draft · Saved");
+  await page.route(`**/posts/${id}/history?before=1`, route => route.fulfill({ json: {
+    versions: [{ revision: 0, title: "A working draft", savedAt: "2026-12-12T00:00:00Z" }], nextBefore: null,
+  } }));
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**/posts/${id}/restore`, async route => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({ revision: 1, sourceRevision: 0 });
+    await gate;
+    draft.title = "A working draft"; draft.revision = 2;
+    return route.fulfill({ json: draft });
+  });
+  await page.locator("#block-image").click();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Restore revision 0" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#media-upload-panel")).toBeHidden();
+  await expect(page.locator("#block-image")).toBeDisabled();
+  release();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("A working draft");
+  await expect(page.locator("#post-state")).toHaveText("Draft · Saved");
+  expect(draft.revision).toBe(2);
+});
+
+test("media browsing and revision operations are unavailable outside Anya's editor session", async ({ request }) => {
+  const api = "/api/admin/publishing";
+  for (const url of [`${api}/media?kind=image`, `${api}/posts/${id}/history`]) {
+    expect((await request.get(url)).status()).toBe(401);
+  }
+  const url = `${api}/posts/${id}/restore`;
+  const data = { revision: 2, sourceRevision: 0 };
+  expect((await request.post(url, { data, headers: { Origin: "http://127.0.0.1:4322" } })).status()).toBe(401);
+  expect((await request.post(url, { data, headers: { Origin: "https://other.example" } })).status()).toBe(403);
+});
+
 test.describe("touch block commands", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   test("touch selection keeps the query selection and cancellation creates no extra block", async ({ page }) => {

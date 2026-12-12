@@ -21,17 +21,50 @@ to render the bundled homepage.
   use arrow keys and Enter, or tap a choice. Escape closes the menu and leaves
   unchosen text literal. Chosen commands remove the query; media stays anchored
   to the chosen block while uploading, even if the caret moves.
+- **Saving:** valid private drafts autosave after 2.5 seconds without a content
+  change. **Save draft** saves immediately. Add a title, category and image
+  descriptions first. Editing can continue during autosave. The next save uses
+  the confirmed revision; the editor never silently adopts another tab's work.
+  If a response is lost it checks the exact next revision and content. For
+  **Save conflict** or **Save unconfirmed**, keep this tab open, preserve your
+  edits and compare the latest saved draft in a second tab. Automatic retries
+  and publication pause; manual saves still check the original revision.
+- **History:** after saving and finishing transfers, choose an earlier revision
+  to restore as a new private draft. The editor reloads with fresh previews.
+  Earlier saved versions and the public snapshot remain intact. See
+  [draft history](./draft-history.md) for retention and removed categories.
+- **Reusing media:** select **Add image** or **Add video**, then **Choose from
+  library**. To change a placement, select its block and **Replace in this
+  block**. Check the new image description; the placement keeps its caption.
+  Undo restores that placement. Other uses, older drafts and originals are
+  retained. The [library](./media-library.md) shows saved uses; selecting a
+  film checks its current processing state. A transfer started on a different
+  device has no local resume or cancel controls.
 - **Publish / Update published post** commits a snapshot. A post has one stable
   `/work/<slug>` address regardless of title or category changes. Unpublishing
   removes it from the index and that address, while keeping the draft.
+  If older video links are awaiting [cleanup](./video-retirement.md), check
+  **Blog posts** again in a few minutes. This notice covers the whole site.
+  A video used by another published post remains public.
 - **Films:** reselect the same original to resume an interrupted upload. The post
-  can be edited and saved while processing. Its video blocks must be ready to
-  play before publication. If a long private preview expires, use **Refresh
+  can be edited and saved while processing. When the service explicitly reports
+  `previewReady: true`, **Preview** can play a limited private rendition before
+  other qualities/poster are ready. This does **not** enable publication: every
+  film must finish processing (`ready` or `published`) first. Older services
+  without the marker keep the existing ready-only behavior.
+  If a long private preview expires, use **Refresh
   private playback** to continue from the same position without reloading the draft.
   The picker displays the service's formats, size and optional duration limit.
   Known MIME aliases and generic/empty browser types for supported extensions
   resolve against that policy; the original file identity and fingerprint remain
   unchanged for recovery. Duration metadata in the browser is not a prerequisite.
+
+Early preview URLs and expiry are temporary browser state, never draft payloads
+or upload recovery records. Polling reports progress/readiness but does not replace
+an active player's source—even when full processing completes. Reopening Preview
+can use the full rendition; explicit **Refresh private playback** renews the
+source while retaining the same video, time, pause/play intent and audio settings.
+The early preview may be a variant HLS playlist with no poster.
 
 ## Case studies
 
@@ -101,11 +134,13 @@ never has to load the entire file into memory. The editor reads the current
 limit from the authenticated film service when its upload picker opens.
 
 The browser transfer code is vendored so this site can build from a standalone
-checkout. When adopting an SDK change, copy `video/client/upload.ts` into
-`src/lib/shared-video/upload.ts`, compare the files and rerun browser tests:
+checkout. When adopting an SDK change, copy the reviewed browser files together
+into `src/lib/shared-video/`, compare the files and rerun browser tests:
 
 ```sh
-cmp ../dextery-infrastructure/video/client/upload.ts src/lib/shared-video/upload.ts
+for file in upload.ts player.ts player.css; do
+  cmp "../dextery-infrastructure/video/client/$file" "src/lib/shared-video/$file" || exit 1
+done
 ```
 
 The recovery row shows byte-based transfer progress (including confirmed parts
@@ -115,10 +150,13 @@ Old services without telemetry still show “Processing video”. Both published
 films and signed editor previews use the [shared player's below-video controls](./film-player.md).
 
 Each published post revision uses its own film references. Replacing or
-unpublishing a post retires only that revision's references. If the film service
-is unavailable during release, reconciliation retries on the blog list or via a
-same-origin, authenticated `POST /api/admin/publishing/reconcile`. Check for
-pending release work after an outage; do not delete originals to withdraw a post.
+unpublishing a post retires only that revision's references. Reconciliation uses
+durable, bounded batches with backoff, both on the blog list and via the existing
+same-origin, editor-authenticated `POST /api/admin/publishing/reconcile`.
+An optional, separately authenticated scheduler can continue without editor visits;
+see the [film retirement runbook](./video-retirement.md) for its additive migration,
+disabled-by-default endpoint and approval gates. Check for pending release work
+after an outage; do not delete originals to withdraw a post.
 
 ## Local and rollout checks
 
@@ -193,8 +231,14 @@ guard and service role in a rolled-back transaction; category data was preserved
 
 For an approved rollout:
 
-1. Back up and verify the Anya database, apply only the work-publishing migration
-   after the existing CMS migration, and check editor/outsider/anonymous access.
+1. Check the migration ledger. The original Work/category migrations and the
+   separate case-study migration `202612120001` belong to the existing base
+   release; do not replay them. This media candidate adds `202612120002` film
+   retirement, `202612120003` private history and `202612120004` media library,
+   in that order. The media schema is independent of `0001`, which is unchanged
+   here. Apply only missing migrations with approval before an app release.
+   Verify the schema cache and editor/outsider/anonymous boundaries. Roll the app
+   back first if necessary; keep history, originals and outstanding retirements.
 2. Provision the project-scoped video integration using the infrastructure
    runbook. Configure multipart CORS for the actual site origin. Keep the video
    service's private bucket off the public Worker.
