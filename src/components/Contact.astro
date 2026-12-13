@@ -15,74 +15,78 @@ const { hasResume } = Astro.props;
 </section>
 
 <style>
-  /* The same 23% radius and soft edge as the opening print. */
   #contact :global(.ink) {
     position: absolute;
     z-index: -1;
     pointer-events: none;
     user-select: none;
     color: transparent;
-    padding-block: .4em;
-    mask-image: radial-gradient(circle 23vmin at var(--x) var(--y), black, #000d 25%, #0003 75%, transparent);
   }
 </style>
 
 <script>
+  import { InkWake } from "../scripts/ink-wake";
+
   const contact = document.querySelector<HTMLElement>("#contact")!;
   const paragraph = contact.querySelector("p")!;
   const motion = matchMedia("(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)");
   // A decorative text-only layer keeps links, selection and focus on the original.
   const ink = paragraph.cloneNode(false) as HTMLParagraphElement;
   ink.classList.add("ink");
-  ink.textContent = paragraph.textContent;
+  const letters: HTMLSpanElement[] = [];
+  for (const char of paragraph.textContent) {
+    if (/\s/.test(char)) {
+      ink.append(char);
+    } else {
+      const letter = document.createElement("span");
+      letter.textContent = char;
+      letters.push(letter);
+      ink.append(letter);
+    }
+  }
   ink.setAttribute("aria-hidden", "true");
   ink.inert = true;
   ink.hidden = true;
   contact.append(ink);
 
-  let previous: PointerEvent | undefined;
-  let dx = 0, dy = 0, frame = 0, lastPaint = 0;
+  const wake = new InkWake();
+  let frame = 0;
 
   function registerInk(now: number) {
-    const distance = Math.hypot(dx, dy);
-    if (distance < .08 || !previous) {
+    const sample = wake.frame(now, .23 * Math.min(innerWidth, innerHeight));
+    if (!sample) {
       ink.hidden = true;
       frame = 0;
       return;
     }
     ink.hidden = false;
-    const rect = ink.getBoundingClientRect();
-    ink.style.setProperty("--x", `${previous.clientX - rect.left}px`);
-    ink.style.setProperty("--y", `${previous.clientY - rect.top}px`);
-    const scale = Math.min(1, 4 / distance);
-    const x = dx * scale, y = dy * scale;
-    ink.style.textShadow = `${x}px ${y}px #ff578e, ${-x}px ${-y}px #9612bd`;
-    const decay = Math.exp(-(now - lastPaint) / 85);
-    lastPaint = now;
-    dx = x * decay;
-    dy = y * decay;
+    const rects = letters.map(letter => letter.getBoundingClientRect());
+    letters.forEach((letter, i) => {
+      const rect = rects[i]!;
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+      const pink = sample(x, y), violet = sample(x, y, true);
+      const strength = Math.min(1, 3 * Math.hypot(pink.x, pink.y, violet.x, violet.y));
+      letter.style.textShadow = strength < .03 ? "" :
+        `${6 * pink.x}px ${6 * pink.y}px rgb(255 87 142 / ${strength}), ` +
+        `${-6 * violet.x}px ${-6 * violet.y}px rgb(150 18 189 / ${strength})`;
+    });
     frame = requestAnimationFrame(registerInk);
   }
 
   contact.addEventListener("pointermove", event => {
-    if (!motion.matches || event.pointerType === "touch" || event.buttons) return;
-    if (previous) {
-      dx += (event.clientX - previous.clientX) * .1;
-      dy += (event.clientY - previous.clientY) * .1;
-      if (!frame) {
-        lastPaint = performance.now();
-        frame = requestAnimationFrame(registerInk);
-      }
-    }
-    previous = event;
+    if (!motion.matches || event.pointerType === "touch" || event.buttons) return wake.leave();
+    wake.move(event.clientX, event.clientY, event.timeStamp);
+    if (!frame) frame = requestAnimationFrame(registerInk);
   }, { passive: true });
 
   function resetInk() {
     cancelAnimationFrame(frame);
-    dx = dy = frame = 0;
-    previous = undefined;
+    frame = 0;
+    wake.reset();
     ink.hidden = true;
   }
-  contact.addEventListener("pointerleave", resetInk);
+  contact.addEventListener("pointerleave", () => wake.leave());
+  window.addEventListener("blur", resetInk);
+  document.addEventListener("visibilitychange", resetInk);
   motion.addEventListener("change", resetInk);
 </script>
