@@ -15,7 +15,9 @@ can still start playback manually.
 For the three published films with black opening frames, `film-presentation.server.ts`
 selects an inline still and a playback start by upload ID. Both the case study
 and project page skip the black opening, including on preview loops. Aqualung
-also uses a centred 1920 × 816 crop inline. Fullscreen fits the entire source.
+also uses a centred 1920 × 816 crop inline. Love, Birds keeps its original poster
+and start time, with an offset 1920 × 1008 inline crop until the credits at
+3:34 (frame 5 at 24 fps). Fullscreen fits the entire source.
 These presentation edits leave the original streams, published metadata and
 player timebase intact. Replacement uploads use the new film’s own defaults.
 

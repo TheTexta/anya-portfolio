@@ -12,6 +12,8 @@ let document = structuredClone(seeded);
 let revision = 0;
 let failPublish = false;
 let failWorkIndex = false;
+let hasResume = false;
+let publishedAssets: string[] = [];
 let withdrawn: string[] = [];
 let sharedMembership: boolean | null = false;
 let sharedChecks = 0;
@@ -67,6 +69,8 @@ createServer(async (request, response) => {
   }
   if (url.pathname === "/__reset") {
     document = structuredClone(seeded); revision = 0; failPublish = false; failWorkIndex = false;
+    hasResume = false;
+    publishedAssets = [];
     withdrawn = [];
     sharedMembership = false; sharedChecks = 0;
     sample.title = "Screen test";
@@ -76,6 +80,8 @@ createServer(async (request, response) => {
     if (body.bumpRevision) revision++;
     if (typeof body.failPublish === "boolean") failPublish = body.failPublish;
     if (typeof body.failWorkIndex === "boolean") failWorkIndex = body.failWorkIndex;
+    if (typeof body.hasResume === "boolean") hasResume = body.hasResume;
+    if (Array.isArray(body.publishedAssets)) publishedAssets = body.publishedAssets;
     if (Array.isArray(body.withdrawn)) withdrawn = body.withdrawn;
     if (typeof body.publishedTitle === "string") sample.title = body.publishedTitle;
     if (body.sharedMembership === null || typeof body.sharedMembership === "boolean") sharedMembership = body.sharedMembership;
@@ -95,11 +101,16 @@ createServer(async (request, response) => {
     return sharedMembership === null ? send(503, { error: "Synthetic unavailable membership" }) : send(200, sharedMembership);
   }
   if (url.pathname === "/rest/v1/anya_portfolio_content") return send(200, { document, revision, updated_at: new Date().toISOString() });
+  if (url.pathname === "/rest/v1/anya_portfolio_assets" && request.method === "GET") {
+    if (authorization !== "Bearer local-test-service") return send(403, {});
+    const ids = url.searchParams.get("id")?.slice(4, -1).split(",") ?? [];
+    return send(200, publishedAssets.filter(id => ids.includes(id)).map(id => ({id, status:"published"})));
+  }
   if (url.pathname === "/rest/v1/anya_work_categories") {
     const id = url.searchParams.get("id");
     return send(200, id ? DEFAULT_CATEGORIES.find((category) => `eq.${category.id}` === id) : DEFAULT_CATEGORIES);
   }
-  if (url.pathname === "/rest/v1/rpc/anya_work_has_resume") return send(200, false);
+  if (url.pathname === "/rest/v1/rpc/anya_work_has_resume") return send(200, hasResume);
   if (url.pathname === "/rest/v1/rpc/anya_work_get_categories") return send(200, {categories:DEFAULT_CATEGORIES, revision:0});
   if (["/rest/v1/rpc/anya_work_claim_video_retirements", "/rest/v1/rpc/anya_work_video_retirement_pending"].includes(url.pathname)) {
     if (authorization !== "Bearer local-test-service") return send(403, { error: "Fixture service access required" });

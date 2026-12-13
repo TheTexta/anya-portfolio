@@ -4,7 +4,7 @@ import { history, undo, redo, closeHistory } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import { baseKeymap } from "prosemirror-commands";
 import { fromEditorDocument, paragraphSchema, toEditorDocument } from "../lib/cms/editor";
-import { parseDocument, type PortfolioLink, type PortfolioRecord } from "../lib/cms/content";
+import { MAX_CONTACT_STILLS, parseDocument, type PortfolioLink, type PortfolioRecord } from "../lib/cms/content";
 
 interface InitialData {
   record: PortfolioRecord;
@@ -33,6 +33,10 @@ function initialize() {
   const imageChoice = get<HTMLSelectElement>("link-image");
   const imageUpload = get<HTMLInputElement>("image-upload");
   const uploadStatus = get("upload-status");
+  const stillInput = get<HTMLInputElement>("stills-input");
+  const stillStatus = get("stills-status");
+  let publishedStills = data.record.document.contactStills ?? [];
+  let stills = [...publishedStills];
   let revision = data.record.revision;
   let saved = "";
   let activeId: string | undefined;
@@ -77,6 +81,7 @@ function initialize() {
       label: slot.querySelector("input")!.value,
       slug: slot.querySelector("select")!.value || null,
     })) : data.record.document.caseStudies;
+    doc.contactStills = stills;
     return doc;
   }
   saved = JSON.stringify(currentDocument());
@@ -170,6 +175,7 @@ function initialize() {
     get<HTMLButtonElement>("redo").disabled = busy || uploading || !redo(view.state);
     fields.disabled = busy || uploading;
     if (studyFields) studyFields.disabled = busy;
+    get<HTMLFieldSetElement>("stills-fields").disabled = busy || uploading;
     imageUpload.disabled = busy || uploading || !data.canUpload;
     let valid = true;
     let validation = "";
@@ -260,11 +266,94 @@ function initialize() {
     updateLink(details, "image");
     refresh(true);
   });
+  function validImage(file: File) {
+    return ["image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size > 0 && file.size <= 5 * 1024 * 1024;
+  }
+
+  async function uploadImage(file: File) {
+    const started = await requestJson<{ id: string; url: string }>("/api/admin/uploads", { type: file.type, size: file.size });
+    const uploaded = await fetch(started.url, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+    if (!uploaded.ok) throw new Error("Image transfer failed. Check your connection and upload again.");
+    const finished = await requestJson<{ id: string }>(`/api/admin/uploads/${started.id}`, {});
+    data.uploaded[finished.id] = `/api/admin/uploads/${finished.id}`;
+    return finished.id;
+  }
+
+  function renderStills(message = "") {
+    const changed = JSON.stringify(stills) !== JSON.stringify(publishedStills);
+    get("stills-count").textContent = stills.length
+      ? `${stills.length} of ${MAX_CONTACT_STILLS} custom stills` : "Using frames from published films.";
+    get("stills-clear").hidden = !stills.length;
+    get("stills-reset").hidden = !changed;
+    stillInput.disabled = !data.canUpload || stills.length >= MAX_CONTACT_STILLS;
+    stillStatus.textContent = message || (changed ? "Unpublished changes." : "");
+    const list = get("stills-list");
+    list.replaceChildren(...stills.map((id, i) => {
+      const item = document.createElement("li");
+      const image = new Image();
+      image.alt = "";
+      image.className = "aspect-video w-full object-cover";
+      image.src = data.uploaded[id]!;
+      const removeStill = document.createElement("button");
+      removeStill.type = "button";
+      removeStill.className = "cms-link min-h-11 text-sm";
+      removeStill.textContent = "Remove";
+      removeStill.setAttribute("aria-label", `Remove contact still ${i + 1}`);
+      removeStill.addEventListener("click", () => {
+        stills.splice(i, 1);
+        renderStills();
+        refresh();
+        (list.children[Math.min(i, stills.length - 1)]?.querySelector("button") ?? stillInput).focus();
+      });
+      item.append(image, removeStill);
+      return item;
+    }));
+  }
+  get("stills-clear").addEventListener("click", () => {
+    stills = [];
+    renderStills();
+    refresh();
+  });
+  get("stills-reset").addEventListener("click", () => {
+    stills = [...publishedStills];
+    renderStills();
+    refresh();
+  });
+  stillInput.addEventListener("change", async () => {
+    const files = Array.from(stillInput.files ?? []);
+    stillInput.value = "";
+    if (!files.length || busy || uploading) return;
+    if (files.length + stills.length > MAX_CONTACT_STILLS) {
+      stillStatus.textContent = `Choose up to ${MAX_CONTACT_STILLS - stills.length} more images.`;
+      return;
+    }
+    if (!files.every(validImage)) {
+      stillStatus.textContent = "Choose JPEG, PNG or WebP files up to 5 MiB each. No files were uploaded.";
+      return;
+    }
+    uploading = true;
+    refresh();
+    let message = "";
+    for (const [i, file] of files.entries()) {
+      stillStatus.textContent = `Uploading and checking still ${i + 1} of ${files.length}…`;
+      try {
+        stills.push(await uploadImage(file));
+      } catch (error) {
+        message = `Stopped at ${file.name}. ${(error as Error).message} Earlier stills are kept.`;
+        break;
+      }
+    }
+    uploading = false;
+    renderStills(message);
+    refresh();
+  });
+  renderStills();
+
   imageUpload.addEventListener("change", async () => {
     const file = imageUpload.files?.[0];
     const id = activeId;
     if (!file || !id) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024 || !file.size) {
+    if (!validImage(file)) {
       uploadStatus.textContent = "Choose a JPEG, PNG, or WebP image no larger than 5 MB.";
       imageUpload.value = "";
       return;
@@ -274,15 +363,11 @@ function initialize() {
     refresh();
     uploadStatus.textContent = "Uploading and checking image…";
     try {
-      const started = await requestJson<{ id: string; url: string }>("/api/admin/uploads", { type: file.type, size: file.size });
-      const uploaded = await fetch(started.url, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
-      if (!uploaded.ok) throw new Error("Image transfer failed. Check your connection and upload again.");
-      const finished = await requestJson<{ id: string }>(`/api/admin/uploads/${started.id}`, {});
+      const imageId = await uploadImage(file);
       const link = currentDocument().links.find((link) => link.id === id)!;
-      data.uploaded[finished.id] = `/api/admin/uploads/${finished.id}`;
       // Existing alt text is retained when replacing an image; a new image requires it.
       uploading = false;
-      updateLink({ ...link, image: { kind: "upload", id: finished.id } }, "image-upload");
+      updateLink({ ...link, image: { kind: "upload", id: imageId } }, "image-upload");
       refresh(true);
       uploadStatus.textContent = "Image ready. Check its description, then publish to make it public.";
     } catch (error) {
@@ -311,6 +396,8 @@ function initialize() {
     try {
       const result = await requestJson<{ revision: number }>("/api/admin/content", { document, revision });
       revision = result.revision;
+      publishedStills = [...stills];
+      renderStills();
       saved = JSON.stringify(currentDocument());
       lastMessage = "Published. Your portfolio is up to date.";
       busy = false;

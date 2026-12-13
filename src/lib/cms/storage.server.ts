@@ -93,8 +93,7 @@ export async function promoteImages(service: SupabaseClient, document: Portfolio
   if (error || data?.length !== ids.length || data.some((asset) => asset.status === "pending")) {
     throw new HttpError(400, "Wait for every image to finish uploading before publishing.");
   }
-  for (const asset of data) {
-    if (asset.status === "published") continue;
+  async function promote(asset: { id: string; sha256: string }) {
     const bytes = await readObject(client, staging, `ready/${asset.id}.webp`, MAX_UPLOAD_BYTES);
     if (createHash("sha256").update(bytes).digest("hex") !== asset.sha256) throw new HttpError(503, "An image could not be verified. Upload it again.");
     await client.send(new PutObjectCommand({
@@ -105,5 +104,10 @@ export async function promoteImages(service: SupabaseClient, document: Portfolio
     if (createHash("sha256").update(verification).digest("hex") !== asset.sha256) throw new HttpError(503, "The published image could not be verified. Try again.");
     const { error: updateError } = await service.from("anya_portfolio_assets").update({ status: "published" }).eq("id", asset.id);
     if (updateError) throw new HttpError(503, "Image publication could not be confirmed. Try again.");
+  }
+  // Bound memory and parallel R2 reads for multi-image contact sets.
+  const ready = data.filter(asset => asset.status === "ready");
+  for (let i = 0; i < ready.length; i += 4) {
+    await Promise.all(ready.slice(i, i + 4).map(promote));
   }
 }

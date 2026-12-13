@@ -17,12 +17,14 @@ export interface CaseStudySlot {
 }
 
 export const caseStudyLabels = ["Media Communications", "Production", "Audience Strategy"] as const;
+export const MAX_CONTACT_STILLS = 40;
 
 export interface PortfolioDocument {
   version: 1;
   segments: { text: string; linkId?: string }[];
   links: PortfolioLink[];
   caseStudies?: CaseStudySlot[];
+  contactStills?: string[];
 }
 
 export interface PortfolioRecord {
@@ -141,11 +143,20 @@ export function parseDocument(value: unknown): PortfolioDocument {
   if (links.some((link) => !used.has(link.id))) throw new ContentError("Remove unused link details before publishing.");
   const document: PortfolioDocument = { version: 1, segments, links };
   if (doc.caseStudies !== undefined) document.caseStudies = parseCaseStudies(doc.caseStudies);
+  if (doc.contactStills !== undefined) {
+    const ids = doc.contactStills;
+    if (!Array.isArray(ids) || ids.length > MAX_CONTACT_STILLS ||
+        ids.some(id => typeof id !== "string" || !UUID.test(id)) || new Set(ids).size !== ids.length) {
+      throw new ContentError(`Choose up to ${MAX_CONTACT_STILLS} different uploaded contact stills.`);
+    }
+    document.contactStills = [...ids];
+  }
   return document;
 }
 
 export function uploadedImageIds(document: PortfolioDocument): string[] {
-  return [...new Set(document.links.flatMap((link) => link.image?.kind === "upload" ? [link.image.id] : []))];
+  const previews = document.links.flatMap(link => link.image?.kind === "upload" ? [link.image.id] : []);
+  return [...new Set([...previews, ...(document.contactStills ?? [])])];
 }
 
 export function serializedForHtml(value: unknown): string {

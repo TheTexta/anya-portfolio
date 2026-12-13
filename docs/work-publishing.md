@@ -3,15 +3,15 @@
 The homepage biography continues to use the original [paragraph CMS](./admin-cms.md).
 The additional publishing features are gated by `ANYA_PUBLISHING_ENABLED=true`
 and `CMS_ENABLED=true`. With work publishing off, the index contains the three
-initial categories, no posts, and the `Resume` link explains that a PDF hasn't
-been published. Nothing needs production credentials
-to render the bundled homepage.
+initial categories and no posts. The homepage omits the résumé phrase until a
+published PDF is confirmed. Direct visits to `/resume` still explain when no PDF
+has been published. Nothing needs production credentials to render the bundled homepage.
 
 ## Editing
 
 - **Homepage:** edit the biography and its inline previews. Add, rename or reorder
   categories; when removing a category with posts, choose their new category.
-  Review the selected PDF before choosing **Publish résumé**. The homepage `Resume`
+  Review the selected PDF before choosing **Publish résumé**. The homepage `résumé`
   link at `/resume` then downloads the file from `/api/publishing/resume`. PDFs and post images can be up
   to 4 MiB; the video picker shows the film service's separate size and format limits.
 - **Blog posts:** create a draft, select a category, then write in ordered
@@ -71,12 +71,14 @@ The early preview may be a variant HLS playlist with no poster.
 Select up to three projects in **Homepage → Case studies**, label their categories and
 choose **Publish changes**. The homepage document stores only the ordered labels
 and stable project slugs in `caseStudies`. The public page reads published
-snapshots for those slugs. The excerpt fits the available space below the title
-and ends with an ellipsis only when truncated. **Read more** sits on a separate
-row at bottom right and opens `/work/<slug>`. The first
-available image or video poster supplies the preview. All selected studies appear
-in order. The desktop Projects button shows the category label of the study
-at the centre of the reading area. Desktop previews play muted while in view unless
+snapshots for those slugs. The first visible selection leads with an excerpt;
+up to two more appear as supporting stories. Each title and preview links to
+`/work/<slug>`. The first available image or video poster supplies the preview.
+Hovering or focusing another story moves the muted preview to that story.
+The index below lists all published projects by their actual categories, even
+when no projects are featured. The stacked variants (A, C, D) retain **Read more**
+links and show the current study’s label in the desktop Projects button.
+Desktop previews play muted while in view unless
 reduced motion is enabled. Previews load as they approach the viewport and keep
 their playback position when scrolled away. Each preview has its own bottom-left
 pause control; a manual pause persists on returning.

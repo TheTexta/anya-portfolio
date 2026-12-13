@@ -125,7 +125,7 @@ test("D remaps every pigment and pearl to indigo using one mask-independent refl
   expect(brightest, "exercise a strong glint, not only unlit pigment").toBeGreaterThan(128);
 });
 
-test("a narrow reflection crosses only the letters and leaves the original ink behind", async ({page}) => {
+test("a pearly reflection crosses only the letters and leaves the original ink behind", async ({page}) => {
   const frame = {...still, width:600, height:108};
   const initial = await render(page, fragment, frame, [0, 255]);
   const pixels = (image: string) => sharp(Buffer.from(image, "base64")).greyscale().raw().toBuffer();

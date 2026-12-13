@@ -24,6 +24,7 @@ test("isolated Postgres: publication, RLS, site membership, assets, and stale-wr
     `);
     const migration = await readFile(new URL("../supabase/migrations/202611090001_anya_portfolio_cms.sql", import.meta.url), "utf8");
     await db.exec(migration);
+    await db.exec(await readFile(new URL("../supabase/migrations/20261212211000_anya_contact_stills.sql", import.meta.url), "utf8"));
     const seeded = await db.query<{ document: unknown }>("select document from public.anya_portfolio_content");
     assert.deepEqual(seeded.rows[0]!.document, defaultDocument);
     await db.exec(`insert into private.anya_portfolio_editors(user_id) values ('${editor}')`);
@@ -81,9 +82,26 @@ test("isolated Postgres: publication, RLS, site membership, assets, and stale-wr
     await db.query("insert into public.anya_portfolio_assets(id, created_by, status, width, height, sha256) values ($1, $1, 'ready', 512, 512, $2)", [editor, "a".repeat(64)]);
     await db.exec(`reset role; set role authenticated; set request.jwt.claim.sub = '${editor}'`);
     await assert.rejects(db.query("select public.anya_publish_portfolio($1::jsonb, 1)", [JSON.stringify(edited)]));
+    const publishStills = (contactStills: unknown, revision = 1) => db.query(
+      "select public.anya_publish_portfolio($1::jsonb, $2)", [JSON.stringify({ ...defaultDocument, contactStills }), revision],
+    );
+    await assert.rejects(publishStills([editor]), /unpublished contact still/);
     await db.exec(`reset role; set role service_role; update public.anya_portfolio_assets set status = 'published'`);
     await db.exec(`reset role; set role authenticated; set request.jwt.claim.sub = '${editor}'`);
     await db.query("select public.anya_publish_portfolio($1::jsonb, 1)", [JSON.stringify(edited)]);
     assert.equal((await db.query<{ revision: number }>("select revision from public.anya_portfolio_content")).rows[0]!.revision, 2);
+    for (const invalid of [null, {}, [null], ["https://example.test/image"], [editor, editor], Array(41).fill(editor)]) {
+      assert.throws(() => parseDocument({ ...defaultDocument, contactStills: invalid }));
+      await assert.rejects(publishStills(invalid, 2));
+    }
+    await publishStills([editor], 2);
+    await assert.rejects(publishStills([], 2), /revision conflict/);
+    const stills = async () => (await db.query<{ ids: string[] }>(
+      "select document->'contactStills' as ids from public.anya_portfolio_content",
+    )).rows[0]!.ids;
+    await publishStills(undefined, 3);
+    assert.deepEqual(await stills(), [editor]);
+    await publishStills([], 4);
+    assert.deepEqual(await stills(), []);
   } finally { await db.close(); }
 });

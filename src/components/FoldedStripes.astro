@@ -43,8 +43,10 @@ const nameInk = { a: originalName, c: marbledName, d: discName }[variant];
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(115deg, transparent 39%, #d5beff80 46%, #fffaff 50%, #ffbedb80 54%, transparent 61%);
-    transform: translateX(calc((var(--name-sweep, 0) - .5) * 136%));
+    --sweep: var(--name-sweep, 0);
+    background: linear-gradient(115deg, transparent 24.5%, #d5beff80 41%, #fffaff 50%, #ffbedb80 59%, transparent 75.5%);
+    opacity: min(.7, var(--sweep) * 7, (1 - var(--sweep)) * 7);
+    transform: translateX(calc((var(--sweep) - .5) * 136%));
   }
 </style>
 

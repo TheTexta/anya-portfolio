@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test("the desktop index reveals a post and restores the selected title on return", async ({ page }) => {
   await page.goto("/");
-  const menu = page.getByRole("navigation", { name: "Projects" });
+  const menu = page.getByRole("navigation", { name: "Projects", exact:true });
   const trigger = menu.locator("summary");
   const category = menu.getByText("Film projects", {exact: true});
   const hero = await page.locator(".artwork").boundingBox();
@@ -30,14 +30,13 @@ test("the desktop index reveals a post and restores the selected title on return
   await page.keyboard.press("Escape");
   await expect(title).toBeHidden();
   await expect(trigger).toBeFocused();
-  await expect(page.getByRole("link", { name: "Resume", exact: true })).toHaveAttribute("href", "/resume");
 });
 
 test("the mobile work index reveals every category and returns to the selected project", async ({ page }) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto("/");
   const toggle = page.locator("#mobile-work summary");
-  const menu = page.getByRole("navigation", {name:"Projects"});
+  const menu = page.getByRole("navigation", {name:"Projects", exact:true});
   const contact = page.getByRole("link", {name:"Contact", exact:true});
   await expect(menu).toBeHidden();
   await expect(contact).toBeHidden();
@@ -60,7 +59,9 @@ test("the mobile work index reveals every category and returns to the selected p
   await expect(contact).toBeHidden();
   await toggle.click();
   await contact.click();
-  await page.getByRole("link", {name:"Resume", exact:true}).click();
+  await expect(page.locator("#contact").getByRole("paragraph")).toBeInViewport();
+  await expect(page.locator('#contact a[href="/resume"]')).toHaveCount(0);
+  await page.goto("/resume");
   await expect(page.getByText("A résumé hasn’t been published yet.", {exact:true})).toBeVisible();
 });
 
@@ -105,8 +106,8 @@ test("the mobile sheet reverses mid-flight and switches instantly with reduced m
   await expect(page.locator("#mobile-work")).not.toHaveAttribute("data-transitioning", "");
   await page.emulateMedia({reducedMotion:"reduce"});
   await toggle.click();
-  const heading = page.getByRole("heading", {name:"Film Projects"});
   const sheet = page.locator("#mobile-work .sheet");
+  const heading = sheet.getByRole("heading", {name:"Film Projects"});
   await expect(sheet).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("main")).toHaveJSProperty("inert", true);
   await expect(heading).toHaveCSS("color", "rgb(40, 10, 32)");
@@ -124,7 +125,7 @@ test("the mobile index opens and follows project links without JavaScript", asyn
   try {
     await page.goto("/");
     await page.locator("#mobile-work summary").click();
-    const menu = page.getByRole("navigation", {name:"Projects"});
+    const menu = page.getByRole("navigation", {name:"Projects", exact:true});
     await expect(menu.getByRole("heading")).toHaveCount(3);
     await menu.getByRole("link", {name:"Screen test"}).click();
     await expect(page).toHaveURL(/\/work\/screen-test$/);
@@ -151,7 +152,7 @@ test("the desktop dropdown honors reduced motion, keyboard focus and pointer exi
   await expect.poll(() => label.evaluate((summary) => summary.closest("header")!.getAnimations().length)).toBe(0);
   await label.focus();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", {name:"Screen test", exact:true})).toBeFocused();
+  await expect(page.locator("#work-index").getByRole("link", {name:"Screen test", exact:true})).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(label).toBeFocused();
   await page.keyboard.press("Enter");

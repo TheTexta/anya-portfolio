@@ -28,6 +28,16 @@ export function attachVideoPlayback(video: HTMLVideoElement, url: string, qualit
   interruptedSwitches.delete(video);
   if (interrupted?.source === source) pending = interrupted.state;
   const controller = new AbortController();
+  const cropUntil = Number(video.dataset.cropUntil);
+  if (cropUntil > 0) {
+    // Keep the player size stable when a film switches to full-frame credits.
+    const updateCrop = () => {
+      video.style.objectFit = video.currentTime >= cropUntil ? "contain" : "";
+    };
+    video.addEventListener("timeupdate", updateCrop, { signal: controller.signal });
+    video.addEventListener("seeking", updateCrop, { signal: controller.signal });
+    updateCrop();
+  }
   const start = Number(video.dataset.start) || 0;
   if (start > 0) {
     // Native HLS and automatic loops can return to the encoded black leader.

@@ -110,7 +110,7 @@ test("the 2px underline follows the open menu, returns to the name and follows k
 
 test("the category turns up inside the Projects trigger and still opens the dropdown", async ({ page }) => {
   await page.emulateMedia({reducedMotion:"no-preference"});
-  await page.goto("/");
+  await page.goto("/?variant=d");
   await page.evaluate(() => document.fonts.ready);
   const trigger = page.locator("#work-index summary");
   const name = page.locator(".site-name");
@@ -146,7 +146,7 @@ test("the category turns up inside the Projects trigger and still opens the drop
 
 test("study copy uses the space above a separate Read more row at each width", async ({page}) => {
   await page.emulateMedia({reducedMotion:"reduce"});
-  await page.goto("/");
+  await page.goto("/?variant=d");
   await page.evaluate(() => document.fonts.ready);
   const long = page.locator("#study-1 .summary");
   const short = page.locator("#study-3 .summary");
@@ -200,7 +200,7 @@ test("desktop alternates by visible study, while phones always put the still fir
   await page.emulateMedia({reducedMotion:"reduce"});
   await request.post(state, {data:{withdrawn:["screen-test"]}});
   try {
-    await page.goto("/");
+    await page.goto("/?variant=d");
     await page.evaluate(() => document.fonts.ready);
     const rows = page.locator("#case-studies article");
     const rowGap = () => rows.evaluateAll(([first, second]) =>
@@ -235,7 +235,7 @@ test("desktop alternates by visible study, while phones always put the still fir
 
 test("the desktop header follows studies in both directions without stealing focus", async ({page}) => {
   await page.setViewportSize({width:1440, height:780});
-  await page.goto("/");
+  await page.goto("/?variant=d");
   const trigger = page.locator("#work-index summary");
   const studies = page.getByRole("article");
   await expect(studies).toHaveCount(3);
@@ -270,7 +270,7 @@ test("the desktop header follows studies in both directions without stealing foc
 
 test("reduced motion switches categories immediately and preserves phone reading order", async ({ page }) => {
   await page.emulateMedia({reducedMotion: "reduce"});
-  await page.goto("/");
+  await page.goto("/?variant=d");
   const trigger = page.locator("#work-index summary");
   const panels = page.getByRole("article");
   await expect(panels).toHaveCount(3);
@@ -304,23 +304,62 @@ for (const width of [1440, 390]) {
       if (width < 1024) await page.locator("#mobile-work summary").click();
       await page.getByRole("link", {name:"Contact", exact:true}).click();
       await expect(page).toHaveURL(/\/#contact$/);
-      const contact = page.getByRole("region", {name:"Looking for work."});
-      await expect(contact.getByRole("heading")).toBeInViewport({ratio:1});
+      const contact = page.getByRole("region", {name:"Contact"});
+      await expect(contact.getByRole("paragraph")).toBeInViewport({ratio:1});
       if (width >= 1024) await expect(page.getByRole("contentinfo")).toBeInViewport({ratio:.97});
-      await expect(contact.getByRole("link", {name:"Email"})).toHaveAttribute("href", "mailto:anyakasurii@gmail.com");
+      await expect(contact).toContainText("email or connect with me on LinkedIn.");
+      await expect(contact.getByRole("link", {name:"email"})).toHaveAttribute("href", "mailto:anyakasurii@gmail.com");
       await expect(contact.getByRole("link", {name:"LinkedIn"})).toHaveAttribute("href", /linkedin\.com\/in\/anya-kasuri-/);
-      await expect(contact.getByRole("link", {name:"Resume"})).toHaveAttribute("href", "/resume");
-      await expect(page.locator('a[href="/resume"]')).toHaveCount(1);
+      await expect(contact.locator('a[href="/resume"]')).toHaveCount(0);
       await expect(page.locator("main")).toHaveJSProperty("inert", false);
       await expect(page.locator("#mobile-work")).not.toHaveAttribute("open", "");
     }
   });
 }
 
-test("case studies remain readable and link to complete projects without JavaScript", async ({ browser, baseURL }) => {
+test("publishing a résumé adds its inline link to the closing sentence without JavaScript", async ({ browser, baseURL, request }) => {
+  const state = "http://127.0.0.1:54329/__state";
+  const page = await browser.newPage({baseURL, javaScriptEnabled:false});
+  try {
+    await request.post(state, {data:{hasResume:true}});
+    await page.goto("/#contact");
+    const contact = page.getByRole("region", {name:"Contact"});
+    await expect(contact).toContainText("email, connect with me on LinkedIn or have a look at my résumé.");
+    await expect(contact.getByRole("link", {name:"résumé"})).toHaveAttribute("href", "/resume");
+    const response = await request.get("/resume", {maxRedirects:0});
+    expect(response.status()).toBe(302);
+    expect(response.headers().location).toBe("/api/publishing/resume");
+  } finally {
+    await request.post(state, {data:{hasResume:false}});
+    await page.close();
+  }
+});
+
+test("the default homepage exposes every category and its links without JavaScript", async ({ browser, baseURL }) => {
   const page = await browser.newPage({baseURL, javaScriptEnabled:false});
   try {
     await page.goto("/");
+    const archive = page.getByRole("navigation", {name:"All projects"});
+    const groups = archive.getByRole("heading");
+    await expect(groups).toHaveText(["Film projects", "Social media", "TVM Productions"]);
+    await expect(page.getByRole("heading", {name:"Selected Works"})).toHaveCSS("background-image", "none");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({width, height:900});
+      const tops = await groups.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+      expect(new Set(tops).size).toBe(width === 1440 ? 1 : 3);
+      for (const link of await archive.getByRole("link").all()) await expect(link).toBeVisible();
+    }
+    await archive.getByRole("link", {name:"Screen test"}).click();
+    await expect(page).toHaveURL(/\/work\/screen-test$/);
+  } finally {
+    await page.close();
+  }
+});
+
+test("stacked case studies remain readable and link to complete projects without JavaScript", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({baseURL, javaScriptEnabled:false});
+  try {
+    await page.goto("/?variant=d");
     await expect(page.getByRole("navigation", {name:"Case study category"})).toBeHidden();
     await expect(page.getByRole("link", {name:/Read more/})).toHaveCount(3);
     await page.getByRole("link", {name:"Read more about Screen test"}).click();

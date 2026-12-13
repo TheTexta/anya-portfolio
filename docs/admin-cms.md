@@ -62,6 +62,14 @@ remain authoritative; this does not activate shared membership enforcement.
   the top saves these choices and the biography together. Paragraph undo/redo
   only affects the paragraph. See [project publishing](./work-publishing.md#case-studies)
   for how previews follow published changes.
+- **Homepage → Contact stills** accepts up to 40 decorative JPEG, PNG or WebP
+  images, with the same 5 MiB and 24 megapixel limits as biography previews.
+  Select multiple files, review their 16:9 crops and remove individual stills
+  before choosing **Publish changes**. Uploads stop at the first failure; earlier
+  successful selections remain in the editor. **Undo still changes** restores
+  the last published set. **Use film frames** clears the selection on the next
+  publish, restoring the [bundled frames](../src/assets/SOURCES.md) from listed
+  projects. Removing a still does not delete or revoke its published image URL.
 - **Publish changes** explicitly replaces the published document. A stale tab
   cannot overwrite a newer revision. A failure leaves local edits and the prior
   published document intact. Leaving with edits invokes the browser's native
@@ -101,6 +109,15 @@ non-frameable, and use no arbitrary user-authored HTML. The public page never
 uses an administrator's session or cookies for its content read.
 
 ## Image lifecycle
+
+Contact stills use the same lifecycle as biography previews. Before rolling out
+the editor, apply `supabase/migrations/20261212211000_anya_contact_stills.sql`
+after the homepage CMS migration with owner approval. It checks that the optional
+`contactStills` array contains at most 40 distinct published asset IDs under the
+homepage revision lock. Omitted keys retain the previous set for older clients;
+`[]` explicitly clears it. Leave the trigger in place on an application rollback.
+Verify upload, preview, publication and reset with an authorised editor after
+release. No new grants, buckets or environment variables are needed.
 
 Use two **Anya-only**, private R2 buckets and credentials scoped to those buckets.
 The approved production buckets are `anya-portfolio-staging` and `anya-portfolio`.

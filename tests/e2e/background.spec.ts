@@ -15,7 +15,7 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
       const name = rect("#portfolio-name");
       const header = document.querySelector("header")!;
       return {
-        header: rect("header").top, text: rect(".biography").top, studies: rect("#case-studies").top,
+        header: rect("header").top, text: rect(".biography").top, studies: rect("#selected-works").top,
         name: {centre: name.top + name.height / 2, width: name.width},
         sweep: Number(getComputedStyle(document.querySelector("#portfolio-name")!).getPropertyValue("--name-sweep")),
         panel: rect(".print").top,
@@ -39,24 +39,24 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
     expect(start.text - moved.text).toBe(120);
     expect(start.studies - moved.studies).toBe(120);
     if (viewport.width >= 1024) {
-      const solo = await measure(Math.ceil(start.bioBottom) + 20);
-      expect(solo.bioBottom).toBeLessThan(0);
-      expect(solo.sweep).toBe(0);
-      expect(solo.name.centre).toBeCloseTo((viewport.height + 36) / 2, 1);
-      const release = Math.round(start.studies - viewport.height);
-      const halfway = await measure(release - 280);
+      const midpoint = Math.ceil(start.bioBottom);
+      const overlap = await measure(midpoint - viewport.height * 0.13);
+      expect(overlap.bioBottom).toBeGreaterThan(36);
+      expect(overlap.sweep).toBeCloseTo(0.25, 1);
+      const halfway = await measure(midpoint);
       expect(halfway.sweep).toBeCloseTo(0.5, 1);
-      const held = await measure(release - 40);
-      expect(held).toMatchObject({sweep:1, panel:0, name:solo.name});
-      // The print stays flush under the header for the entire reflection.
-      expect(solo.clip).toBe("inset(36px 16px 16px round 8px)");
-      expect(halfway.clip).toBe(solo.clip);
-      expect(held.clip).toBe(solo.clip);
+      expect(halfway.name.centre).toBeCloseTo((viewport.height + 36) / 2, 1);
+      const release = Math.round(start.studies - viewport.height);
+      expect((release - midpoint) / viewport.height).toBeCloseTo(0.30, 2);
+      const held = await measure(release - 20);
+      expect(held).toMatchObject({sweep:1, panel:0, name:halfway.name});
+      expect(halfway.clip).toBe("inset(36px 16px 16px round 8px)");
+      expect(held.clip).toBe(halfway.clip);
       const exit = await measure(release + 250);
       expect(Math.abs(exit.panel + 250)).toBeLessThanOrEqual(1);
       expect(exit.name.centre).toBeCloseTo(held.name.centre + exit.panel, 1);
       expect(exit.sweep).toBe(1);
-      expect(await measure(release - 280)).toEqual(halfway);
+      expect(await measure(midpoint)).toEqual(halfway);
     } else {
       expect(start.studies).toBe(viewport.height);
       expect((await measure(viewport.height)).clip).toBe("inset(0px 16px round 0px 0px 8px 8px)");
@@ -78,7 +78,7 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
   });
 }
 
-test("the homepage defaults to D with explicit A/C backups, even without JavaScript", async ({ browser, baseURL }) => {
+test("the homepage defaults to E with D's artwork and explicit A/C/D backups, even without JavaScript", async ({ browser, baseURL }) => {
   const context = await browser.newContext({baseURL, javaScriptEnabled: false});
   try {
     const page = await context.newPage();
@@ -105,8 +105,10 @@ test("the homepage defaults to D with explicit A/C backups, even without JavaScr
         expect(await page.locator("body").getAttribute("style")).toBe(crop);
       }
     }
-    for (const url of ["/?variant=unknown", "/?variant=b", "/"]) {
+    for (const url of ["/?variant=unknown", "/?variant=b", "/?variant=e", "/"]) {
       await page.goto(url);
+      await expect(page.locator("body")).toHaveAttribute("data-variant", "e");
+      await expect(page.getByRole("heading", {name:"Selected Works"})).toBeVisible();
       await expect(artwork).toHaveAttribute("data-fold-variant", "d");
       await expect(artwork).not.toHaveAttribute("data-comparison", "");
       expect(await artwork.evaluate(canvas => getComputedStyle(canvas.previousElementSibling!).backgroundImage)).toContain("marbled-disc.");
@@ -150,7 +152,7 @@ for (const variant of ["a", "c", "d"]) {
   test(`${variant.toUpperCase()} ${variant === "a" ? "keeps its fixed fold on reload" : "generates a new marbling on reload"} and stays stable through menu and viewport changes`, async ({ page }) => {
     await page.setViewportSize({width: 390, height: 844});
     await page.emulateMedia({reducedMotion: "reduce"});
-    // Exercise root/default D as well as the explicitly selected backups.
+    // Exercise the default edition's D print as well as the explicit backups.
     await page.goto(variant === "d" ? "/" : `/?variant=${variant}`);
     test.skip(!await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2"))), "requires WebGL");
     const canvas = page.locator("#folded-stripes");

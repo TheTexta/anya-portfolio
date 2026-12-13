@@ -19,16 +19,6 @@ typography:
     fontFamily: '"Inter Variable", sans-serif'
     fontSize: "1.5625rem"
     fontWeight: 700
-  contact:
-    fontFamily: '"Gilda Display", serif'
-    fontSize: "6rem"
-    fontWeight: 400
-    lineHeight: 1
-  contact-sm:
-    fontFamily: '"Gilda Display", serif'
-    fontSize: "3rem"
-    fontWeight: 400
-    lineHeight: 1
   introduction:
     fontFamily: '"Source Serif 4 Variable", serif'
     fontStyle: normal
@@ -85,23 +75,23 @@ The homepage pairs a white biography with Anya's name set into the marbled artwo
 
 ## Colors
 
-The homepage defaults to the pearlescent marbling (D), also available at `/?variant=d`. Unknown variant values, including the retired `/?variant=b`, resolve to D. B's shader and fallback assets have been removed. `/?variant=a` remains a fixed backup of the original folded-stripe print; its composition and poster crop do not vary on reload.
+The homepage defaults to E, with the same pearlescent introduction as `/?variant=d`. Unknown variant values, including the retired `/?variant=b`, resolve to E. B's shader and fallback assets have been removed. `/?variant=a` remains a fixed backup of the original folded-stripe print; its composition and poster crop do not vary on reload.
 
 `/?variant=c` generates a fresh marbling on each load. The two main ink pulls vary in position, width, curl direction and strength. Some sheets develop a third curl where the streams meet; others leave a broad pool. Scarlet, violet and rose retain feathered edges and fine stationary grain. The name uses a palette negative of the same pools.
 
 `/?variant=d` keeps C’s paper ink and grain. Only the palest parts of a curl catch a brief pearly glint when they line up with the light. A faint colour fringe and fine concentric tracks are confined to that highlight. The name remaps the same pigment weights, including the scarlet lip, to its palette negative. Both share the paper’s reflection field: no separate glyph angle or brightness test shifts the glint at a letter edge. The pearly highlight stop maps to the existing deep indigo inside letters, retaining contrast at the brightest glint. Reduced motion holds the reflection still.
 
-On D, text has no shadow, including the menu and résumé link.
+Type is shadow-free at rest. Only the closing paragraph briefly splits into pink and violet impressions during pointer movement.
 
 The biography, links and focus outlines are white. The shader computes pink, scarlet and violet stripes on a warped sheet, using the print as a visual reference. The inks drift independently and fade into a red midtone where the fold compresses. Inside the name the same ink proportions map to a palette negative (pink → violet, scarlet → pink, violet → scarlet), preserving fine transitions. A translucent violet stripe crosses the letters. Only the exposed artwork reacts to the pointer. Reduced motion and browsers without WebGL show stills rendered from the same shader.
 
 ## Typography
 
-Source Serif 4 at weight 400 uses its optical-size axis for the justified biography (64/64 desktop, 36/36 mobile) and case descriptions (20/20). The desktop artwork uses the supplied Gilda Display SVG for both the live ink mask and the fallback. The contact heading uses self-hosted Gilda Display at 48–96px. Inter Bold sets the desktop header at 24/24px, the mobile name at 25/36px, the centred footer credit at 12px and case titles at 40px. The Projects menu uses Inter Medium 16px headings and 14px details.
+Source Serif 4 at weight 400 uses its optical-size axis for the justified biography and closing paragraph (64/64 desktop, 36/36 mobile) and case descriptions (20/20). The desktop artwork uses the supplied Gilda Display SVG for both the live ink mask and the fallback. Inter Bold sets the desktop header at 24/24px, the mobile name at 25/36px, the centred footer credit at 12px and case titles at 40px. The Projects menu uses Inter Medium 16px headings and 14px details.
 
 ## Layout
 
-The homepage opens with the print filling the viewport behind the sticky navigation and centred biography. The biography scrolls immediately. On desktop, the print stays in place and pulls back into 16px side and bottom gutters. Its top edge stays flush with the 36px header once the paper has covered the navigation. After the last line clears, the centred Anya Kasuri wordmark appears alone for 8% of a viewport of scrolling. Over the next 40%, a pearly CD glint sweeps left to right inside the lettering, using D’s split colours and concentric tracks. The original inverted marbling returns directly behind it. After another 8% the panel scrolls away. The marbling continues to curl and drift throughout the hold and exit. Scrolling up reverses the sequence. Phones scroll the print away with the biography, without the wordmark stage.
+The homepage opens with the print filling the viewport behind the sticky navigation and centred biography. The biography scrolls immediately. On desktop, the print stays in place and pulls back into 16px side and bottom gutters. Its top edge stays flush with the 36px header once the paper has covered the navigation. As the biography scrolls out, a broad, soft CD reflection sweeps left to right inside the Anya Kasuri wordmark, using D’s split colours and concentric tracks. The sweep spans 52% of a viewport and reaches the centre as the last line clears. The original inverted marbling returns directly behind it. After another 4% the panel scrolls away. The marbling continues to curl and drift throughout the hold and exit. Scrolling up reverses the sequence. Phones scroll the print away with the biography, without the wordmark stage.
 
 The shared header has no bottom stroke. Over the homepage print, native lettering and the 2px underline sample the same palette-negative image under translucent white ink. The lettering, underline and menu bars turn dark at the edge of the white paper as the print recedes. The Projects dropdown’s bottom rule follows the moving edge from the first visible frame, including on reversal. The wipe continues through the header on close, stopping at the current scroll edge. On mobile the close icon travels with the sheet, revealing the menu bars and name underneath.
 
@@ -109,13 +99,17 @@ Reduced motion and no JavaScript use the framed composition from the start. At 1
 
 Desktop navigation has 6px above and below the 24px line. The 2px ink underline rests under Anya Kasuri at y=29px on desktop and y=44px on mobile. It leaves 2px of clear space around intersecting descenders, including the “y” in Anya and the “j” in Projects, on both paper and marbling. Desktop labels stay fixed on hover and keyboard focus. The underline moves horizontally, 2px below the baseline, staying under Projects as the pointer travels into the menu. Desktop Projects opens a full-width white dropdown on hover, click or keyboard activation. The dropdown has 2px top and bottom rules, 32px padding and three columns with 28px gaps. Titles are indented 16px and underlined on hover and keyboard focus. The mobile menu opens a white full-screen sheet with plum type, underlined titles, the supplied close icon and `Contact` at bottom left. Closing reverses the wipe; reduced motion switches immediately. Returning restores the selected title.
 
-As a study crosses the centre of the viewport below the desktop header, the Projects label turns upward into that study’s CMS category. The 360ms turn repeats between studies and restores Projects outside the section. The button still opens the project index. Only the lettering turns; the header stays in place and the underline tracks the new width with a Motion spring (stiffness 490, damping 39). Reduced motion switches the label immediately. Without JavaScript it reads Projects.
+In the stacked variants, as a study crosses the centre of the viewport below the desktop header, the Projects label turns upward into that study’s CMS category. The 360ms turn repeats between studies and restores Projects outside the section. The button still opens the project index. Only the lettering turns; the header stays in place and the underline tracks the new width with a Motion spring (stiffness 490, damping 39). Reduced motion switches the label immediately. Without JavaScript it reads Projects.
 
-Selected Works stacks padding-free rows in editorial order. The wrapper shares the artwork’s 16px side gutters at every width, with 32px gaps and 16px above and below on desktop. Phones use 48px gaps, 16px above and 32px below. The header category switches at the midpoint of each desktop gap.
+The default edition (`/` or `/?variant=e`) sets Selected Works in solid ink on white. Gilda Display carries the heading, Source Serif 4 the linked headlines and lead excerpt, and Inter the CMS category labels. One lead story sits beside two supporting stories on desktop, above them on tablets, and above compact thumbnail rows on phones. The desktop Projects label stays fixed; hovering or focusing another story transfers the muted preview, with stills on small screens and under reduced motion. The full project index is always open beneath the stories, in three columns separated by fine rules. Below 42rem the category groups stack.
+
+In A, C and D, Selected Works stacks padding-free rows in editorial order. The wrapper shares the artwork’s 16px side gutters at every width, with 32px gaps and 16px above and below on desktop. Phones use 48px gaps, 16px above and 32px below. The header category switches at the midpoint of each desktop gap.
 
 On desktop, media alternates right, left, right by visible position. Titles align to the outer edge of the copy column and start level with the media. Copy spans four columns, media eight, with a 16px gutter. Each preview follows the picture’s aspect ratio. Aqualung’s letterboxed 16:9 encode displays its centred 2.35:1 picture. On phones the still comes first, with 32px between the still and title. Justified 20/20 Source Serif 4 fills the space below the title on desktop and runs up to twelve lines on phones. Long text ends with an ellipsis above a separate bottom-right Read more row in 16/20 medium Inter. The artwork and film previews share the 8px `Radius/Media` corner radius.
 
-Both Contact links scroll smoothly to `/#contact` below the sticky header. Reduced motion goes there immediately. The closing white section centres “Looking for work.” above Email, LinkedIn and Resume. Inter links gain a 2px underline on hover and keyboard focus; touch screens show the underline at rest. The desktop-only footer centres the cap-trimmed credit on white without a rule.
+Both Contact links scroll smoothly to `/#contact` below the sticky header. Reduced motion goes there immediately. The closing white section centres a black paragraph matching the biography’s width, justified type and dotted inline links. Email and LinkedIn are always present; the résumé phrase appears only for a published PDF. Keyboard focus outlines each link. The desktop-only footer centres the cap-trimmed credit on white without a rule.
+
+Moving a fine pointer across Contact leaves a shuffled trail of up to ten tilted stills. The CMS set replaces the bundled film frames when published. The stills fade under the paragraph and drift away within 1.1 seconds. Pink and violet print shadows follow the direction of movement, fading to zero at 23% of the shorter viewport dimension from the pointer. The letters settle back to black when the pointer stops. Touch, reduced motion and forced colours keep the static paragraph.
 
 On first entering the viewport after the first study, the desktop title types in within 170ms and the description’s words gather and settle in four overlapping groups. Desktop films preload just before entering view and play muted immediately inside the stationary rounded mask, with no entrance animation. Scrolling away pauses the film in place; returning resumes it unless the visitor paused it manually. Each has a 48px play/pause control at bottom left, with its 24px glyph centred 24px from each edge. Reduced motion uses stills instead of autoplay.
 

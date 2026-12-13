@@ -147,10 +147,10 @@ test("case study slots share the homepage revision and follow published projects
   await expect(studies).toHaveCount(2);
   await expect(studies.first()).toContainText("Read the credits.");
   await studies.first().evaluate(el => el.scrollIntoView());
-  await expect(page.locator("#work-index summary")).toHaveText("Film");
+  await expect(studies.first().getByText("Film", {exact:true})).toBeVisible();
   await state({publishedTitle:"Revised film"});
   await page.reload();
-  await page.getByRole("link", {name:"Read more about Revised film"}).click();
+  await studies.first().getByRole("link", {name:"Revised film"}).click();
   await expect(page).toHaveURL(/\/work\/screen-test$/);
   await expect(page.getByRole("heading", {level:1})).toHaveText("Revised film");
 
@@ -158,15 +158,16 @@ test("case study slots share the homepage revision and follow published projects
   await page.goto("/");
   await expect(studies).toHaveCount(1);
   await studies.first().evaluate(el => el.scrollIntoView());
-  await expect(page.locator("#work-index summary")).toHaveText("Audience Strategy");
+  await expect(studies.first().getByText("Audience Strategy")).toBeVisible();
   await page.goto("/admin");
   await expect(first.locator("option:checked")).toHaveText("Unpublished: screen-test");
   await state({withdrawn:["screen-test", "audience-stories"]});
   await page.goto("/");
-  await expect(page.locator("#case-studies")).toHaveCount(0);
+  await expect(page.locator("#selected-works")).toHaveCount(0);
+  await expect(page.getByRole("navigation", {name:"All projects"}).getByRole("link")).toHaveText(["Campus broadcast"]);
   await state({withdrawn:[]});
   await page.reload();
-  await expect(studies.first()).toHaveAccessibleName("Film");
+  await expect(studies.first().getByText("Film", {exact:true})).toBeVisible();
   await request.post(`${backend}/__reset`, {data:{}});
 });
 
@@ -207,6 +208,44 @@ test("upload UI validates type, retains failed replacements, and requires image 
   await input.setInputFiles({ name: "replacement.png", mimeType: "image/png", buffer: pixel });
   await expect(page.locator("#upload-status")).toContainText("transfer failed");
   await expect(page.locator("#selected-image")).toHaveAttribute("src", `/api/admin/uploads/${id}`);
+});
+
+test("contact stills stay private until publication, survive reload, and can be cleared", async ({ page, request }) => {
+  await signIn(page);
+  const ids = ["00000000-0000-4000-8000-000000000011", "00000000-0000-4000-8000-000000000012"];
+  let next = 0;
+  await page.route("**/api/admin/uploads", route => route.fulfill({json:{
+    id: ids[next++], url: "https://uploads.example.test/fixture",
+  }}));
+  await page.route("https://uploads.example.test/fixture", route => route.fulfill({status:200, headers:{"Access-Control-Allow-Origin":origin}}));
+  await page.route("**/api/admin/uploads/*", route => route.request().method() === "GET"
+    ? route.fulfill({contentType:"image/png", body:pixel})
+    : route.fulfill({json:{id:route.request().url().split("/").pop()}}));
+  const input = page.getByLabel("Upload contact stills");
+  const publish = page.getByRole("button", {name:"Publish changes"});
+  await input.setInputFiles({name:"unsafe.svg", mimeType:"image/svg+xml", buffer:Buffer.from("<svg/>")});
+  await expect(page.locator("#stills-status")).toContainText("No files were uploaded");
+  await input.setInputFiles(ids.map(id => ({name:`${id}.png`, mimeType:"image/png", buffer:pixel})));
+  await expect(page.locator("#stills-list img")).toHaveCount(2);
+  await page.getByRole("button", {name:"Remove contact still 1"}).click();
+  await expect(page.locator("#stills-list img")).toHaveAttribute("src", `/api/admin/uploads/${ids[1]}`);
+  await publish.click();
+  await expect(page.locator("#editor-status")).toContainText("Wait for every image");
+  expect(await (await request.get("/")).text()).not.toContain(ids[1]);
+  await request.post(`${backend}/__state`, {data:{publishedAssets:ids}});
+  await publish.click();
+  await expect(page.locator("#editor-status")).toContainText("Published.");
+  await page.reload();
+  const src = `https://images.example.test/anya/previews/${ids[1]}.webp`;
+  await expect(page.locator("#stills-list img")).toHaveAttribute("src", src);
+  expect(await (await request.get("/")).text()).toContain(src);
+  await page.getByRole("button", {name:"Use film frames"}).click();
+  await page.getByRole("button", {name:"Undo still changes"}).click();
+  await expect(publish).toBeDisabled();
+  await page.getByRole("button", {name:"Use film frames"}).click();
+  await publish.click();
+  await expect(page.locator("#editor-status")).toContainText("Published.");
+  expect(await (await request.get("/")).text()).not.toContain(src);
 });
 
 test("unlink and undo work; editor is usable at desktop and phone widths", async ({ page }) => {

@@ -62,10 +62,10 @@ export function initIntroduction() {
     const textTop = Math.max(headerHeight + 32, (viewport + headerHeight - bio.offsetHeight) / 2);
     let top = headerHeight;
     if (desktop.matches) {
-      // Leave a short stretch of plain marbled lettering on either side of the glint.
-      sweepStart = textTop + bio.offsetHeight + viewport * 0.08;
-      sweepDistance = viewport * 0.40;
-      bottom = sweepStart + sweepDistance + viewport * 0.08;
+      // Centre the glint as the last line of the biography scrolls out.
+      sweepDistance = viewport * 0.52;
+      sweepStart = textTop + bio.offsetHeight - sweepDistance / 2;
+      bottom = sweepStart + sweepDistance + viewport * 0.04;
       intro.style.setProperty("--hold", `${bottom}px`);
       distance = viewport * 0.55;
       inkShift = -viewport * 0.02;

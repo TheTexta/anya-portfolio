@@ -55,8 +55,9 @@ function runs(text: string, links: { start: number; end: number; href: string }[
             if (block.type === "image") return <figure><img src={block.url} alt={block.alt} loading="lazy" class="max-h-[85dvh] max-w-full object-contain" />{block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}</figure>;
             if (block.type === "video" && block.playbackUrl) {
               const film = filmPresentation.get(block.videoId);
-              return <figure class:list={{ cropped: film?.crop }} style={{ "--crop": film?.crop }}>
-                <video controls autoplay muted playsinline src={film ? `${block.playbackUrl}#t=${film.start}` : block.playbackUrl}
+              return <figure class:list={{ cropped: film?.crop }} style={{ "--crop": film?.crop, "--crop-position": film?.position }}>
+                <video controls autoplay muted playsinline src={film?.start ? `${block.playbackUrl}#t=${film.start}` : block.playbackUrl}
+                  data-crop-until={film?.cropUntil}
                   poster={film?.poster ?? block.posterUrl} data-stream={block.playbackUrl} data-start={film?.start}
                   aria-label={block.caption || post.title} class="aspect-video max-h-[85dvh] w-full bg-black object-contain"></video>
                 <p hidden data-playback-error role="status" class="mt-2 text-sm">This browser could not play the film. <a href={block.playbackUrl} class="underline">Open the video stream</a>.</p>
@@ -95,7 +96,8 @@ function runs(text: string, links: { start: number; end: number; href: string }[
   .cropped video {
     aspect-ratio: var(--crop);
     object-fit: cover;
+    object-position: var(--crop-position, center);
   }
   .cropped :global([data-fullscreen="true"]) video,
-  .cropped video:fullscreen { object-fit: contain; }
+  .cropped video:fullscreen { object-fit: contain; object-position: center; }
 </style>

@@ -7,8 +7,9 @@ import menuClose from "../assets/menu-close.svg?url";
 interface Props extends WorkIndex {
   unavailable: boolean;
   currentSlug?: string;
+  contactHref: string;
 }
-const { categories, unavailable, currentSlug } = Astro.props;
+const { categories, unavailable, currentSlug, contactHref } = Astro.props;
 ---
 <details id="mobile-work" class="relative z-40 size-16 lg:hidden">
   <summary aria-controls="mobile-projects" class="work-toggle relative z-10 grid size-12 cursor-pointer place-items-center focus-visible:outline-offset-2">
@@ -21,7 +22,7 @@ const { categories, unavailable, currentSlug } = Astro.props;
       {unavailable && <p>The project index is temporarily unavailable.</p>}
       <WorkCategories categories={categories} mobile currentSlug={currentSlug} />
     </nav>
-    <a href="/#contact" class="absolute px-3 font-medium underline-offset-2 hover:underline focus-visible:outline-offset-2">Contact</a>
+    <a href={contactHref} class="absolute px-3 font-medium underline-offset-2 hover:underline focus-visible:outline-offset-2">Contact</a>
   </div>
 </details>
 <nav id="work-index" aria-label="Projects" class="-ml-4 hidden w-fit lg:col-span-5 lg:block">
@@ -173,7 +174,7 @@ const { categories, unavailable, currentSlug } = Astro.props;
     toggle.focus({ preventScroll: true });
   });
   // Release the scroll lock and inert content before native fragment navigation.
-  sheet.querySelector('a[href="/#contact"]')!.addEventListener("click", () => show(false, true));
+  sheet.querySelector('a[href$="#contact"]')!.addEventListener("click", () => show(false, true));
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !expanded) return;
     show(false);

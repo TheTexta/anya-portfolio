@@ -8,16 +8,22 @@ import FoldedStripes from "../components/FoldedStripes.astro";
 import PortfolioParagraph from "../components/PortfolioParagraph.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import CaseStudies from "../components/CaseStudies.astro";
+import WorksEdition from "../components/WorksEdition.astro";
 import Contact from "../components/Contact.astro";
 import { loadPortfolio } from "../lib/cms/backend.server";
-import { loadCaseStudies, loadWorkIndex } from "../lib/publishing/public.server";
+import { hasPublishedResume, loadCaseStudies, loadWorkIndex } from "../lib/publishing/public.server";
 
 // Always render published content on request; an enabled CMS never silently falls
 // back to obsolete source copy if the database is unavailable.
 let portfolio;
 let index;
+let hasResume;
 try {
-  [portfolio, index] = await Promise.all([loadPortfolio(), loadWorkIndex().catch(() => null)]);
+  [portfolio, index, hasResume] = await Promise.all([
+    loadPortfolio(),
+    loadWorkIndex().catch(() => null),
+    hasPublishedResume().catch(() => false),
+  ]);
 } catch {
   return new Response("The portfolio is temporarily unavailable. Please try again shortly.", {
     status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
@@ -26,7 +32,8 @@ try {
 Astro.response.headers.set("Cache-Control", "no-store");
 const studies = await loadCaseStudies(portfolio.document.caseStudies, index).catch(() => []);
 const requested = Astro.url.searchParams.get("variant");
-const variant = requested === "a" || requested === "c" ? requested : "d";
+const variant = requested === "a" || requested === "c" || requested === "d" ? requested : "e";
+const edition = variant === "e";
 ---
 
 <!doctype html>
@@ -44,18 +51,20 @@ const variant = requested === "a" || requested === "c" ? requested : "d";
     <title>Anya Kasuri</title>
   </head>
   <body data-variant={variant} class="bg-white font-sans text-ink antialiased selection:bg-ink selection:text-white">
-    <SiteHeader index={index} />
+    <SiteHeader index={index} contactHref={requested === "e" ? "#contact" : "/#contact"} />
     <main class="px-4 text-black">
       <div class="intro-track pt-4">
         <div class="introduction relative isolate flex items-start justify-center text-white lg:items-center">
           <div class="print absolute inset-0 -z-10 overflow-hidden rounded-media bg-[#280a20]">
-            <FoldedStripes variant={variant} comparison={variant === "a"} />
+            <FoldedStripes variant={edition ? "d" : variant} comparison={variant === "a"} />
           </div>
           <PortfolioParagraph document={portfolio.document} index={index} />
         </div>
       </div>
-      {studies.length > 0 && <CaseStudies studies={studies} />}
-      <Contact />
+      {edition
+        ? <WorksEdition studies={studies} index={index} />
+        : studies.length > 0 && <CaseStudies studies={studies} />}
+      <Contact hasResume={hasResume} index={index} stills={portfolio.document.contactStills} />
     </main>
     <footer class="hidden h-(--footer-height) items-center justify-center bg-white px-4 text-center text-xs font-bold lg:flex">
       <a href="https://dextery.dev/" class="flex h-full items-center underline-offset-2 hover:underline"><span>designed by: dexter.dev</span></a>

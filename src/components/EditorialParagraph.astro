@@ -1,0 +1,27 @@
+---
+interface Props { class?: string }
+---
+<p class:list={["w-5/6 font-editorial text-justify leading-none wrap-anywhere", Astro.props.class]}><slot /></p>
+
+<style>
+  p {
+    font-size: clamp(1.75rem, 9.23vw, 2.25rem);
+  }
+  p :global(a) {
+    text-decoration: underline dotted;
+    text-decoration-thickness: max(2px, 0.04em);
+    text-underline-offset: 0.08em;
+    text-decoration-skip-ink: none;
+  }
+  p :global(a:focus-visible) {
+    outline: 1px solid currentColor;
+    outline-offset: .25rem;
+  }
+  @media (width >= 64rem) {
+    p {
+      width: calc((100% + 1rem) * 5 / 6 - 1rem);
+      font-size: clamp(2.75rem, 4.445vw, 4rem);
+      text-box: trim-both cap alphabetic;
+    }
+  }
+</style>

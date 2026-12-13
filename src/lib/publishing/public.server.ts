@@ -2,15 +2,20 @@ import { HttpError } from "../cms/http.server";
 import { caseStudyLabels, type CaseStudySlot, type PortfolioLink } from "../cms/content";
 import { defaultDocument } from "../cms/default-content";
 import { cmsEnabled } from "../cms/config.server";
-import { devPublishedWorksEnabled, publishedWorksEnabled } from "./config.server";
+import { devPublishedWorksEnabled, publishedWorksEnabled, publishingEnabled } from "./config.server";
 import { DEFAULT_CATEGORIES, parseBlocks, type WorkBlock } from "./content";
-import { databaseError, publicClient } from "./database.server";
+import { databaseError, publicClient, rpc } from "./database.server";
 import { deliveryUrl } from "./video.server";
 
 export type WorkIndex = {
   categories: { id: string; name: string; posts: { slug: string; title: string }[] }[];
 };
 export type PublishedPost = { slug: string; title: string; categoryId: string; categoryName: string; blocks: WorkBlock[] };
+
+export async function hasPublishedResume(): Promise<boolean> {
+  if (!publishingEnabled()) return false;
+  return await rpc<boolean>(publicClient(), "anya_work_has_resume") === true;
+}
 
 // Only the original three destinations follow their category. An editor's
 // explicit choice stays on that project even as newer work is published.

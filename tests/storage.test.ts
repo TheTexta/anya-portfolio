@@ -83,6 +83,13 @@ test("signed uploads target staging; finalization and publication verify normali
     assert.equal(f.assets[0]!.status, "published");
     assert.deepEqual(f.objects.get(`published-test/previews/${started.id}.webp`), ready);
     assert.equal(f.assets[0]!.sha256, createHash("sha256").update(ready).digest("hex"));
+    const still = await startUpload(f.service, "test-user", { type: "image/png", size: original.length });
+    f.objects.set(`private-test/incoming/${still.id}`, original);
+    await finishUpload(f.service, "test-user", still.id);
+    doc.contactStills = [started.id, still.id];
+    await promoteImages(f.service, doc);
+    assert.equal(f.assets[1]!.status, "published");
+    assert.deepEqual(f.objects.get(`published-test/previews/${still.id}.webp`), ready);
   } finally { mock.restoreAll(); }
 });
 

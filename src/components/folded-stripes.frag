@@ -39,10 +39,12 @@ vec3 compositeName(vec3 ink, vec3 negative, float grooves) {
     // Pin the sweep to the lettering, even as the marbling drifts behind it.
     vec2 uv = (vScreenUv - uHeadingRect.xy) / uHeadingRect.zw;
     float across = uv.x + 0.085 * (uv.y - 0.5);
-    float d = (across - mix(-0.18, 1.18, uNameSweep)) / 0.075;
-    vec3 sheen = discSpectrum(d) * (0.74 + 0.10 * grooves);
-    float glint = 0.36 * exp(-12.0 * d*d);
-    negative = mix(negative, PEARL, min(sheen + glint, 1.0));
+    float d = (across - mix(-0.18, 1.18, uNameSweep)) / 0.1725;
+    vec3 sheen = discSpectrum(d) * (0.54 + 0.06 * grooves);
+    float glint = 0.16 * exp(-7.0 * d*d);
+    // Fade the wider reflection's tails before the sweep stops at either end.
+    float fade = smoothstep(0.0, 0.1, min(uNameSweep, 1.0 - uNameSweep));
+    negative = mix(negative, PEARL, (sheen + glint) * fade);
   }
   return mix(ink, negative, coverage);
 }
