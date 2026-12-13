@@ -88,9 +88,10 @@ Republish a post to refresh its preview. Unpublishing hides
 it while retaining its selection so it can return when republished. Empty slots
 are skipped; with no selections the section is omitted.
 
-For rollout, apply `supabase/migrations/202612120001_anya_case_studies.sql`
-after the CMS and Work migrations, then deploy the app and make the first
-selections. This additive trigger validates newly selected slugs against published
+Production applied `supabase/migrations/202612120001_anya_case_studies.sql`
+on 2026-12-12 with the [Contact stills migration](admin-cms.md#image-lifecycle).
+For new installs it follows the CMS and Work migrations. This additive trigger
+validates newly selected slugs against published
 snapshots under the existing revision lock. Older biography-only saves retain
 the selections. It adds no grants and does not change existing content. On app
 rollback keep the trigger in place to preserve selections.

@@ -43,7 +43,11 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
       grant execute on function auth.uid() to anon, authenticated, service_role;
       insert into auth.users values ('${editor}');
     `);
-    for (const filename of ["202611090001_anya_portfolio_cms.sql", "202612070001_anya_work_publishing.sql", "202612080004_anya_category_names.sql", "202612120001_anya_case_studies.sql"]) {
+    for (const filename of [
+      "202611090001_anya_portfolio_cms.sql", "202612070001_anya_work_publishing.sql",
+      "202612080004_anya_category_names.sql", "202612120001_anya_case_studies.sql",
+      "20261212211000_anya_contact_stills.sql",
+    ]) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${filename}`, import.meta.url), "utf8"));
     }
     await db.exec(`insert into private.anya_portfolio_editors(user_id) values ('${editor}')`);
@@ -82,7 +86,7 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await db.exec(`set role authenticated; set request.jwt.claim.sub = '${editor}'`);
     const featured = {label: "Film", slug: "a-stable-film-slug"};
     const empty = {label: "News", slug: null};
-    const homepage = {...defaultDocument, caseStudies: [featured, empty, {...empty, label: "TV"}]};
+    const homepage = {...defaultDocument, caseStudies: [featured, empty, {...empty, label: "TV"}], contactStills: []};
     const saveHome = (document: unknown, revision: number) =>
       call("anya_publish_portfolio", [JSON.stringify(document), revision]);
     await assert.rejects(saveHome(homepage, 0), /not published/);

@@ -3,6 +3,7 @@ import type { PortfolioRecord } from "../lib/cms/content";
 import { MAX_CONTACT_STILLS, serializedForHtml, uploadedImageIds } from "../lib/cms/content";
 import { bundledImages } from "../lib/cms/bundled-images";
 import { publicImageUrl } from "../lib/cms/config.server";
+import { contactFrames } from "../lib/cms/contact-frames.server";
 import AdminHeader from "./admin/AdminHeader.astro";
 import HomepageSettings from "./admin/HomepageSettings.astro";
 import CaseStudySettings from "./admin/CaseStudySettings.astro";
@@ -16,6 +17,7 @@ const index = publishingEnabled() ? await loadWorkIndex().catch(() => null) : nu
 const groups = index?.categories.filter(group => group.posts.length);
 const initial = {
   record, canUpload,
+  frames: contactFrames(index),
   automatic: defaultDocument.links.map(link => ({
     id: link.id, href: link.href, project: biographyHref(link, index, Astro.url.origin),
   })),
@@ -134,13 +136,17 @@ const field = "mt-2 block min-h-11 w-full border border-black bg-white px-3 py-2
           {canUpload ? <> Choose <a href="#publish" class="underline underline-offset-4">Publish changes</a> above to make the set public.</>
             : " Uploads will be available when image storage is configured."}
         </p>
-        <div class="mt-4 flex flex-wrap items-center gap-x-5 text-sm">
+        <div class="cms-gallery-summary mt-4">
           <p id="stills-count"></p>
-          <button type="button" id="stills-clear" class="cms-link min-h-11" hidden>Use film frames</button>
-          <button type="button" id="stills-reset" class="cms-link min-h-11" hidden>Undo still changes</button>
+          <div class="flex flex-wrap gap-x-5">
+            <button type="button" id="stills-clear" class="cms-link min-h-11" hidden>Use film frames</button>
+            <button type="button" id="stills-reset" class="cms-link min-h-11" hidden>Undo still changes</button>
+          </div>
         </div>
         <p id="stills-status" role="status" class="mt-2 text-sm leading-relaxed"></p>
-        <ul id="stills-list" class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 lg:grid-cols-6"></ul>
+        <div id="stills-list" class="cms-gallery mt-4" role="group" aria-labelledby="stills-count">
+          <span class="cms-gallery-frame" aria-hidden="true"></span>
+        </div>
       </fieldset>
     </section>
     <HomepageSettings />

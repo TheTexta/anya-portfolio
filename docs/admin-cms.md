@@ -64,6 +64,7 @@ remain authoritative; this does not activate shared membership enforcement.
   for how previews follow published changes.
 - **Homepage → Contact stills** accepts up to 40 decorative JPEG, PNG or WebP
   images, with the same 5 MiB and 24 megapixel limits as biography previews.
+  The shared gallery shows the current default frames or your custom set.
   Select multiple files, review their 16:9 crops and remove individual stills
   before choosing **Publish changes**. Uploads stop at the first failure; earlier
   successful selections remain in the editor. **Undo still changes** restores
@@ -110,14 +111,22 @@ uses an administrator's session or cookies for its content read.
 
 ## Image lifecycle
 
-Contact stills use the same lifecycle as biography previews. Before rolling out
-the editor, apply `supabase/migrations/20261212211000_anya_contact_stills.sql`
-after the homepage CMS migration with owner approval. It checks that the optional
+Contact stills use the same lifecycle as biography previews. Migration
+`supabase/migrations/20261212211000_anya_contact_stills.sql` requires the
+homepage CMS migration. It checks that the optional
 `contactStills` array contains at most 40 distinct published asset IDs under the
 homepage revision lock. Omitted keys retain the previous set for older clients;
 `[]` explicitly clears it. Leave the trigger in place on an application rollback.
 Verify upload, preview, publication and reset with an authorised editor after
 release. No new grants, buckets or environment variables are needed.
+
+**Production, 2026-12-12:** Applied `202612120001_anya_case_studies.sql` and
+`20261212211000_anya_contact_stills.sql` in one transaction with their ledger
+entries and a PostgREST reload notification. Both source SHA-256 hashes matched
+the recorded SQL. Both triggers are enabled; RLS remains enabled and neither
+function is callable by anonymous or authenticated clients. The homepage
+document checksum, revision 1 and all three selections were preserved. There
+was no custom still set at migration time. Do not replay either migration.
 
 Use two **Anya-only**, private R2 buckets and credentials scoped to those buckets.
 The approved production buckets are `anya-portfolio-staging` and `anya-portfolio`.

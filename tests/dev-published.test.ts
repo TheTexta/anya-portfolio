@@ -67,7 +67,8 @@ test("local published Works are opt-in, anonymous, published-only and gated out 
         const published = await read("/work/published-film", { headers: { Cookie: "session=must-not-be-forwarded" } });
         if (development) {
           assert.match(home, /href="\/work\/published-film/);
-          assert.match(home, /Read more/);
+          assert.match(home, /<h3\b[^>]*><a href="\/work\/published-film"/);
+          assert.match(await (await read("/?variant=d")).text(), /Read more/);
           assert.ok(home.includes(`src="https://anya-portfolio-liard.vercel.app/api/publishing/images/${imageId}"`));
           assert.doesNotMatch(home, /untrusted\.example|index\.m3u8/);
           assert.equal(published.status, 200);

@@ -1,6 +1,6 @@
 # Shared CMS workspace — local integration
 
-This checkout pins the shared CMS workspace at 1.2.0. Use the infrastructure
+This checkout pins the shared CMS workspace at 1.3.0. Use the infrastructure
 repository's `cms/sync.mjs` to update the vendored sources and fonts.
 
 ## Ownership and visual boundary

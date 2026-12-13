@@ -227,7 +227,14 @@ test("contact stills stay private until publication, survive reload, and can be 
   await expect(page.locator("#stills-status")).toContainText("No files were uploaded");
   await input.setInputFiles(ids.map(id => ({name:`${id}.png`, mimeType:"image/png", buffer:pixel})));
   await expect(page.locator("#stills-list img")).toHaveCount(2);
+  const gallery = page.getByRole("group", {name:"2 of 40 custom stills"});
+  const thumbnail = gallery.locator(".cms-thumbnail").first();
+  await thumbnail.hover();
+  await expect(gallery.locator(".cms-gallery-frame")).toHaveAttribute("data-visible", "");
+  const crop = await thumbnail.boundingBox();
+  expect(crop!.width / crop!.height).toBeCloseTo(16 / 9, 2);
   await page.getByRole("button", {name:"Remove contact still 1"}).click();
+  await expect(page.getByRole("button", {name:"Remove contact still 1"})).toBeFocused();
   await expect(page.locator("#stills-list img")).toHaveAttribute("src", `/api/admin/uploads/${ids[1]}`);
   await publish.click();
   await expect(page.locator("#editor-status")).toContainText("Wait for every image");
@@ -235,8 +242,9 @@ test("contact stills stay private until publication, survive reload, and can be 
   await request.post(`${backend}/__state`, {data:{publishedAssets:ids}});
   await publish.click();
   await expect(page.locator("#editor-status")).toContainText("Published.");
-  await page.reload();
   const src = `https://images.example.test/anya/previews/${ids[1]}.webp`;
+  await page.route(src, route => route.fulfill({contentType:"image/png", body:pixel}));
+  await page.reload();
   await expect(page.locator("#stills-list img")).toHaveAttribute("src", src);
   expect(await (await request.get("/")).text()).toContain(src);
   await page.getByRole("button", {name:"Use film frames"}).click();

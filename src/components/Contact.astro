@@ -1,15 +1,12 @@
 ---
 import EditorialParagraph from "./EditorialParagraph.astro";
 import { publicImageUrl } from "../lib/cms/config.server";
+import { contactFrames } from "../lib/cms/contact-frames.server";
 import type { WorkIndex } from "../lib/publishing/public.server";
 
 interface Props { hasResume: boolean; index: WorkIndex | null; stills?: string[] }
 const { hasResume, index, stills } = Astro.props;
-const frames = import.meta.glob<{src: string}>("../assets/contact-stills/*.webp", { eager: true, import: "default" });
-const published = new Set(index?.categories.flatMap(group => group.posts.map(post => post.slug)));
-const sources = stills?.length ? stills.map(publicImageUrl) : Object.entries(frames)
-  .filter(([path]) => published.has(path.split("/").pop()!.split("--")[0]!))
-  .map(([, image]) => image.src);
+const sources = stills?.length ? stills.map(publicImageUrl) : contactFrames(index);
 ---
 
 <section id="contact" aria-label="Contact" tabindex="-1"

@@ -5,9 +5,11 @@ import { keymap } from "prosemirror-keymap";
 import { baseKeymap } from "prosemirror-commands";
 import { fromEditorDocument, paragraphSchema, toEditorDocument } from "../lib/cms/editor";
 import { MAX_CONTACT_STILLS, parseDocument, type PortfolioLink, type PortfolioRecord } from "../lib/cms/content";
+import { gallerySize, mountGallery } from "../lib/shared-cms/gallery";
 
 interface InitialData {
   record: PortfolioRecord;
+  frames: string[];
   automatic: { id: string; href: string; project?: string }[];
   canUpload: boolean;
   bundled: Record<string, string>;
@@ -279,21 +281,42 @@ function initialize() {
     return finished.id;
   }
 
+  const gallery = get("stills-list");
+  const hoverFrame = gallery.querySelector<HTMLElement>(".cms-gallery-frame")!;
+  mountGallery(gallery, hoverFrame);
   function renderStills(message = "") {
     const changed = JSON.stringify(stills) !== JSON.stringify(publishedStills);
+    const custom = stills.length > 0;
+    const sources = custom ? stills.map(id => data.uploaded[id]!) : data.frames;
     get("stills-count").textContent = stills.length
-      ? `${stills.length} of ${MAX_CONTACT_STILLS} custom stills` : "Using frames from published films.";
+      ? `${stills.length} of ${MAX_CONTACT_STILLS} custom stills` : `Film frames from published projects (${sources.length})`;
     get("stills-clear").hidden = !stills.length;
     get("stills-reset").hidden = !changed;
     stillInput.disabled = !data.canUpload || stills.length >= MAX_CONTACT_STILLS;
     stillStatus.textContent = message || (changed ? "Unpublished changes." : "");
-    const list = get("stills-list");
-    list.replaceChildren(...stills.map((id, i) => {
-      const item = document.createElement("li");
+    hoverFrame.removeAttribute("data-visible");
+    gallery.replaceChildren(hoverFrame, ...sources.map((src, i) => {
+      const item = document.createElement("div");
+      item.className = "cms-gallery-item";
+      // Show the actual Contact crop, even when the original is portrait.
+      item.style.setProperty("--cms-ratio", String(gallerySize(16, 9)!["--cms-ratio"]));
+      const thumbnail = document.createElement("span");
+      thumbnail.className = "cms-thumbnail";
       const image = new Image();
       image.alt = "";
-      image.className = "aspect-video w-full object-cover";
-      image.src = data.uploaded[id]!;
+      image.loading = "lazy";
+      image.style.objectFit = "cover";
+      image.addEventListener("error", () => {
+        const unavailable = document.createElement("span");
+        unavailable.className = "cms-gallery-error";
+        unavailable.textContent = "Preview unavailable";
+        image.hidden = true;
+        thumbnail.append(unavailable);
+      });
+      image.src = src;
+      thumbnail.append(image);
+      item.append(thumbnail);
+      if (!custom) return item;
       const removeStill = document.createElement("button");
       removeStill.type = "button";
       removeStill.className = "cms-link min-h-11 text-sm";
@@ -303,9 +326,9 @@ function initialize() {
         stills.splice(i, 1);
         renderStills();
         refresh();
-        (list.children[Math.min(i, stills.length - 1)]?.querySelector("button") ?? stillInput).focus();
+        (gallery.querySelectorAll("button")[Math.min(i, stills.length - 1)] ?? stillInput).focus();
       });
-      item.append(image, removeStill);
+      item.append(removeStill);
       return item;
     }));
   }
