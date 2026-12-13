@@ -46,9 +46,15 @@ export async function inspectUpload(client: SupabaseClient, kind: Kind, id: stri
     if (typeof details.filename === "string") item.label = details.filename.slice(0, 255);
     if (state.status !== "ready" || !Array.isArray(details.references) || details.references.length !== 0) {
       item.blocked ??= "Only finished, private films without public links can be removed.";
+    } else if (!item.blocked && env("CMS_MEDIA_DELETE_ENABLED") === "true") {
+      // A legacy or remotely processed upload may look ready without having
+      // verifiable ownership of every output. Do not reserve it on this site.
+      item.blocked = "The video service couldn’t verify every file for removal.";
+      const review = await videoRequest(`/videos/${id}/delete-unused`);
+      if (review.id === id && review.eligible === true) item.blocked = null;
     }
   } catch {
-    item.blocked = "Film status unavailable. Try inspecting it again.";
+    item.blocked ??= "Film status unavailable. Try inspecting it again.";
   }
   return item;
 }

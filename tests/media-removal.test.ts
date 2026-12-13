@@ -81,9 +81,10 @@ test("film deletion requires private readiness, complete reference evidence and 
   Object.assign(process.env, { CMS_MEDIA_DELETE_ENABLED: "true", ANYA_VIDEO_API_URL: "https://video.example.test", ANYA_VIDEO_API_TOKEN: "test" });
   const f = fixture("video");
   let details: object = {};
+  let eligible = false;
   let attempts = 0;
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
-    if (init.method === "GET") return Response.json({ id, ...details });
+    if (init.method === "GET") return Response.json(url.endsWith("/delete-unused") ? { id, eligible } : { id, ...details });
     assert.equal(url, `https://video.example.test/videos/${id}/delete-unused`);
     assert.equal(f.row.pending, true);
     return Response.json({ deletedId: ++attempts === 1 ? "other" : id });
@@ -94,6 +95,9 @@ test("film deletion requires private readiness, complete reference evidence and 
   }
   assert.equal(attempts, 0);
   details = { status: "ready", references: [] };
+  await assert.rejects(remove(), { status: 409 });
+  assert.equal(f.row.pending, false);
+  eligible = true;
   await assert.rejects(remove(), { status: 503 });
   assert.equal(f.finished(), false);
   assert.deepEqual(await remove(), { deletedId: id, kind: "video" });

@@ -30,7 +30,11 @@ The server
 uses exact Anya-owned keys, checks the stored digest metadata, issues conditional
 deletes and checks absence. It never lists a bucket or removes published images.
 For films the project service must confirm ready/private state, no references,
-safe deletion of source and derivatives, and the exact removed ID.
+safe deletion of source and derivatives, and the exact removed ID. The site
+requires `GET /videos/:id/delete-unused` to confirm eligibility before reservation,
+then `POST` to the same route after reservation. Legacy uploads without certified
+ownership and remote processing history remain protected. See the shared video
+service's `video/delete-unused.md` for migration 004 and the Anya-only opt-in.
 
 The private receipt pins the original storage scope, keys, sizes, ETags and
 digest metadata. Retries tolerate missing files but reject replacements and
