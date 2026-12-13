@@ -305,9 +305,16 @@ for subsequent publish requests as well.
 
 The Vercel adapter renders `/`, `/admin`, and API routes on demand. No redeploy is
 needed for content edits. The public page is no-store so a successful publication
-is visible on the next request; immutable images remain cacheable. Enabling the
-CMS introduces a Supabase dependency on public requests. If that read fails, the
-site returns a non-cacheable 503 rather than silently resurrecting outdated copy.
+is visible on the next healthy request; immutable images remain cacheable. Enabling
+the CMS introduces a Supabase dependency on public requests. A warm server instance
+may use its last successfully read **public biography prose only**, for strictly
+less than five minutes, after a transport/backend-5xx failure. It revalidates on
+every request. Links, image references, selected projects, contact stills, project
+publications/navigation and résumé availability are never retained in that snapshot.
+Missing/denied/malformed content invalidates it instead of falling back, and admin
+reads remain live-only. Cold starts and expired snapshots return a non-cacheable
+503, never the obsolete bundled paragraph. See
+[the exact boundary and limitations](local-operations.md#public-outage-fallback).
 
 Before activation, retain a deployment rollback and the seeded JSON. For later
 content rollback, export the current content row to secure storage before an

@@ -7,6 +7,9 @@
     "dev": "astro dev",
     "check": "astro check",
     "build": "astro build",
+    "build:offline": "node scripts/build-offline.mjs",
+    "verify": "npm run check && npm test && npm run build:offline",
+    "doctor": "node scripts/doctor.mjs",
     "preview": "astro preview",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test"

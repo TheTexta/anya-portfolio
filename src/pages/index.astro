@@ -10,17 +10,17 @@ import SiteHeader from "../components/SiteHeader.astro";
 import CaseStudies from "../components/CaseStudies.astro";
 import WorksEdition from "../components/WorksEdition.astro";
 import Contact from "../components/Contact.astro";
-import { loadPortfolio } from "../lib/cms/backend.server";
+import { loadPublicPortfolio } from "../lib/cms/backend.server";
 import { hasPublishedResume, loadCaseStudies, loadWorkIndex } from "../lib/publishing/public.server";
 
-// Always render published content on request; an enabled CMS never silently falls
-// back to obsolete source copy if the database is unavailable.
+// Revalidate every request. During a backend outage, only recently observed public
+// biography prose may survive; links, media and project publications stay live-only.
 let portfolio;
 let index;
 let hasResume;
 try {
   [portfolio, index, hasResume] = await Promise.all([
-    loadPortfolio(),
+    loadPublicPortfolio(),
     loadWorkIndex().catch(() => null),
     hasPublishedResume().catch(() => false),
   ]);

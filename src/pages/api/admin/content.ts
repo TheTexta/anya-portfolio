@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { requireEditor, serviceClient } from "../../../lib/cms/backend.server";
+import { invalidatePublicPortfolioCopy, requireEditor, serviceClient } from "../../../lib/cms/backend.server";
 import { env } from "../../../lib/cms/config.server";
 import { parseDocument, uploadedImageIds } from "../../../lib/cms/content";
 import { assertSameOrigin, errorResponse, HttpError, json, readJson } from "../../../lib/cms/http.server";
@@ -36,10 +36,12 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }
     }
     if (uploadedImageIds(document).length) await promoteImages(serviceClient(), document);
+    invalidatePublicPortfolioCopy();
     const { data, error } = await client.rpc("anya_publish_portfolio", { p_document: document, p_revision: input.revision });
     if (error?.code === "23503") throw new HttpError(400, unavailableProject);
     if (error?.code === "40001") throw new HttpError(409, "The homepage changed in another tab. Copy your edits, then reload before publishing.");
     if (error) throw new HttpError(503, "The homepage could not be published. Your changes are still in this editor. Try again.");
+    invalidatePublicPortfolioCopy();
     return json(data);
   } catch (error) { return errorResponse(error); }
 };

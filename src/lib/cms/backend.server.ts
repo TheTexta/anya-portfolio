@@ -6,6 +6,7 @@ import { parseDocument, type PortfolioRecord } from "./content";
 import { defaultDocument } from "./default-content";
 import { HttpError } from "./http.server";
 import { verifyEditor } from "./access.server";
+import { createPublicCopyLoader, PortfolioOutage } from "./public-copy.server";
 
 export function sessionClient(cookies: AstroCookies, request: Request) {
   const { url, key } = backendConfig();
@@ -42,9 +43,46 @@ export async function loadPortfolio(): Promise<PortfolioRecord> {
   if (!cmsEnabled()) return { document: structuredClone(defaultDocument), revision: 0, updated_at: null };
   const { url, key } = backendConfig();
   // No session cookies here: the public response is identical for every visitor.
-  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data, error } = await client.from("anya_portfolio_content")
+  let transportFailed = false;
+  const client = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        transportFailed = false;
+        try {
+          const response = await fetch(input, init);
+          if (!response.ok || !response.body) return response;
+          // Include a dropped body in transport failures. JSON parsing stays
+          // with the SDK, so malformed or denied content cannot use old copy.
+          return new Response(await response.arrayBuffer(), response);
+        }
+        catch (error) { transportFailed = true; throw error; }
+      },
+    },
+  });
+  const { data, error, status } = await client.from("anya_portfolio_content")
     .select("document, revision, updated_at").eq("id", true).single();
+  // The SDK also reports invalid response JSON as status 0; that is not an outage.
+  if (error && ((status === 0 && transportFailed) || status >= 500)) throw new PortfolioOutage();
   if (error || !data) throw new HttpError(503, "The portfolio is temporarily unavailable.");
   return { document: parseDocument(data.document), revision: data.revision, updated_at: data.updated_at };
 }
+
+const publicCopy = createPublicCopyLoader(loadPortfolio);
+
+// Admin reads continue to use loadPortfolio directly: never serve stale edits.
+export async function loadPublicPortfolio(): Promise<PortfolioRecord> {
+  if (!cmsEnabled()) {
+    publicCopy.invalidate();
+    return loadPortfolio();
+  }
+  try {
+    const { url, key } = backendConfig();
+    return await publicCopy.load(`${url}\0${key}`);
+  } catch (error) {
+    if (!(error instanceof PortfolioOutage)) publicCopy.invalidate();
+    throw error;
+  }
+}
+
+export const invalidatePublicPortfolioCopy = () => publicCopy.invalidate();

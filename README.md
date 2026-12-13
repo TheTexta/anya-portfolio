@@ -55,11 +55,18 @@ server-only; never expose them through `PUBLIC_*` variables or commit them.
 ## Checks
 
 ```sh
+npm run doctor  # Read-only local Node/dependency diagnostic
+npm run verify  # Diagnostics + unit/isolated integration tests + safe offline build
 npm run check   # Astro and TypeScript diagnostics
 npm test        # Unit and isolated database tests
 npm run test:e2e # Local browser fixtures; Chrome by default
 npm run build   # Production build
 ```
+
+`verify` builds with CMS/publishing disabled, no inherited backend credentials or
+local environment files, and fetch/TCP access blocked. It writes local build output;
+it is not a deployment or a production-health check. It does not replace the
+stronger browser acceptance in CI. See [local operations and outage fallback](docs/local-operations.md).
 
 The isolated private-host retirement requester tests also require Python 3
 (standard library only; no Python packages).
@@ -106,5 +113,7 @@ and required test ports. These local tests do not replace approved backend accep
 - [Project publishing](docs/work-publishing.md): categories, résumé, post editor, shared film service and rollout.
 - [Local media release candidate](docs/media-release-candidate.md): exact base,
   scope, offline checks and remaining approval gates.
+- [Local operations and outage fallback](docs/local-operations.md): verification,
+  read-only diagnostics and the five-minute public-prose-only outage limit.
 - [Design system](DESIGN.md) and [product scope](PRODUCT.md).
 - [Image sources and attribution](src/assets/SOURCES.md).
