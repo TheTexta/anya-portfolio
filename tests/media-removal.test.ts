@@ -82,9 +82,11 @@ test("film deletion requires private readiness, complete reference evidence and 
   const f = fixture("video");
   let details: object = {};
   let eligible = false;
+  let status = 200;
   let attempts = 0;
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
-    if (init.method === "GET") return Response.json(url.endsWith("/delete-unused") ? { id, eligible } : { id, ...details });
+    if (init.method === "GET") return url.endsWith("/delete-unused")
+      ? Response.json({ id, eligible }, { status }) : Response.json({ id, ...details });
     assert.equal(url, `https://video.example.test/videos/${id}/delete-unused`);
     assert.equal(f.row.pending, true);
     return Response.json({ deletedId: ++attempts === 1 ? "other" : id });
@@ -98,6 +100,10 @@ test("film deletion requires private readiness, complete reference evidence and 
   await assert.rejects(remove(), { status: 409 });
   assert.equal(f.row.pending, false);
   eligible = true;
+  status = 202;
+  await assert.rejects(remove(), { status: 409 });
+  assert.equal(f.row.pending, false);
+  status = 200;
   await assert.rejects(remove(), { status: 503 });
   assert.equal(f.finished(), false);
   assert.deepEqual(await remove(), { deletedId: id, kind: "video" });

@@ -261,12 +261,23 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     assert.equal((await db.query("select * from public.anya_work_video_refs")).rows.length, retired.rows.length);
     await assert.rejects(db.query("insert into public.anya_work_videos(id, created_by) values ($1,$2)", [video, editor]), /duplicate key/);
     await assert.rejects(reserve("image", image, "2000-01-01"), /changed/);
+    const linked = JSON.stringify([{ type: "paragraph", text: "Photo", links: [
+      { start: 0, end: 5, href: `https://example.test/api/publishing/images/${image.replace("-", "%252D")}` },
+    ] }]);
+    const linkPost = "00000000-0000-4000-8000-000000000511";
+    await call("anya_work_create_post", [linkPost, "linked", "Link", film.id, editor]);
+    await call("anya_work_save_post", [linkPost, 0, "Link", film.id, linked]);
+    await call("anya_work_save_post", [linkPost, 1, "Link", film.id, "[]"]);
+    assert.equal((await inspect("image", image))[0]!.blocked, "Used by a saved link");
+    await assert.rejects(reserve("image", image, photo!.createdAt), /in use/);
+    await call("anya_work_delete_post", [linkPost, 2, "linked"]);
     const job = await reserve("image", image, photo!.createdAt);
     assert.deepEqual(job, { kind: "image", id: image, inventory });
     assert.equal((await inspect("image", image))[0]!.pending, true);
     assert.deepEqual(await call("anya_reserve_removal", ["image", image, photo!.createdAt, "{}"]), job);
     await call("anya_work_create_post", [claim, "new", "Late save", film.id, editor]);
     await assert.rejects(call("anya_work_save_post", [claim, 0, "Late", film.id, JSON.stringify(blocks)]), /Unknown asset/);
+    await assert.rejects(call("anya_work_save_post", [claim, 0, "Late", film.id, linked]), /Unknown asset/);
     assert.equal(await call("anya_finish_removal", ["image", image]), image);
     assert.deepEqual(await inspect("image", image), []);
     await assert.rejects(reserve("image", image, photo!.createdAt), /no rows/);

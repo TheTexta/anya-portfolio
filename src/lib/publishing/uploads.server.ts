@@ -51,7 +51,7 @@ export async function inspectUpload(client: SupabaseClient, kind: Kind, id: stri
       // verifiable ownership of every output. Do not reserve it on this site.
       item.blocked = "The video service couldn’t verify every file for removal.";
       const review = await videoRequest(`/videos/${id}/delete-unused`);
-      if (review.id === id && review.eligible === true) item.blocked = null;
+      if (review.id === id && review.eligible === true && Object.keys(review).length === 2) item.blocked = null;
     }
   } catch {
     item.blocked ??= "Film status unavailable. Try inspecting it again.";
@@ -87,7 +87,7 @@ export async function deleteUpload(client: SupabaseClient, id: string, input: Re
     if (removeFiles) await removeFiles.remove(job.inventory);
     else {
       const result = await videoRequest(`/videos/${id}/delete-unused`, "POST", { confirm: "delete-permanently" });
-      if (result.deletedId !== id) throw new Error();
+      if (result.deletedId !== id || Object.keys(result).length !== 1) throw new Error();
     }
     const finished = await rpc<string>(client, "anya_finish_removal", { p_kind: kind, p_id: id });
     if (finished !== id) throw new Error();

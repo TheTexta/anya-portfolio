@@ -45,6 +45,7 @@ export async function videoRequest(path: string, method = "GET", body?: unknown,
       if ([400, 409, 415, 422].includes(response.status)) throw new HttpError(response.status, "The video service could not accept this operation. Check the upload state and try again.");
       throw new HttpError(502, "The video service is temporarily unavailable. Try again.");
     }
+    if (path.endsWith("/delete-unused") && response.status !== 200) throw new Error("Incomplete removal response");
     const bodyText = await response.text();
     if (bodyText.length > 4_000_000) throw new Error("Invalid service response");
     if (!bodyText.trim()) return {};

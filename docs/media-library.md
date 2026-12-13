@@ -17,7 +17,9 @@ rechecks under the registration lock before removing the item from selection
 and writing a private cleanup receipt in one transaction. New saves and restores
 lock their referenced rows. A replaced résumé is eligible, the active one is not.
 Draft, history, pending publication, snapshot, grant and retirement uses block
-deletion. Retired film references retain their IDs independently of uploads.
+deletion. Pasted links containing an upload UUID in the homepage, posts or
+retained versions also protect the upload, including percent-encoded IDs.
+Retired film references retain their IDs independently of uploads.
 
 Only private, complete homepage images past the five-minute upload window are
 eligible. Published addresses and promotions remain protected, including public

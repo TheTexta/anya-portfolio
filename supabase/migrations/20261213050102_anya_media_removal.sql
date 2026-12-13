@@ -71,13 +71,59 @@ revoke all on function private.anya_lock_media() from public, anon, authenticate
 create trigger anya_lock_media before insert or update of blocks on public.anya_work_posts
   for each row execute function private.anya_lock_media();
 
+-- Pasted links can target an upload without an image/video block. Extract
+-- canonical upload UUIDs from authored hrefs only, including escaped URLs.
+create function private.anya_link_targets(content jsonb) returns setof text
+language plpgsql immutable strict set search_path = '' as $$
+declare href text; code text;
+begin
+  for href in select distinct lower(value #>> '{}') from jsonb_path_query(content, '$.**.href') as links(value)
+  loop
+    if strpos(href, '%') > 0 then
+      href := regexp_replace(href, '%(25)+([0-9a-f]{2})', '%\2', 'g');
+      for code in select distinct m[1] from regexp_matches(href, '%(2d|3[0-9]|[46][1-6])', 'g') m loop
+        href := replace(href, '%' || code, lower(chr(get_byte(decode(code, 'hex'), 0))));
+      end loop;
+    end if;
+    return query select m[1] from regexp_matches(href, '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}', 'g') m;
+  end loop;
+end;
+$$;
+revoke all on function private.anya_link_targets(jsonb) from public, anon, authenticated, service_role;
+create function private.anya_guard_link_targets() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare target text;
+begin
+  for target in select distinct t from private.anya_link_targets(to_jsonb(new)->tg_argv[0]) t order by t loop
+    perform pg_advisory_xact_lock_shared(hashtextextended('anya:upload:' || target, 0));
+    if exists (select 1 from private.anya_media_removals where media_id = target) then
+      raise exception 'Unknown asset' using errcode = '22023';
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+revoke all on function private.anya_guard_link_targets() from public, anon, authenticated, service_role;
+create trigger anya_guard_link_targets before insert or update of blocks on public.anya_work_posts
+  for each row execute function private.anya_guard_link_targets('blocks');
+create trigger anya_guard_link_targets before insert or update of document on public.anya_portfolio_content
+  for each row execute function private.anya_guard_link_targets('document');
+
 -- Protect promotion before the first public PUT, including ambiguous failures.
 alter table public.anya_portfolio_assets
   add column promotion_started boolean not null default false,
   add column finalizing_at timestamptz;
 
 create view private.anya_uploads as
-with uses as (
+with linked as (
+  select distinct target from (
+    select document from public.anya_portfolio_content
+    union all select blocks from public.anya_work_posts
+    union all select blocks from public.anya_work_post_history
+    union all select blocks from public.anya_work_publications
+    union all select blocks from public.anya_work_published_posts
+  ) documents cross join lateral private.anya_link_targets(document) as target
+), uses as (
   select kind, media_id, count(*) as placements,
     (array_agg(coalesce(nullif(alt,''), nullif(caption,''), title) order by revision desc))[1] as label,
     (array_agg(jsonb_build_object('title', title, 'postId', post_id, 'visibility', visibility,
@@ -108,9 +154,10 @@ with uses as (
 )
 select u.kind, u.media_id, u.created_at, u.size, u.sha256, u.dimensions, uses.label,
   coalesce(uses.placements, 0) as placements, uses.locations,
-  coalesce(u.protected, case when uses.placements > 0 then 'Used by posts or saved revisions' end) as protected,
+  coalesce(u.protected, case when uses.placements > 0 then 'Used by posts or saved revisions'
+    when linked.target is not null then 'Used by a saved link' end) as protected,
   false as pending
-from uploads u left join uses using(kind, media_id)
+from uploads u left join uses using(kind, media_id) left join linked on linked.target = u.media_id
 union all
 select kind, media_id, uploaded_at, null, null, null, null, 0, null, null, true
 from private.anya_media_removals where finished_at is null;
@@ -133,6 +180,7 @@ create function public.anya_reserve_removal(p_kind text, p_id text, p_uploaded_a
 returns jsonb language plpgsql security definer set search_path = '' set lock_timeout = '2s' as $$
 declare item private.anya_uploads; reserved jsonb;
 begin
+  perform pg_advisory_xact_lock(hashtextextended('anya:upload:' || p_id, 0));
   if p_kind = 'video' then
     perform 1 from public.anya_work_videos where id = p_id for update;
   elsif p_kind = 'homepage' then
