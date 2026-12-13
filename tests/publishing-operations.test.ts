@@ -4,8 +4,27 @@ import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_CATEGORIES } from "../src/lib/publishing/content";
-import { publishPost, reconcileVideoReferences, savePost } from "../src/lib/publishing/operations.server";
+import { deletePost, publishPost, reconcileVideoReferences, savePost } from "../src/lib/publishing/operations.server";
 import { HttpError } from "../src/lib/cms/http.server";
+
+test("permanent deletion requires an explicit, revision-bound request and exact acknowledgement", async () => {
+  const id = "00000000-0000-4000-8000-000000000201";
+  const input = { slug: "first-post", revision: 0, confirm: "delete-permanently" };
+  let calls = 0;
+  const client = { rpc: async (name: string, args: unknown) => {
+    calls++;
+    assert.equal(name, "anya_work_delete_post");
+    assert.deepEqual(args, { p_id: id, p_slug: input.slug, p_revision: 0 });
+    return { data: calls === 1 ? null : id, error: null };
+  } } as unknown as SupabaseClient;
+  for (const invalid of [{ confirm: true }, { revision: null }, { slug: "" }]) {
+    await assert.rejects(deletePost(client, id, { ...input, ...invalid }), { status: 400 });
+  }
+  assert.equal(calls, 0);
+  await assert.rejects(deletePost(client, id, input), { status: 503 });
+  assert.equal(calls, 1);
+  assert.deepEqual(await deletePost(client, id, input), { deletedId: id });
+});
 
 test("publication server converges ambiguous video writes, failed cleanup, stale attempts, and lost DB commit responses", async () => {
   const db = new PGlite();

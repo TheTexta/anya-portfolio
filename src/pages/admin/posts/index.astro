@@ -37,10 +37,21 @@ catch (error) {
                 <select id="post-filter" class="publishing-field w-auto"><option value="all">All posts</option><option value="draft">Drafts</option><option value="published">Published</option></select>
               </label>
             </div>
-            <p id="posts-status" role="status" aria-live="polite" class="mt-5 text-sm">Loading posts…</p>
+            <p class="cms-note mt-4">To delete a published post, open it and choose Unpublish first.</p>
+            <p id="posts-status" role="status" aria-live="polite" tabindex="-1" class="mt-5 text-sm">Loading posts…</p>
             <button id="posts-retry" type="button" class="publishing-button mt-3" hidden>Try again</button>
             <ul id="post-list" class="mt-5 divide-y divide-black border-y border-black" hidden></ul>
           </section>
+          <dialog id="delete-post" class="cms-review" aria-labelledby="delete-heading" aria-describedby="delete-target delete-note">
+            <h2 id="delete-heading" class="text-xl font-medium">Delete this post permanently?</h2>
+            <p id="delete-target" class="break-words font-medium"></p>
+            <p id="delete-note" class="text-sm leading-relaxed">This removes the saved draft and all its revisions. You can’t undo this. Uploaded images and films stay in the library.</p>
+            <p id="delete-status" role="status" class="text-sm leading-relaxed"></p>
+            <div class="flex flex-wrap gap-3">
+              <button id="delete-cancel" type="button" class="publishing-button">Cancel</button>
+              <button id="delete-confirm" type="button" class="publishing-button publishing-primary">Delete permanently</button>
+            </div>
+          </dialog>
         </div>
       )}
     </main>

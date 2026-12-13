@@ -34,6 +34,23 @@ expiry/cleanup for history or its private media without a separate retention
 decision. Retaining a video identifier does not create or extend a public film
 grant.
 
+## Permanent deletion
+
+Apply `202612130001_anya_delete_post.sql` after history and the media library,
+before releasing this editor. In **Blog posts**, open a live post and unpublish
+it first. Choose **Delete** on the draft row, review the title and address, then
+**Delete permanently**. Cancel or Escape leaves the draft unchanged. On an
+uncertain response, reload the list before deciding whether to retry.
+
+The same-origin, editor-only `POST /api/admin/publishing/posts/:id/delete`
+checks the saved revision and slug under the post lock. Live snapshots,
+preparing operations and desired video grants block removal. The transaction
+removes the draft and all saved revisions, strips authored content from retired
+publication operations, and keeps operation IDs, states, revision numbers and
+film references for retirement. A private receipt reserves the old ID and slug
+so a stale homepage link cannot point to another post. Files are untouched.
+Rolling back the UI cannot recover a deleted draft. Keep the schema and receipts.
+
 For media dependency/usage checks, include historical rows:
 
 ```sql

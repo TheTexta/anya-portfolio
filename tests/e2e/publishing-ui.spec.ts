@@ -734,15 +734,73 @@ test("history restores a saved version privately and leaves publish explicit", a
   expect(draft.revision).toBe(2);
 });
 
+test("delete a named draft from Blog posts only after review; keep the live post", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const draft = { id, title: "First cut", slug: "first-cut", categoryId: "film", revision: 0, status: "draft" };
+  const live = { ...draft, id: "00000000-0000-4000-8000-000000000433", title: "Final", status: "published" };
+  await mockSettings(page);
+  await page.route("**/api/admin/publishing/posts", route => route.fulfill({ json: { posts: [draft, live], mediaCleanupPending: true } }));
+  const writes: unknown[] = [];
+  await page.route(`**/api/admin/publishing/posts/${id}/delete`, route => {
+    writes.push([route.request().method(), route.request().postDataJSON()]);
+    return route.fulfill({ json: { deletedId: id } });
+  });
+  await signIn(page);
+  await page.goto("/admin/posts");
+  const remove = page.getByRole("button", { name: "Delete “First cut”" });
+  await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(1);
+  await remove.click();
+  const review = page.getByRole("dialog", { name: "Delete this post permanently?" });
+  await expect(review).toContainText("First cut");
+  await expect(review).toContainText("Uploaded images and films stay in the library");
+  await expect(review.getByRole("button", { name: "Cancel" })).toBeFocused();
+  expect(await review.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  expect(writes).toHaveLength(0);
+  await remove.click();
+  await review.getByRole("button", { name: "Delete permanently" }).click();
+  await expect(review).toBeHidden();
+  await expect(page.getByRole("link", { name: "First cut" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Final", exact: true })).toBeVisible();
+  await expect(page.locator("#posts-status")).toContainText("Deleted “First cut”. 1 post. Older video links");
+  expect(writes).toEqual([["POST", { revision: 0, slug: draft.slug, confirm: "delete-permanently" }]]);
+});
+
+test("a stale or unconfirmed deletion keeps the row and requires a fresh review", async ({ page }) => {
+  await mockSettings(page);
+  const draft = { id, title: "Private film", slug: "private-film", categoryId: "film", revision: 2, status: "draft" };
+  await page.route("**/api/admin/publishing/posts", route => route.fulfill({ json: { posts: [draft] } }));
+  let attempts = 0;
+  await page.route(`**/api/admin/publishing/posts/${id}/delete`, route => ++attempts === 1
+    ? route.fulfill({ status: 409, json: { error: "This post changed." } })
+    : route.abort());
+  await signIn(page);
+  for (const expected of ["This post changed.", "Deletion not confirmed."]) {
+    await page.goto("/admin/posts");
+    await page.getByRole("button", { name: "Delete “Private film”" }).click();
+    const review = page.getByRole("dialog");
+    await review.getByRole("button", { name: "Delete permanently" }).click();
+    await expect(review).toContainText(expected);
+    await expect(review.getByRole("button", { name: "Delete permanently" })).toBeDisabled();
+    await review.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("link", { name: "Private film" })).toBeVisible();
+    await expect(page.locator("#post-list")).toContainText("Reload to check this post.");
+  }
+  expect(attempts).toBe(2);
+});
+
 test("media browsing and revision operations are unavailable outside Anya's editor session", async ({ request }) => {
   const api = "/api/admin/publishing";
   for (const url of [`${api}/media?kind=image`, `${api}/posts/${id}/history`]) {
     expect((await request.get(url)).status()).toBe(401);
   }
-  const url = `${api}/posts/${id}/restore`;
-  const data = { revision: 2, sourceRevision: 0 };
-  expect((await request.post(url, { data, headers: { Origin: "http://127.0.0.1:4322" } })).status()).toBe(401);
-  expect((await request.post(url, { data, headers: { Origin: "https://other.example" } })).status()).toBe(403);
+  for (const action of ["restore", "delete"]) {
+    const url = `${api}/posts/${id}/${action}`;
+    const data = { revision: 2, sourceRevision: 0 };
+    expect((await request.post(url, { data, headers: { Origin: "http://127.0.0.1:4322" } })).status()).toBe(401);
+    expect((await request.post(url, { data, headers: { Origin: "https://other.example" } })).status()).toBe(403);
+  }
 });
 
 test.describe("touch block commands", () => {

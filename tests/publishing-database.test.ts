@@ -46,7 +46,9 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     for (const filename of [
       "202611090001_anya_portfolio_cms.sql", "202612070001_anya_work_publishing.sql",
       "202612080004_anya_category_names.sql", "202612120001_anya_case_studies.sql",
-      "20261212211000_anya_contact_stills.sql",
+      "202612120002_anya_video_retirement.sql", "202612120003_anya_draft_history.sql",
+      "202612120004_anya_media_library.sql", "20261212211000_anya_contact_stills.sql",
+      "202612130001_anya_delete_post.sql",
     ]) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${filename}`, import.meta.url), "utf8"));
     }
@@ -66,6 +68,10 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     assert.deepEqual(await call("anya_work_get_categories"), { categories: swap, revision: 2 });
     await db.exec("rollback");
     await call("anya_work_create_post", [post, "a-stable-film-slug", "First title", film.id, editor]);
+    const remove = (revision: number | null, slug = "a-stable-film-slug") => call("anya_work_delete_post", [post, revision, slug]);
+    await assert.rejects(db.query("delete from public.anya_work_posts where id = $1", [post]), /permission denied/);
+    await assert.rejects(remove(null), /Revision conflict/);
+    await assert.rejects(remove(0, "different-post"), /Revision conflict/);
     assert.equal(await call("anya_work_has_resume"), false);
     await assert.rejects(call("anya_work_save_post", [post, 0, "First title", film.id, JSON.stringify(blocks)]), /Unknown asset/);
     await db.exec(`
@@ -78,12 +84,14 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     assert.equal(saved.revision, 1);
     await assert.rejects(call("anya_work_save_post", [post, 0, "Stale", film.id, "[]"]), /Revision conflict/);
     await db.exec("set role anon");
+    await assert.rejects(remove(1), /permission denied/);
     for (const table of ["anya_work_posts", "anya_work_assets", "anya_work_videos", "anya_work_publications", "anya_work_video_refs", "anya_work_resume"]) {
       await assert.rejects(db.query(`select * from public.${table}`));
     }
     assert.equal((await db.query("select slug, blocks from public.anya_work_published_posts")).rows.length, 0);
     await assert.rejects(call("anya_work_create_post", [post, "slug", "Bad", film.id, editor]));
     await db.exec(`set role authenticated; set request.jwt.claim.sub = '${editor}'`);
+    await assert.rejects(remove(1), /permission denied/);
     const featured = {label: "Film", slug: "a-stable-film-slug"};
     const empty = {label: "News", slug: null};
     const homepage = {...defaultDocument, caseStudies: [featured, empty, {...empty, label: "TV"}], contactStills: []};
@@ -95,6 +103,7 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await db.exec("set role service_role");
 
     await call("anya_work_begin_publication", [post, 1, "publish", first]);
+    await assert.rejects(remove(1), /Publication in progress/);
     const firstRefs = await db.query<{ reference: string }>("select reference from public.anya_work_video_refs where operation_id = $1", [first]);
     assert.equal(firstRefs.rows[0]!.reference, `anya-work:${post}:${first}`);
     await assert.rejects(call("anya_work_save_post", [post, 1, "Racing save", film.id, "[]"]), /Publication in progress/);
@@ -105,6 +114,7 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await assert.rejects(call("anya_work_finish_publication", [first, "[]"]), /Media not ready/);
     const committed = await call<{ revision: number }>("anya_work_finish_publication", [first, JSON.stringify(published)]);
     assert.equal(committed.revision, 2);
+    await assert.rejects(remove(2), /Unpublish first/);
     await call("anya_work_abort_publication", [first]); // uncertain commit response must not remove committed refs
     assert.equal((await db.query<{ desired: boolean }>("select desired from public.anya_work_video_refs where operation_id = $1", [first])).rows[0]!.desired, true);
     await assert.rejects(call("anya_work_finish_publication", [first, JSON.stringify(published)]), /Revision conflict/);
@@ -193,6 +203,37 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     assert.deepEqual(movedSnapshot.blocks, published);
     await assert.rejects(call("anya_work_save_post", [post, 7, "Stale category editor", tvm.id, "[]"]), /Revision conflict/);
     assert.deepEqual(await call("anya_work_get_categories"), { categories: [tvm], revision: 2 });
+
+    // A prior publication must not lose its outstanding film retirement when
+    // the editor permanently removes the withdrawn draft and all revisions.
+    const withdraw = "00000000-0000-4000-8000-000000000407";
+    await call("anya_work_begin_publication", [post, 8, "unpublish", withdraw]);
+    await call("anya_work_finish_publication", [withdraw, "[]"]);
+    await assert.rejects(remove(8), /Revision conflict/);
+    const shared = "00000000-0000-4000-8000-000000000202";
+    await call("anya_work_create_post", [shared, "shared", "Shared", tvm.id, editor]);
+    await call("anya_work_save_post", [shared, 0, "Shared", tvm.id, JSON.stringify(blocks)]);
+    assert.ok((await db.query("select * from public.anya_work_post_history where post_id = $1", [post])).rows.length > 1);
+    const retired = await db.query("select * from public.anya_work_video_refs order by operation_id");
+    assert.equal(await remove(9), post);
+    assert.deepEqual((await db.query("select id, blocks from public.anya_work_posts")).rows, [{ id: shared, blocks }]);
+    assert.deepEqual((await db.query("select distinct post_id from public.anya_work_post_history")).rows, [{ post_id: shared }]);
+    assert.deepEqual((await db.query("select distinct post_id from public.anya_work_media_placements")).rows, [{ post_id: shared }]);
+    assert.deepEqual((await db.query("select distinct post_id, deleted_post_id, category_id, title, blocks from public.anya_work_publications")).rows,
+      [{ post_id: null, deleted_post_id: post, category_id: null, title: "", blocks: [] }]);
+    assert.deepEqual((await db.query("select * from public.anya_work_video_refs order by operation_id")).rows, retired.rows);
+    assert.equal((await db.query("select * from public.anya_work_assets where id = $1", [image])).rows.length, 1);
+    const claim = "00000000-0000-4000-8000-000000000408";
+    const pending = await db.query<{ operation_id: string }>("select operation_id from public.anya_work_claim_video_retirements($1)", [claim]);
+    assert.ok(pending.rows.some(row => row.operation_id === final));
+    assert.equal(await call("anya_work_finish_video_retirement", [final, "anya-original-video", claim, true]), true);
+    await assert.rejects(remove(9), /Post not found/);
+    await assert.rejects(call("anya_work_save_post", [post, 9, "Late tab", tvm.id, "[]"]), /Post not found/);
+    await assert.rejects(call("anya_work_begin_publication", [post, 9, "publish", first]), /Post not found/);
+    await assert.rejects(call("anya_work_create_post", [post, "different-slug", "Reused", tvm.id, editor]), /reserved/);
+    await assert.rejects(call("anya_work_create_post", [withdraw, "a-stable-film-slug", "Reused", tvm.id, editor]), /reserved/);
+    assert.equal(await call("anya_work_delete_post", [shared, 1, "shared"]), shared);
+    await call("anya_work_set_categories", [JSON.stringify([film]), 2]);
 
     await assert.rejects(call("anya_work_replace_resume", [image]), /Invalid resume/);
     await call("anya_work_replace_resume", [resume]);

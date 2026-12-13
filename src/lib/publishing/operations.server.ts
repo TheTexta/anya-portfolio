@@ -39,6 +39,18 @@ export async function createPost(client: SupabaseClient, userId: string, input: 
   return { id };
 }
 
+export async function deletePost(client: SupabaseClient, id: string, input: Record<string, unknown>) {
+  if (input.confirm !== "delete-permanently") throw new HttpError(400, "Confirm permanent deletion first.");
+  const { data, error } = await client.rpc("anya_work_delete_post", {
+    p_id: identifier(id), p_revision: revision(input.revision), p_slug: text(input.slug, "Post address", 100),
+  });
+  if (error?.code === "PT409") throw new HttpError(409, "Unpublish this post before deleting it.");
+  if (error?.code === "40001") throw new HttpError(409, "This post changed. Reload the list and review it before deleting.");
+  databaseError(error);
+  if (data !== id) throw new HttpError(503, "Deletion not confirmed. Reload the post list to check.");
+  return { deletedId: id };
+}
+
 export async function savePost(client: SupabaseClient, id: string, input: Record<string, unknown>) {
   const saved = await rpc<PostRow>(client, "anya_work_save_post", {
     p_id: identifier(id), p_revision: revision(input.revision), p_title: text(input.title, "Title", 200).trim(),
