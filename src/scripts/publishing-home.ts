@@ -36,7 +36,7 @@ function initialize() {
     if (!validPdf(file)) { get("resume-status").textContent = "Choose a PDF no larger than 4 MiB."; return; }
     selectedResumeUrl = URL.createObjectURL(file);
     selectedPreview.href = selectedResumeUrl; selectedPreview.hidden = false;
-    get("resume-status").textContent = "PDF selected, not published. Review it locally before publishing or replacing your résumé.";
+    get("resume-status").textContent = "PDF selected, not published. Review it before publishing.";
   }
   resumeFile.addEventListener("change", reviewSelectedPdf);
   const dirty = () => loaded && JSON.stringify(categories) !== saved;
@@ -151,7 +151,7 @@ function initialize() {
       categories = result.categories; expectedCategories = structuredClone(result.categories); categoriesRevision = result.revision;
       saved = JSON.stringify(categories);
       replacements = {};
-      status.textContent = "Categories saved. Their order is live on the site.";
+      status.textContent = "Categories saved and live.";
     } catch (error) {
       if (error instanceof PublishingError && error.status === 409) {
         conflicted = true;
@@ -166,7 +166,7 @@ function initialize() {
   void requestPublishing<{ categories: WorkCategory[]; revision: number }>("/categories").then((result) => {
     categories = result.categories; expectedCategories = structuredClone(result.categories); categoriesRevision = result.revision;
     saved = JSON.stringify(categories); loaded = true;
-    status.textContent = "Categories are up to date."; render();
+    status.textContent = ""; render();
   }).catch((error) => { status.textContent = message(error); });
   render();
   get("category-reload").addEventListener("click", async () => {
@@ -196,7 +196,7 @@ function initialize() {
     try {
       const body = new FormData(); body.set("file", file);
       await requestPublishing("/resume", "POST", body);
-      get("resume-status").textContent = "Résumé published. The current PDF is available to download.";
+      get("resume-status").textContent = "Résumé published.";
       get("resume-state").textContent = "A résumé PDF is available.";
       get<HTMLAnchorElement>("resume-preview").href = `/api/publishing/resume?v=${Date.now()}`;
       get("resume-preview").hidden = false; get("resume-upload").textContent = "Replace résumé";

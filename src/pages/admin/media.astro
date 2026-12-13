@@ -16,7 +16,7 @@ try {
 ---
 <AdminLayout title="Media" authenticated={!errorMessage}>
   <div class="cms-body">
-    <AdminHeader title="Media" description="Inspect uploads and where they’re used. Save any open drafts before removing a file." />
+    <AdminHeader title="Media" description="Save open drafts before deleting files." />
     <main id="admin-main" class="pt-8">
       {errorMessage ? <p role="alert">{errorMessage}</p> : (
         <section id="uploads" aria-labelledby="uploads-heading">

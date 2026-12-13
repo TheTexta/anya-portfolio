@@ -50,7 +50,9 @@ test("homepage reviews the selected PDF locally and removes categories with revi
     return route.fulfill({ json: { categories, revision: 3 } });
   });
   await signIn(page);
+  await expect(page.locator("#category-status")).toBeEmpty();
   await page.getByLabel("Choose a PDF", { exact: true }).setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\nLocal review fixture") });
+  await expect(page.locator("#resume-status")).toHaveText("PDF selected, not published. Review it before publishing.");
   await expect(page.getByRole("link", { name: /Review selected PDF/ })).toHaveAttribute("href", /^blob:/);
   expect(uploads).toBe(0);
   await page.getByRole("button", { name: "Replace résumé", exact: true }).click();

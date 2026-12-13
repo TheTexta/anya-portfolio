@@ -39,6 +39,7 @@ test.beforeEach(async ({ context, request }) => {
 
 test("shared admin shell themes persist across navigation without changing public styling", async ({ page }, info) => {
   await page.goto("/admin");
+  await expect(page.locator(".admin-login p")).toHaveText(["For access or a password reset, contact the site owner."]);
   const appearance = page.getByLabel("Appearance", { exact: true });
   const account = page.locator(".cms-toggle");
   await expect(account).toHaveAccessibleName("Account");
@@ -109,6 +110,8 @@ test("block navigation, reordering and private device previews precede explicit 
   await page.getByRole("button", { name: "Move up", exact: true }).click();
   await expect(page.locator("#post-body .bn-block-content").first()).toHaveText("Credits");
   await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.locator("#post-preview")).toContainText("Private preview · includes unsaved edits");
+  await expect(page.locator("#post-preview")).toContainText("The public page layout may differ.");
   await expect(page.locator("#post-preview-body h2")).toHaveText("Credits");
   await page.getByRole("button", { name: "Mobile", exact: true }).click();
   expect(await page.locator(".preview-paper").evaluate(el => el.getBoundingClientRect().width)).toBeLessThanOrEqual(390);
@@ -123,6 +126,7 @@ test("block navigation, reordering and private device previews precede explicit 
   await page.locator("#block-controls").screenshot({ path: info.outputPath("block-controls-dark-mobile.png") });
   await page.locator("#post-publish").click();
   await expect(page.getByRole("dialog", { name: "Review before publishing" })).toBeVisible();
+  await expect(page.locator("#publish-review-note")).toHaveText("Publishing saves this draft and makes the post, images and films public.");
   await expect(page.locator("#publish-review-summary")).toContainText("2 blocks in reading order");
   await page.screenshot({ path: info.outputPath("publish-review-dark-mobile.png"), fullPage: true, style: "astro-dev-toolbar {display:none!important}" });
   expect(publications).toBe(0);

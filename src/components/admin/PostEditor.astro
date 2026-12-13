@@ -29,7 +29,7 @@ const { id } = Astro.props;
   <dialog id="post-publish-review" aria-labelledby="publish-review-heading" aria-describedby="publish-review-note" class="cms-review">
     <h2 id="publish-review-heading" class="text-xl font-medium">Review before publishing</h2>
     <p id="publish-review-summary" class="text-sm leading-relaxed"></p>
-    <p id="publish-review-note" class="text-sm leading-relaxed">This saves and publishes the draft shown here, including its images and films. Everyone can view the published post. Cancel to check the private preview first.</p>
+    <p id="publish-review-note" class="text-sm leading-relaxed">Publishing saves this draft and makes the post, images and films public.</p>
     <p id="publish-review-status" role="status" class="text-sm"></p>
     <div class="flex flex-wrap gap-3">
       <button id="post-publish-confirm" type="button" class="publishing-button publishing-primary">Publish now</button>
@@ -73,7 +73,7 @@ const { id } = Astro.props;
     </div>
     <section aria-labelledby="body-heading" class="mt-8">
       <h2 id="body-heading" class="text-lg font-medium">Post body</h2>
-      <p id="body-help" class="mt-2 text-sm leading-relaxed">Type / for block commands, or use the writing tools. Select a block and use Move up or Move down to change its reading order. Undo reverses the move.</p>
+      <p id="body-help" class="mt-2 text-sm leading-relaxed">Type / for block commands. Use Move up or Move down to reorder the selected block; Undo reverses the move.</p>
       <div id="body-toolbar" role="toolbar" aria-label="Post writing tools" class="mt-5 flex flex-wrap gap-2 border border-b-0 border-black p-3">
         <button id="block-paragraph" type="button" class="publishing-button">Add paragraph</button>
         <button id="block-heading" type="button" class="publishing-button">Add heading</button>
@@ -121,13 +121,13 @@ const { id } = Astro.props;
   </div>
   <section id="post-preview" hidden aria-labelledby="post-preview-title" data-preview-size="desktop" class="mx-auto mt-10 max-w-3xl pb-12">
     <div class="preview-tools">
-      <p class="text-sm">Private preview · current editor, not the live post</p>
+      <p class="text-sm">Private preview · includes unsaved edits</p>
       <div role="group" aria-label="Preview width" class="flex flex-wrap gap-2">
         <button id="preview-desktop" type="button" class="publishing-button" aria-pressed="true">Desktop</button>
         <button id="preview-mobile" type="button" class="publishing-button" aria-pressed="false">Mobile</button>
       </div>
     </div>
-    <p class="cms-note my-4">Check content and reading order at each width. This is an editor preview, not an exact copy of the public page layout. No shareable public preview link is created.</p>
+    <p class="cms-note my-4">Check content and reading order. The public page layout may differ.</p>
     <div class="preview-paper">
       <h2 id="post-preview-title" class="break-words text-3xl font-medium"></h2>
       <p id="post-preview-category" class="mt-3 text-sm"></p>
@@ -136,7 +136,7 @@ const { id } = Astro.props;
   </section>
   <section id="media-upload-panel" hidden aria-labelledby="media-upload-heading" class="mt-8 border border-black p-5 sm:p-6">
     <h2 id="media-upload-heading" class="text-lg font-medium">Add media</h2>
-    <p class="cms-note mt-2">Already uploaded it? Choose from the library to reuse it without transferring another copy. Selecting media changes this draft only.</p>
+    <p class="cms-note mt-2">Reuse a library upload or choose a new file. Only this draft changes.</p>
     <button id="media-browse" type="button" aria-controls="media-library" aria-expanded="false" class="publishing-button mt-4">Choose from library</button>
     <div id="media-library" class="mt-5 border-t border-black pt-5" hidden></div>
     <p id="media-upload-help" class="mt-2 max-w-prose text-sm leading-relaxed" hidden></p>

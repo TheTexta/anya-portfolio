@@ -36,8 +36,8 @@ export function openLibrary(
   const clear = button("Clear search");
   form.append(label, search, clear);
   const note = element("p", "text-sm leading-relaxed", kind === "image"
-    ? "Select a photograph to use it in this draft. Open its caption to review saved placements. Choosing an image won’t publish it."
-    : "Choose media for this draft. Usage shows saved versions only. Choosing an item won’t publish it.");
+    ? "Select an image for this draft. Open its caption for saved placements."
+    : "Select a video for this draft. Usage shows saved versions only.");
   const status = element("p", "text-sm leading-relaxed");
   status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite"); status.setAttribute("aria-atomic", "true");
   const retry = button("Try loading again"); retry.hidden = true;
@@ -101,7 +101,7 @@ export function openLibrary(
         metadata.append(element("p", "text-sm", `And ${remaining} other saved placement${remaining === 1 ? "" : "s"}.`));
       }
     }
-    if (kind === "video") row.append(element("p", "text-sm", "Upload and processing status will be checked after selection."), select);
+    if (kind === "video") row.append(element("p", "text-sm", "Readiness is checked after selection."), select);
     return row;
   }
   async function load(focusResults = false) {

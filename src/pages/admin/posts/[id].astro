@@ -14,7 +14,7 @@ catch (error) {
 ---
 <AdminLayout title="Edit blog post" authenticated={!errorMessage}>
   <div class="cms-body">
-    <AdminHeader showTitle title="Edit blog post" description="Write in blocks. Save privately, then publish when you’re ready." />
+    <AdminHeader showTitle title="Edit blog post" description="Saving a draft won’t change the live post." />
     <main id="admin-main" class="pt-8">
       {errorMessage ? <p role="alert" class="border border-black p-4 text-sm">{errorMessage}</p> : <PostEditor id={Astro.params.id!} />}
     </main>

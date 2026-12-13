@@ -42,6 +42,11 @@ and `npm run check` passed.
 
 ## Authoring
 
+Admin copy is kept brief: sign-in retains access/password-reset guidance, and
+editors retain upload limits, private/published distinctions, recovery instructions
+and deletion warnings without repeating the workspace feature list. Shared
+workspace sources and public-page copy are unchanged.
+
 1. Use **Add image/video → Choose from library** before uploading another copy.
    Search project names, descriptions or IDs; **Clear search** resets pagination.
    Select a thumbnail to choose an image, or expand its caption for the ID and

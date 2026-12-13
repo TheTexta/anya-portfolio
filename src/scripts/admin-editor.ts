@@ -185,8 +185,8 @@ function initialize() {
     publish.disabled = busy || uploading || !valid || !dirty();
     publish.textContent = busy ? "Publishing…" : "Publish changes";
     if (studyFields) get("case-study-status").textContent = validation || (dirty() ? "Unpublished changes." : "");
-    status.textContent = busy ? "Publishing your homepage…" : uploading ? "Uploading image. Your current portfolio has not changed."
-      : !valid ? validation : dirty() ? "Unpublished changes. Preview them, then publish when you’re ready." : lastMessage;
+    status.textContent = busy ? "Publishing…" : uploading ? "Uploading image. Live portfolio unchanged."
+      : !valid ? validation : dirty() ? "Unpublished changes." : lastMessage;
     const list = JSON.stringify(doc.segments.map((segment) => [segment.text, segment.linkId]));
     if (list !== lastList || forceFields) {
       lastList = list;
@@ -422,7 +422,7 @@ function initialize() {
       publishedStills = [...stills];
       renderStills();
       saved = JSON.stringify(currentDocument());
-      lastMessage = "Published. Your portfolio is up to date.";
+      lastMessage = "Published.";
       busy = false;
       refresh();
     } catch (error) {

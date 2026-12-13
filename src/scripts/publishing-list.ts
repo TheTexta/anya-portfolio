@@ -107,7 +107,7 @@ function initialize() {
       category.replaceChildren(new Option("Choose a category", ""));
       categories.forEach((item) => category.append(new Option(item.name, item.id)));
       category.disabled = !categories.length; create.disabled = !categories.length; render();
-      get("new-post-status").textContent = categories.length ? "Choose a category for your new draft." : "Add a work category in Homepage before creating a post.";
+      get("new-post-status").textContent = categories.length ? "" : "Add a work category in Homepage before creating a post.";
     } catch (error) { get("posts-status").textContent = message(error); get("posts-retry").hidden = false; }
   }
   get("posts-retry").addEventListener("click", () => void load());
