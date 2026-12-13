@@ -28,12 +28,13 @@ const result = (items: MediaLibraryItem[], nextOffset: number | null = null): Me
 });
 
 test("inline library: native keyboard selection, search/pages, empty/error recovery and teardown", async (t) => {
-  // Compile only the two browser modules; no dev server, bundler, or network.
-  const script = (await Promise.all(["publishing-api", "publishing-library"].map(async (name) => {
+  // Compile only the browser modules; no dev server, bundler, or network.
+  const script = (await Promise.all(["../lib/shared-cms/gallery", "publishing-api", "publishing-library"].map(async (name) => {
     const source = await readFile(new URL(`../src/scripts/${name}.ts`, import.meta.url), "utf8");
     return ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } })
       .outputText.replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
   }))).join("\n");
+  const css = await readFile(new URL("../src/lib/shared-cms/workspace.css", import.meta.url), "utf8");
   const browser = await chromium.launch({ headless: true });
   const requests: URL[] = [];
   let respond = async (_url: URL): Promise<{ status?: number; body: unknown }> => ({ body: result([item()]) });
@@ -49,9 +50,13 @@ test("inline library: native keyboard selection, search/pages, empty/error recov
         return route.fulfill({ status: response.status ?? 200, contentType: "application/json", body: JSON.stringify(response.body) });
       }
       assert.match(url.pathname, /^\/api\/admin\/publishing\/images\/[0-9a-f-]{36}$/);
+      if (url.pathname.endsWith(nextImage)) return route.fulfill({
+        contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="90"/>',
+      });
       return route.fulfill({ status: 404, body: "" }); // exercise failed-image fallback
     });
     await page.goto("https://anya.test/library");
+    await page.addStyleTag({ content: css });
     await page.addScriptTag({ content: script });
     await page.evaluate((kind) => {
       const harness = window as HarnessWindow;
@@ -77,6 +82,23 @@ test("inline library: native keyboard selection, search/pages, empty/error recov
       assert.deepEqual(await page.evaluate(() => (window as HarnessWindow).choices), [{ id: image, alt: "Anya behind the camera" }]);
       await page.evaluate(() => (window as HarnessWindow).libraryCleanup());
       await expect(page.getByRole("region", { name: "Image library" })).toHaveCount(0);
+      await page.close();
+    });
+    await t.test("fits private previews to their natural ratio and separates usage review from selection", async () => {
+      respond = async () => ({ body: result([item(), { ...item(nextImage), label: "Portrait" }]) });
+      const page = await browser.newPage({ viewport: { width: 320, height: 640 }, reducedMotion: "reduce" });
+      await mount(page);
+      const portrait = page.getByRole("button", { name: "Choose image: Portrait" });
+      await expect(portrait.locator("img")).toHaveCSS("object-fit", "contain");
+      await expect.poll(async () => {
+        const box = await portrait.boundingBox();
+        return box && box.width / box.height;
+      }).toBeCloseTo(2 / 3, 2);
+      await portrait.hover();
+      await expect(page.locator(".cms-gallery-frame")).toHaveCSS("opacity", "1");
+      await page.getByText("Portrait", { exact: true }).click();
+      await expect(page.getByText(`ID: ${nextImage}`)).toBeVisible();
+      assert.deepEqual(await page.evaluate(() => (window as HarnessWindow).choices), []);
       await page.close();
     });
     await t.test("paginates, restores earlier offset, submits literal search and explains empty results", async () => {

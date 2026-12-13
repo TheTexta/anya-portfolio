@@ -44,7 +44,8 @@ and `npm run check` passed.
 
 1. Use **Add image/video → Choose from library** before uploading another copy.
    Search project names, descriptions or IDs; **Clear search** resets pagination.
-   Images have authenticated thumbnails and explicit IDs; saved usage is still
+   Select a thumbnail to choose an image, or expand its caption for the ID and
+   saved placements. Images have authenticated previews; saved usage is still
    evidence of placement, not deletion permission. Films are checked for
    readiness only after selection. No filenames/readiness are invented.
 2. Upload instructions show accepted formats and limits. A selected filename/size

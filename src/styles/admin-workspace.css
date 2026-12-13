@@ -46,7 +46,8 @@
 .cms .history-comparison pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 1rem; }
 .cms .media-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 1rem; }
 .cms .media-results > li { border-bottom: 1px solid var(--cms-rule); padding-block: 1rem; }
-.cms .media-results img { background: var(--cms-surface); }
+.cms #media-library:has(.cms-gallery) form label { flex-basis: 15rem; }
+.cms #media-library .cms-gallery-caption summary { min-height: 2.75rem; padding-block: 0.5rem; }
 .cms .cms-review { overflow-y: auto; }
 .cms #publish-review-summary { white-space: pre-line; }
 .cms #post-history { width: min(64rem, 94vw); }

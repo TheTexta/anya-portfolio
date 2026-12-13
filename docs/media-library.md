@@ -26,8 +26,10 @@ publish content. Apply after the existing Anya CMS/work-publishing migrations an
   monochrome Tailwind/admin styles. Native forms/buttons support Tab, Enter and
   Space. A labelled search, live loading/error/empty status, retry, image fallback,
   and previous/next paging are included. It is not a modal or focus trap.
-- The shared workspace adapter presents image results in a responsive thumbnail
-  grid, labels canonical IDs, and provides **Clear search**. The Add media panel
+- The shared contact sheet shows uncropped images. Select a thumbnail to use it
+  in the draft. Expand a caption to check its ID and saved placements without
+  choosing the image; a single match shows these details immediately.
+  **Clear search** returns to the first page. The Add media panel
   introduces reuse before upload, shows selected local filename/size, and reports
   measured image-transfer progress separately from storage confirmation. Neither
   selecting nor uploading publishes the media.
