@@ -4,6 +4,7 @@ import type { AstroCookies } from "astro";
 import { backendConfig, cmsEnabled, env } from "./config.server";
 import { parseDocument, type PortfolioRecord } from "./content";
 import { defaultDocument } from "./default-content";
+import { defaultContact } from "./contact";
 import { HttpError } from "./http.server";
 import { verifyEditor } from "./access.server";
 import { createPublicCopyLoader, PortfolioOutage } from "./public-copy.server";
@@ -40,7 +41,7 @@ export async function requireEditor(cookies: AstroCookies, request: Request) {
 }
 
 export async function loadPortfolio(): Promise<PortfolioRecord> {
-  if (!cmsEnabled()) return { document: structuredClone(defaultDocument), revision: 0, updated_at: null };
+  if (!cmsEnabled()) return { document: structuredClone({ ...defaultDocument, contact: defaultContact }), revision: 0, updated_at: null };
   const { url, key } = backendConfig();
   // No session cookies here: the public response is identical for every visitor.
   let transportFailed = false;
@@ -65,7 +66,9 @@ export async function loadPortfolio(): Promise<PortfolioRecord> {
   // The SDK also reports invalid response JSON as status 0; that is not an outage.
   if (error && ((status === 0 && transportFailed) || status >= 500)) throw new PortfolioOutage();
   if (error || !data) throw new HttpError(503, "The portfolio is temporarily unavailable.");
-  return { document: parseDocument(data.document), revision: data.revision, updated_at: data.updated_at };
+  const document = parseDocument(data.document);
+  document.contact ??= { ...defaultContact };
+  return { document, revision: data.revision, updated_at: data.updated_at };
 }
 
 const publicCopy = createPublicCopyLoader(loadPortfolio);

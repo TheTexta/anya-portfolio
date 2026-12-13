@@ -91,25 +91,28 @@ export function typeStudy(panel: HTMLElement) {
   return stop;
 }
 
-export function studyPreview(media: HTMLElement, active = true) {
+// Keep the current film running until the newly selected stream actually plays.
+let selectedPreview: HTMLElement | undefined;
+let playingPreview: HTMLVideoElement | undefined;
+
+export function studyPreview(media: HTMLElement) {
   const image = media.querySelector("img")!;
-  const toggle = media.querySelector("button");
+  const panel = media.closest("article")!;
   const stream = media.dataset.stream;
   const enabled = matchMedia("(min-width: 64rem) and (prefers-reduced-motion: no-preference)");
-  let nearby = false, visible = false;
+  let visible = false;
   let player: HTMLVideoElement | undefined;
   let detach: (() => void) | undefined;
 
   function stop() {
+    if (playingPreview === player) playingPreview = undefined;
     detach?.();
     detach = undefined;
     player?.remove();
     player = undefined;
-    if (toggle) toggle.hidden = true;
   }
 
   function unavailable() {
-    const panel = media.closest("article")!;
     if (panel.classList.contains("study")) {
       panel.classList.remove("study", "lg:grid-cols-3");
       panel.classList.add("max-w-prose");
@@ -119,33 +122,21 @@ export function studyPreview(media: HTMLElement, active = true) {
   }
   image.addEventListener("error", unavailable);
   if (image.complete && !image.naturalWidth) return unavailable();
-  if (!toggle || !stream) return;
+  if (!stream) return;
 
-  const title = media.closest("article")!.querySelector("h2, h3")!.textContent;
   const cropped = !!image.style.aspectRatio;
-  let paused = false;
-  function setPaused(value: boolean) {
-    paused = value;
-    toggle!.dataset.playing = String(!paused);
-    toggle!.setAttribute("aria-label", `${paused ? "Play" : "Pause"} preview of ${title}`);
-  }
-
-  function updatePlayback(video: HTMLVideoElement) {
-    if (!active || !visible || paused || document.hidden) {
-      video.pause();
-    } else if (video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-      void video.play().catch(error => {
-        // Leaving the viewport can interrupt a pending play request.
-        if (player === video && error.name !== "AbortError") setPaused(true);
-      });
-    }
-  }
 
   const sync = async () => {
     if (!enabled.matches || media.hidden) return stop();
-    // A scroll changes playback only. Keep the stream, decoded frame and playhead.
-    if (player) return updatePlayback(player);
-    if (!active || (!nearby && !visible) || document.hidden) return;
+    if (!visible || document.hidden) return player?.pause();
+    if (selectedPreview !== media) return;
+    if (player) {
+      if (player.paused && player.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        // A blocked or interrupted play can be retried on the next hover.
+        void player.play().catch(() => {});
+      }
+      return;
+    }
     const video = document.createElement("video");
     player = video;
     video.muted = true;
@@ -164,12 +155,14 @@ export function studyPreview(media: HTMLElement, active = true) {
       }
     });
     media.append(video);
-    video.addEventListener("loadeddata", () => {
-      if (player !== video) return;
-      toggle.hidden = !active;
-      video.classList.toggle("opacity-0", !active);
-      updatePlayback(video);
-    }, {once:true});
+    video.addEventListener("loadeddata", sync, {once:true});
+    video.addEventListener("playing", () => {
+      if (player !== video || selectedPreview !== media || !visible || document.hidden) return video.pause();
+      if (playingPreview !== video) playingPreview?.pause();
+      playingPreview = video;
+      // Never cover a paused frame with the poster again.
+      video.classList.remove("opacity-0");
+    });
     const fallback = () => { if (player === video) stop(); };
     video.addEventListener("playback-unavailable", fallback);
     try {
@@ -179,32 +172,19 @@ export function studyPreview(media: HTMLElement, active = true) {
     } catch { fallback(); }
   };
 
-  toggle.addEventListener("click", () => {
-    if (!player) return;
-    setPaused(!paused);
-    updatePlayback(player);
+  function select() {
+    if (!enabled.matches || media.hidden) return;
+    selectedPreview = media;
+    void sync();
+  }
+  panel.addEventListener("pointerenter", event => {
+    if (event.pointerType !== "touch") select();
   });
-  // Buffer the opening frame before the mask enters the viewport.
-  new IntersectionObserver(([entry]) => {
-    nearby = !!entry?.isIntersecting;
-    if (nearby) void sync();
-  }, {rootMargin: "600px 0px"}).observe(media);
+  panel.addEventListener("focusin", select);
   new IntersectionObserver(([entry]) => {
     visible = !!entry?.isIntersecting;
     void sync();
   }).observe(media);
   document.addEventListener("visibilitychange", sync);
   enabled.addEventListener("change", sync);
-
-  // In the front-page layout, inactive stories show their poster and keep
-  // their playhead and any manual pause for the next visit.
-  return (selected: boolean) => {
-    if (active === selected) return;
-    active = selected;
-    if (player && (!active || player.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)) {
-      player.classList.toggle("opacity-0", !active);
-      toggle.hidden = !active;
-    }
-    void sync();
-  };
 }

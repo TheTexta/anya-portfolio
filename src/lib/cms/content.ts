@@ -16,6 +16,12 @@ export interface CaseStudySlot {
   slug: string | null;
 }
 
+export interface ContactContent {
+  message: string;
+  email: string;
+  linkedin: string;
+}
+
 export const caseStudyLabels = ["Media Communications", "Production", "Audience Strategy"] as const;
 export const MAX_CONTACT_STILLS = 40;
 
@@ -24,6 +30,7 @@ export interface PortfolioDocument {
   segments: { text: string; linkId?: string }[];
   links: PortfolioLink[];
   caseStudies?: CaseStudySlot[];
+  contact?: ContactContent;
   contactStills?: string[];
 }
 
@@ -62,6 +69,21 @@ export function safeLink(value: unknown): string {
   } catch {
     throw new ContentError("Enter a complete https:// or http:// link without a username or password.");
   }
+}
+
+export function parseContact(value: unknown): ContactContent {
+  const contact = object(value);
+  const message = text(contact.message, "Contact paragraph", 600, true).trim();
+  const email = text(contact.email, "Contact email", 254, true).trim();
+  const linkedin = text(contact.linkedin, "LinkedIn URL", 2048, true).trim();
+  if (!/^[a-zA-Z0-9_+-]+(?:\.[a-zA-Z0-9_+-]+)*@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(email) ||
+      email.split("@")[1]!.split(".").some(label => label.startsWith("-") || label.endsWith("-"))) {
+    throw new ContentError("Enter a contact email address, like name@example.com.");
+  }
+  if (!/^https:\/\/(?:[a-zA-Z0-9-]+\.)*linkedin\.com\/[^\s\\\u007f]+$/i.test(linkedin)) {
+    throw new ContentError("Enter a LinkedIn URL starting with https://www.linkedin.com/.");
+  }
+  return { message, email, linkedin: linkedin.replace(/^https:\/\/[^/]+/i, origin => origin.toLowerCase()) };
 }
 
 function parseCaseStudies(value: unknown): CaseStudySlot[] {
@@ -143,6 +165,7 @@ export function parseDocument(value: unknown): PortfolioDocument {
   if (links.some((link) => !used.has(link.id))) throw new ContentError("Remove unused link details before publishing.");
   const document: PortfolioDocument = { version: 1, segments, links };
   if (doc.caseStudies !== undefined) document.caseStudies = parseCaseStudies(doc.caseStudies);
+  if (doc.contact !== undefined) document.contact = parseContact(doc.contact);
   if (doc.contactStills !== undefined) {
     const ids = doc.contactStills;
     if (!Array.isArray(ids) || ids.length > MAX_CONTACT_STILLS ||

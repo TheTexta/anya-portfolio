@@ -2,11 +2,9 @@
 import type { WorkIndex } from "../lib/publishing/public.server";
 
 interface Props extends WorkIndex {
-  mobile?: boolean;
   currentSlug?: string;
 }
-const { categories, mobile, currentSlug } = Astro.props;
-const idPrefix = mobile ? "mobile-work-" : "work-";
+const { categories, currentSlug } = Astro.props;
 ---
 {categories.map(({ name, posts }) => (
   <section class="grid content-start gap-2">
@@ -17,10 +15,10 @@ const idPrefix = mobile ? "mobile-work-" : "work-";
           {posts.map((post) => (
             <li>
               <a
-                id={`${idPrefix}${post.slug}`}
+                id={`work-${post.slug}`}
                 href={`/work/${encodeURIComponent(post.slug)}`}
                 aria-current={post.slug === currentSlug ? "page" : undefined}
-                class="block cursor-pointer py-2 wrap-anywhere underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-offset-2 max-lg:font-medium max-lg:underline"
+                class="block cursor-pointer py-2 wrap-anywhere underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-offset-2"
               >{post.title}</a>
             </li>
           ))}

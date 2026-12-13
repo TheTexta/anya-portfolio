@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { defaultDocument } from "../src/lib/cms/default-content";
 import { parseDocument } from "../src/lib/cms/content";
+import { defaultContact } from "../src/lib/cms/contact";
 
 test("isolated Postgres: publication, RLS, site membership, assets, and stale-write protection", async () => {
   const db = new PGlite();
@@ -25,6 +26,7 @@ test("isolated Postgres: publication, RLS, site membership, assets, and stale-wr
     const migration = await readFile(new URL("../supabase/migrations/202611090001_anya_portfolio_cms.sql", import.meta.url), "utf8");
     await db.exec(migration);
     await db.exec(await readFile(new URL("../supabase/migrations/20261212211000_anya_contact_stills.sql", import.meta.url), "utf8"));
+    await db.exec(await readFile(new URL("../supabase/migrations/20261213230000_anya_contact.sql", import.meta.url), "utf8"));
     const seeded = await db.query<{ document: unknown }>("select document from public.anya_portfolio_content");
     assert.deepEqual(seeded.rows[0]!.document, defaultDocument);
     await db.exec(`insert into private.anya_portfolio_editors(user_id) values ('${editor}')`);
@@ -103,5 +105,21 @@ test("isolated Postgres: publication, RLS, site membership, assets, and stale-wr
     assert.deepEqual(await stills(), [editor]);
     await publishStills([], 4);
     assert.deepEqual(await stills(), []);
+
+    const contact = { ...defaultContact, email: "film+work@example.org", message: "Send me an email." };
+    const publishContact = (value: unknown) => db.query("select public.anya_publish_portfolio($1::jsonb, 5)",
+      [JSON.stringify({ ...defaultDocument, contact: value })]);
+    for (const invalid of [null, {}, { ...contact, message: "  " }, { ...contact, message: "🖤".repeat(301) },
+      { ...contact, email: "a@example.org?bcc=b@example.org" }, { ...contact, email: "a@b.org\ncc:a@b.org" },
+      { ...contact, linkedin: "javascript:alert(1)" }, { ...contact, linkedin: "https://linkedin.com.example.org/in/name" },
+      { ...contact, linkedin: "https://linkedin.com@evil.example/in/name" }]) {
+      assert.throws(() => parseDocument({ ...defaultDocument, contact: invalid }));
+      await assert.rejects(publishContact(invalid), /Invalid contact details/);
+    }
+    await publishContact(contact);
+    await assert.rejects(publishContact(defaultContact), /revision conflict/);
+    await publishStills([editor], 6);
+    const legacy = await db.query<{ document: unknown }>("select document from public.anya_portfolio_content");
+    assert.deepEqual(parseDocument(legacy.rows[0]!.document).contact, contact);
   } finally { await db.close(); }
 });

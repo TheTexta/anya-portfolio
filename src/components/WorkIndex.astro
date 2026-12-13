@@ -1,5 +1,6 @@
 ---
 import type { WorkIndex } from "../lib/publishing/public.server";
+import ProjectDirectory from "./ProjectDirectory.astro";
 import WorkCategories from "./WorkCategories.astro";
 import menuBars from "../assets/menu-bars.svg?url";
 import menuClose from "../assets/menu-close.svg?url";
@@ -11,18 +12,17 @@ interface Props extends WorkIndex {
 }
 const { categories, unavailable, currentSlug, contactHref } = Astro.props;
 ---
-<details id="mobile-work" class="relative z-40 size-16 lg:hidden">
-  <summary aria-controls="mobile-projects" class="work-toggle relative z-10 grid size-12 cursor-pointer place-items-center focus-visible:outline-offset-2">
+<details id="mobile-work" class="relative z-40 size-(--header-height) lg:hidden">
+  <summary aria-controls="mobile-projects" class="work-toggle relative z-10 grid size-(--header-height) cursor-pointer place-items-center focus-visible:-outline-offset-2">
     <span class="sr-only">Work index</span>
     <img src={menuBars} width="32" height="32" alt="" class="menu-bars" />
   </summary>
-  <div class="sheet fixed inset-0 flex flex-col bg-white text-[#280a20]">
-    <img src={menuClose} width="24" height="24" alt="" class="menu-close" />
-    <nav id="mobile-projects" aria-label="Projects" class="space-y-7 overflow-y-auto overscroll-contain px-8 text-sm">
-      {unavailable && <p>The project index is temporarily unavailable.</p>}
-      <WorkCategories categories={categories} mobile currentSlug={currentSlug} />
-    </nav>
-    <a href={contactHref} class="absolute px-3 font-medium underline-offset-2 hover:underline focus-visible:outline-offset-2">Contact</a>
+  <div class="sheet fixed inset-0 flex flex-col bg-white text-ink">
+    <img src={menuClose} width="32" height="32" alt="" class="menu-close size-(--header-height) shrink-0 p-4" />
+    <div class="overflow-y-auto overscroll-contain px-4">
+      <ProjectDirectory categories={categories} mobileMenu currentSlug={currentSlug} unavailable={unavailable} />
+    </div>
+    <a href={contactHref} class="mt-auto flex min-h-(--header-height) shrink-0 items-center self-start px-4 text-lg font-semibold underline-offset-2 hover:underline focus-visible:-outline-offset-2">Contact</a>
   </div>
 </details>
 <nav id="work-index" aria-label="Projects" class="-ml-4 hidden w-fit lg:col-span-5 lg:block">
@@ -73,27 +73,19 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
     left: 1rem;
     pointer-events: none;
   }
-  #mobile-work:not([open]) .work-toggle { width: 100%; height: 100%; }
+  #mobile-work {
+    margin-top: env(safe-area-inset-top);
+    margin-left: env(safe-area-inset-left);
+  }
   #mobile-work[open] .work-toggle {
     position: fixed;
-    top: max(1.5rem, env(safe-area-inset-top));
-    left: max(1.5rem, env(safe-area-inset-left));
+    top: env(safe-area-inset-top);
+    left: env(safe-area-inset-left);
   }
   #mobile-work[open] .menu-bars { display: none; }
-  .menu-close {
-    position: absolute;
-    top: calc(max(1.5rem, env(safe-area-inset-top)) + .75rem);
-    left: calc(max(1.5rem, env(safe-area-inset-left)) + .75rem);
-  }
   .sheet {
-    padding-top: calc(max(1.5rem, env(safe-area-inset-top)) + 3.25rem);
-    padding-bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 3.25rem);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     clip-path: inset(0);
-  }
-  .sheet > a {
-    bottom: max(1.375rem, env(safe-area-inset-bottom));
-    left: max(1.25rem, env(safe-area-inset-left));
-    padding-block: .625rem;
   }
   /* The header anchors both the full-width panel and this diagonal hover path.
      The positioned links and trigger remain above it. */

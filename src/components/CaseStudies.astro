@@ -10,7 +10,7 @@ const { studies } = Astro.props;
   class="flex flex-col gap-12 pt-4 pb-8 lg:gap-8 lg:pb-4">
   {studies.map(({ id, label, title, slug, media, excerpt }) => {
     return <article id={id} aria-label={label} class:list={["grid gap-8 lg:gap-4", media ? "study lg:grid-cols-3" : "max-w-prose"]}>
-      {media && <StudyMedia media={media} title={title} class="rounded-media lg:col-span-2" />}
+      {media && <StudyMedia media={media} class="rounded-media lg:col-span-2" />}
       <div class="flex min-w-0 flex-col gap-4 wrap-anywhere lg:gap-8">
         <h2 class="text-[clamp(1.875rem,10.26vw,2.5rem)] leading-[2.1875rem] font-bold tracking-[0.03em] max-lg:text-justify lg:text-[clamp(1.875rem,2.78vw,2.5rem)] lg:tracking-normal">
           {title}
@@ -45,7 +45,7 @@ const { studies } = Astro.props;
 
 <script>
   import { fitStudyCopy } from "../scripts/fit-study-copy";
-  import { studyPreview, typeStudy } from "../scripts/study-transition";
+  import { typeStudy } from "../scripts/study-transition";
 
   document.querySelectorAll<HTMLElement>("#case-studies").forEach(section => {
     const panels = [...section.querySelectorAll("article")];
@@ -53,8 +53,6 @@ const { studies } = Astro.props;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     panels.forEach((panel, index) => {
       const fit = fitStudyCopy(panel.querySelector<HTMLElement>(".summary")!);
-      const media = panel.querySelector<HTMLElement>(".study-media");
-      if (media) studyPreview(media);
       if (!index) return;
       // Reveal each new study once, never replaying its text at a scroll boundary.
       const reveal = new IntersectionObserver(([entry]) => {

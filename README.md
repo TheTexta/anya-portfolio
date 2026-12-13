@@ -99,10 +99,10 @@ and required test ports. These local tests do not replace approved backend accep
 - A, C and `?variant=d` use `src/components/CaseStudies.astro` for the stacked [Figma layout](https://www.figma.com/design/P5gauYoTKwX8KMVYytOVHu/Anyas-site?node-id=1-96)
   with fitted excerpts, images and aspect-ratio-aware video previews from the selected published projects. Configure them in
   **Homepage → Case studies**.
-- Contact navigates to the homepage’s `#contact` paragraph. It links to email and
-  LinkedIn inline, adding `/resume` only when a published PDF is available.
+- **Homepage → Contact** edits the `#contact` paragraph, email and LinkedIn
+  destinations. The résumé link appears only when a published PDF is available.
   Pink and violet shadows follow the pointer over the text. The photo trail is
-  paused; the [Contact stills gallery](docs/admin-cms.md#image-lifecycle) remains available in the CMS.
+  paused; the [Contact stills gallery](docs/admin-cms.md#image-lifecycle) is read-only in the CMS.
 - The optional CMS uses Supabase Auth/Postgres with site-specific editor access
   and separate private/published R2 image storage.
 

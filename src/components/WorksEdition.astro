@@ -1,6 +1,7 @@
 ---
 import "@fontsource/gilda-display/latin-400.css";
 import type { loadCaseStudies, WorkIndex } from "../lib/publishing/public.server";
+import ProjectDirectory from "./ProjectDirectory.astro";
 import StudyMedia from "./StudyMedia.astro";
 
 interface Props {
@@ -23,26 +24,16 @@ const categories = index?.categories ?? [];
           </div>
           {excerpt && (!position || !media) && <p class="excerpt">{excerpt}</p>}
         </div>
-        {media && <StudyMedia media={media} title={title} />}
+        {media && <StudyMedia media={media} />}
       </article>
     ))}
   </div>
 </section>}
 
-{categories.some(category => category.posts.length) && (
-  <nav aria-label="All projects" class="text-ink">
-    {categories.map(({ name, posts }) => (
-      <div>
-        <h2>{name}</h2>
-        {posts.map(({ title, slug }) => <a href={`/work/${encodeURIComponent(slug)}`}>{title}</a>)}
-        {!posts.length && <p>No published projects yet.</p>}
-      </div>
-    ))}
-  </nav>
-)}
+{categories.some(category => category.posts.length) && <ProjectDirectory categories={categories} />}
 
 <style>
-  #selected-works, nav {
+  #selected-works {
     --space: clamp(1rem, min(1.5vw, 2svh), 2rem);
     --rule: 1px solid currentColor;
   }
@@ -89,7 +80,7 @@ const categories = index?.categories ?? [];
     z-index: 1;
   }
   a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-  article:is(:hover, :focus-within) a, nav a:hover {
+  article:is(:hover, :focus-within) a {
     text-decoration: underline;
     text-decoration-thickness: .045em;
     text-underline-offset: .12em;
@@ -108,22 +99,6 @@ const categories = index?.categories ?? [];
     overflow: hidden;
     max-width: 60ch;
   }
-  nav {
-    display: grid;
-    padding-block: var(--space);
-    border-bottom: var(--rule);
-    overflow-wrap: anywhere;
-  }
-  nav h2 {
-    margin-bottom: .5rem;
-    font-size: clamp(1.125rem, 1.65vw, 1.5rem);
-    font-weight: 600;
-  }
-  nav a {
-    display: block;
-    padding-block: .5rem;
-    font: 400 1.5rem/1.2 var(--font-editorial);
-  }
   @media (width >= 42rem) {
     .stories { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     article:first-child { grid-column: 1 / -1; }
@@ -135,9 +110,6 @@ const categories = index?.categories ?? [];
       gap: var(--space);
     }
     .excerpt { margin-top: .25rem; }
-    nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    nav div:not(:last-child) { border-right: var(--rule); padding-right: var(--space); }
-    nav div:not(:first-child) { padding-left: var(--space); }
   }
   @media (width >= 64rem) {
     .stories { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
@@ -157,11 +129,6 @@ const categories = index?.categories ?? [];
     article:nth-child(2):last-child { grid-column: 2; }
   }
   @media (width < 42rem) {
-    nav div + div {
-      margin-top: var(--space);
-      border-top: var(--rule);
-      padding-top: var(--space);
-    }
     article:not(:first-child):has(.study-media:not([hidden])) {
       display: grid;
       grid-template-columns: 42% 1fr;
@@ -171,39 +138,3 @@ const categories = index?.categories ?? [];
     .credit { font-size: .875rem; }
   }
 </style>
-
-<script>
-  import { studyPreview } from "../scripts/study-transition";
-
-  const stories = [...document.querySelectorAll<HTMLElement>("#selected-works article")];
-  const previews = stories.map((story, index) => {
-    const media = story.querySelector<HTMLElement>(".study-media");
-    return media && studyPreview(media, index === 0);
-  });
-  let hovered = 0;
-  let current = 0;
-  function select(index: number) {
-    if (current === index) return;
-    previews[current]?.(false);
-    current = index;
-    previews[current]?.(true);
-  }
-  stories.forEach((story, index) => {
-    story.addEventListener("pointerenter", event => {
-      if (event.pointerType === "touch") return;
-      hovered = index;
-      select(index);
-    });
-    story.addEventListener("pointerleave", () => {
-      hovered = 0;
-      if (!story.querySelector(":focus-visible")) select(0);
-    });
-    story.addEventListener("focusin", () => select(index));
-    story.addEventListener("focusout", () => {
-      // Switching previews can itself hide a focused pause button.
-      queueMicrotask(() => {
-        if (!stories.some(item => item.matches(":focus-within"))) select(hovered);
-      });
-    });
-  });
-</script>

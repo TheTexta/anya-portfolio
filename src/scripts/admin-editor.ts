@@ -4,7 +4,8 @@ import { history, undo, redo, closeHistory } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import { baseKeymap } from "prosemirror-commands";
 import { fromEditorDocument, paragraphSchema, toEditorDocument } from "../lib/cms/editor";
-import { MAX_CONTACT_STILLS, parseDocument, type PortfolioLink, type PortfolioRecord } from "../lib/cms/content";
+import { MAX_CONTACT_STILLS, parseContact, parseDocument, type PortfolioLink, type PortfolioRecord } from "../lib/cms/content";
+import { contactParts } from "../lib/cms/contact";
 import { gallerySize, mountGallery } from "../lib/shared-cms/gallery";
 
 interface InitialData {
@@ -32,6 +33,11 @@ function initialize() {
   const destination = get<HTMLInputElement>("link-href");
   const studyFields = document.querySelector<HTMLFieldSetElement>("#case-study-fields");
   const studySlots = [...document.querySelectorAll<HTMLElement>("[data-study-slot]")];
+  const contactFields = get<HTMLFieldSetElement>("contact-fields");
+  const contactMessage = get<HTMLTextAreaElement>("contact-message");
+  const contactEmail = get<HTMLInputElement>("contact-email");
+  const contactLinkedin = get<HTMLInputElement>("contact-linkedin");
+  const resume = get<HTMLAnchorElement>("resume-preview");
   const imageChoice = get<HTMLSelectElement>("link-image");
   const imageUpload = get<HTMLInputElement>("image-upload");
   const uploadStatus = get("upload-status");
@@ -77,12 +83,37 @@ function initialize() {
     },
   });
 
+  function currentContact() {
+    return { message: contactMessage.value, email: contactEmail.value, linkedin: contactLinkedin.value };
+  }
+
+  function renderContact() {
+    const contact = currentContact();
+    const preview = get("contact-preview");
+    preview.replaceChildren();
+    for (const part of contactParts(contact, !resume.hidden)) {
+      if (!part.href) { preview.append(part.text); continue; }
+      const label = document.createElement("span");
+      label.className = "underline decoration-dotted underline-offset-4";
+      label.textContent = part.text;
+      preview.append(label);
+    }
+    const status = get("contact-status");
+    try {
+      parseContact(contact);
+      status.textContent = "";
+    } catch (error) {
+      status.textContent = (error as Error).message;
+    }
+  }
+
   function currentDocument() {
     const doc = fromEditorDocument(view.state.doc);
     doc.caseStudies = studyFields ? studySlots.map(slot => ({
       label: slot.querySelector("input")!.value,
       slug: slot.querySelector("select")!.value || null,
     })) : data.record.document.caseStudies;
+    doc.contact = currentContact();
     doc.contactStills = stills;
     return doc;
   }
@@ -177,7 +208,7 @@ function initialize() {
     get<HTMLButtonElement>("redo").disabled = busy || uploading || !redo(view.state);
     fields.disabled = busy || uploading;
     if (studyFields) studyFields.disabled = busy;
-    get<HTMLFieldSetElement>("stills-fields").disabled = busy || uploading;
+    contactFields.disabled = busy;
     imageUpload.disabled = busy || uploading || !data.canUpload;
     let valid = true;
     let validation = "";
@@ -240,6 +271,9 @@ function initialize() {
   get("undo").addEventListener("click", () => { undo(view.state, view.dispatch); view.focus(); });
   get("redo").addEventListener("click", () => { redo(view.state, view.dispatch); view.focus(); });
   studyFields?.addEventListener("input", () => refresh());
+  contactFields.addEventListener("input", () => { renderContact(); refresh(); });
+  new MutationObserver(renderContact).observe(resume, { attributes: true, attributeFilter: ["hidden"] });
+  renderContact();
   project?.addEventListener("change", () => {
     if (!activeId) return;
     const link = currentDocument().links.find(link => link.id === activeId)!;

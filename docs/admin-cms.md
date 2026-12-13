@@ -3,7 +3,7 @@
 ## Scope and status
 
 `/admin` is an invitation-only, single-page editor for the introductory paragraph,
-inline project links, case studies and optional link metadata.
+inline project links, case studies, contact details and optional link metadata.
 It keeps Astro, vanilla TypeScript, Tailwind utilities, and the public design.
 ProseMirror supplies selection, text editing, and paragraph undo/redo; there is no
 frontend framework or arbitrary-HTML/page-builder capability.
@@ -21,7 +21,7 @@ The original TVM, Post-Credits and McGill Wine Society phrases link to the newes
 published TVM, film and social projects respectively. The original link IDs and
 URLs identify these automatic choices. The public introduction renders plain
 text if a category is empty or a chosen project is withdrawn. Republication
-restores the link. There are no hover or focus previews on the homepage.
+restores the link. Biography links have no hover or focus previews.
 No third-party embeds are loaded. See [image attribution](../src/assets/SOURCES.md)
 and the [public layout specification](../DESIGN.md#layout).
 
@@ -62,17 +62,15 @@ remain authoritative; this does not activate shared membership enforcement.
   the top saves these choices and the biography together. Paragraph undo/redo
   only affects the paragraph. See [project publishing](./work-publishing.md#case-studies)
   for how previews follow published changes.
-- **Homepage → Contact stills** accepts up to 40 decorative JPEG, PNG or WebP
-  images, with the same 5 MiB and 24 megapixel limits as biography previews.
-  The shared gallery shows the current default frames or your custom set.
-  The photo trail is paused: publishing makes the files public, but the
-  homepage does not load or display them.
-  Select multiple files, review their 16:9 crops and remove individual stills
-  before choosing **Publish changes**. Uploads stop at the first failure; earlier
-  successful selections remain in the editor. **Undo still changes** restores
-  the last published set. **Use film frames** clears the selection on the next
-  publish, restoring the [bundled frames](../src/assets/SOURCES.md) from listed
-  projects. Removing a still does not delete or revoke its published image URL.
+- **Homepage → Contact** edits the closing paragraph (up to 600 characters),
+  email address and HTTPS LinkedIn URL. Use the words “email” and “LinkedIn”
+  in the text to place those links. The preview underlines linked words as you
+  type. A published PDF links “résumé” or adds a link at the end. Use **Publish
+  changes** to save the contact details with the rest of the homepage.
+- **Homepage → Contact stills** is read-only while the photo trail is paused.
+  The grayed-out gallery shows the [bundled frames](../src/assets/SOURCES.md)
+  or your published set. Publishing other changes preserves that selection.
+  Published image URLs remain public, but the homepage does not load the stills.
 - **Publish changes** explicitly replaces the published document. A stale tab
   cannot overwrite a newer revision. A failure leaves local edits and the prior
   published document intact. Leaving with edits invokes the browser's native
@@ -110,6 +108,21 @@ protected request. State-changing requests require an exact configured Origin;
 no mutation happens on GET. Admin pages/responses are private/no-store, noindex,
 non-frameable, and use no arbitrary user-authored HTML. The public page never
 uses an administrator's session or cookies for its content read.
+
+## Contact details
+
+`supabase/migrations/20261213230000_anya_contact.sql` adds validation for the
+optional `contact` object under the existing homepage revision lock. Apply it
+after the homepage CMS migration. It preserves contact details omitted by older
+clients, including on app rollback. No backfill is needed: a live document
+without `contact` uses the original paragraph and destinations. An outage
+snapshot contains only biography prose, so Contact shows an availability message.
+
+**Production, 2026-12-13:** Applied `20261213230000_anya_contact.sql` with its
+ledger entry. The recorded SQL digest matched the source. The trigger is enabled,
+RLS remains enabled, and neither anonymous nor authenticated clients can call the
+trigger function. The published document checksum and revision 2 were unchanged.
+Do not replay this migration.
 
 ## Image lifecycle
 

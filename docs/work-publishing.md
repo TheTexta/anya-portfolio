@@ -83,14 +83,14 @@ and stable project slugs in `caseStudies`. The public page reads published
 snapshots for those slugs. The first visible selection leads with an excerpt;
 up to two more appear as supporting stories. Each title and preview links to
 `/work/<slug>`. The first available image or video poster supplies the preview.
-Hovering or focusing another story moves the muted preview to that story.
 The index below lists all published projects by their actual categories, even
 when no projects are featured. The stacked variants (A, C, D) retain **Read more**
 links and show the current study’s label in the desktop Projects button.
-Desktop previews play muted while in view unless
-reduced motion is enabled. Previews load as they approach the viewport and keep
-their playback position when scrolled away. Each preview has its own bottom-left
-pause control; a manual pause persists on returning.
+On desktop, hover a film story or focus its link to start a muted preview.
+It keeps playing after the pointer leaves. When another film starts, the previous
+one pauses on its last frame. Hover or focus it again to resume from there.
+Scrolling out of view pauses playback. Small screens and reduced motion use stills.
+Playback controls are on the individual project pages.
 The poster sets the frame’s aspect ratio before playback. Once the stream loads,
 its dimensions take precedence unless the upload has an explicit crop.
 Republish a post to refresh its preview. Unpublishing hides

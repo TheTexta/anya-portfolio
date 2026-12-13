@@ -40,14 +40,25 @@ test("the mobile work index reveals every category and returns to the selected p
   const contact = page.getByRole("link", {name:"Contact", exact:true});
   await expect(menu).toBeHidden();
   await expect(contact).toBeHidden();
+  const closedToggle = await toggle.boundingBox();
+  const archive = page.getByRole("navigation", {name:"All projects"});
+  const directoryLayout = (nav: Element) => {
+    const top = nav.getBoundingClientRect().top;
+    return [...nav.querySelectorAll("h2, a")].map(item => {
+      const {x, y, width, height} = item.getBoundingClientRect();
+      return {x, y:y - top, width, height, font:getComputedStyle(item).font};
+    });
+  };
+  await page.evaluate(() => document.fonts.ready);
+  const archiveLayout = await archive.evaluate(directoryLayout);
   await toggle.click();
   for (const name of ["Film projects", "Social media", "TVM Productions"]) {
     await expect(menu.getByRole("heading", {name, exact:true})).toBeInViewport();
   }
   const title = menu.getByRole("link", {name:"Screen test"});
-  expect(await toggle.boundingBox()).toMatchObject({x:24, y:24, width:48, height:48});
-  expect(await menu.getByRole("heading").first().boundingBox()).toMatchObject({x:32, y:76});
-  expect(await title.boundingBox()).toMatchObject({x:48, y:108});
+  expect(await toggle.boundingBox()).toEqual(closedToggle);
+  expect(await page.locator(".menu-close").boundingBox()).toEqual(closedToggle);
+  expect(await menu.evaluate(directoryLayout)).toEqual(archiveLayout);
   await title.click();
   await expect(page.getByRole("main").getByRole("heading", {level: 1})).toHaveText("Screen test");
   await page.goBack();
@@ -110,7 +121,7 @@ test("the mobile sheet reverses mid-flight and switches instantly with reduced m
   const heading = sheet.getByRole("heading", {name:"Film Projects"});
   await expect(sheet).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("main")).toHaveJSProperty("inert", true);
-  await expect(heading).toHaveCSS("color", "rgb(40, 10, 32)");
+  await expect(heading).toHaveCSS("color", "rgb(4, 0, 15)");
   await expect(sheet.locator(".menu-close")).toBeVisible();
   await expect(toggle.locator(".menu-bars")).toBeHidden();
   expect((await heading.boundingBox())!.y).toBeCloseTo(halfway.headingY);

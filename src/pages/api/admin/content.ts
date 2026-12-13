@@ -20,7 +20,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     if (readError) throw new HttpError(503, "The paragraph could not be read. Try again.");
     if (current?.revision !== input.revision) throw new HttpError(409, "The homepage changed in another tab. Copy your edits, then reload before publishing.");
     // Older editors submit only the paragraph. Clearing the selection is explicit.
-    const { caseStudies: previous, contactStills } = parseDocument(current.document);
+    const { caseStudies: previous, contact, contactStills } = parseDocument(current.document);
+    if (!document.contact && contact) document.contact = contact;
     if (!document.contactStills && contactStills) document.contactStills = contactStills;
     if (!document.caseStudies && previous) document.caseStudies = previous;
     if (document.caseStudies && JSON.stringify(document.caseStudies) !== JSON.stringify(previous)) {

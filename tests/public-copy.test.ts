@@ -9,6 +9,7 @@ function published(revision = 1): PortfolioRecord {
   return {
     document: {
       ...structuredClone(defaultDocument),
+      contact: { message: "Send an email.", email: "old@example.com", linkedin: "https://linkedin.com/in/old" },
       caseStudies: [{ label: "Private after withdrawal", slug: "withdrawable-work" }],
       contactStills: ["00000000-0000-4000-8000-000000000001"],
     },

@@ -49,6 +49,7 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
       "202612120002_anya_video_retirement.sql", "202612120003_anya_draft_history.sql",
       "202612120004_anya_media_library.sql", "20261212211000_anya_contact_stills.sql",
       "20261213050101_anya_delete_post.sql", "20261213050102_anya_media_removal.sql",
+      "20261213230000_anya_contact.sql",
     ]) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${filename}`, import.meta.url), "utf8"));
     }

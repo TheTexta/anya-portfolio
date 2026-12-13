@@ -52,9 +52,10 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}, {wid
       expect(await menu.boundingBox()).toMatchObject({x:0, y:36, width:viewport.width});
       expect(await menu.getByRole("heading").last().boundingBox()).toMatchObject({x:968, y:70});
     } else {
-      expect(await toggle.boundingBox()).toMatchObject({x:24, y:24, width:48, height:48});
-      expect(await menu.getByRole("heading").first().boundingBox()).toMatchObject({x:32, y:76});
-      expect(await current.boundingBox()).toMatchObject({x:48, y:108});
+      expect(await toggle.boundingBox()).toMatchObject({x:0, y:0, width:64, height:64});
+      expect(await menu.getByRole("heading").first().boundingBox()).toMatchObject({x:16, y:80});
+      expect(await current.boundingBox()).toMatchObject({x:16, width:viewport.width - 32});
+      await expect(current).toHaveCSS("font-family", /Source Serif 4/);
     }
     await page.screenshot({path:testInfo.outputPath("project-sheet.png")});
     await expect(page.locator("main")).toHaveJSProperty("inert", !desktop);

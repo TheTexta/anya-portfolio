@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { invalidatePublicPortfolioCopy, loadPortfolio, loadPublicPortfolio } from "../src/lib/cms/backend.server";
 import { defaultDocument } from "../src/lib/cms/default-content";
+import { defaultContact } from "../src/lib/cms/contact";
 import { PortfolioOutage } from "../src/lib/cms/public-copy.server";
 import { DEFAULT_CATEGORIES } from "../src/lib/publishing/content";
 import { hasPublishedResume, loadCaseStudies, loadPublishedPost, loadWorkIndex } from "../src/lib/publishing/public.server";
@@ -50,12 +51,15 @@ test("anonymous outage fallback is public-only; editor, withdrawn works and rés
     throw new Error(`Unexpected fixture path: ${url.pathname}`);
   };
   try {
-    assert.equal((await loadPublicPortfolio()).revision, 7);
+    const legacy = await loadPublicPortfolio();
+    assert.equal(legacy.revision, 7);
+    assert.deepEqual(legacy.document.contact, defaultContact);
     assert.equal((await loadPublishedPost("published-work"))?.title, "Withdrawable title");
     assert.equal(await hasPublishedResume(), true);
     state = "outage";
     const stale = await loadPublicPortfolio();
     assert.deepEqual(stale.document.links, []);
+    assert.equal(stale.document.contact, undefined);
     await assert.rejects(loadPortfolio(), PortfolioOutage, "admin's live reader must not use the public snapshot");
     await assert.rejects(loadPublishedPost("published-work"));
     await assert.rejects(loadWorkIndex());
@@ -93,7 +97,7 @@ test("anonymous outage fallback is public-only; editor, withdrawn works and rés
     await assert.rejects(loadPublicPortfolio(), PortfolioOutage);
     process.env.CMS_ENABLED = "false";
     const count = requests;
-    assert.deepEqual((await loadPublicPortfolio()).document, defaultDocument);
+    assert.deepEqual((await loadPublicPortfolio()).document, { ...defaultDocument, contact: defaultContact });
     assert.equal(requests, count, "disabled CMS remains backend-free");
   } finally {
     invalidatePublicPortfolioCopy();

@@ -1,16 +1,18 @@
 ---
 import EditorialParagraph from "./EditorialParagraph.astro";
+import type { ContactContent } from "../lib/cms/content";
+import { contactParts } from "../lib/cms/contact";
 
-interface Props { hasResume: boolean }
-const { hasResume } = Astro.props;
+interface Props { contact?: ContactContent; hasResume: boolean }
+const { contact, hasResume } = Astro.props;
+// A biography-only outage snapshot has no live contact destinations.
+const parts = contact ? contactParts(contact, hasResume) : [{ text: "Contact details are temporarily unavailable.", href: undefined }];
 ---
 
 <section id="contact" aria-label="Contact" tabindex="-1"
   class="relative isolate flex min-h-[calc(100svh-var(--header-height)-var(--footer-height))] items-center justify-center overflow-clip py-20 focus:outline-none">
   <EditorialParagraph class="relative text-pretty">
-    I’m looking for a job or internship in media and film.
-    Feel free to reach out by <a href="mailto:anyakasurii@gmail.com">email</a>{hasResume ? "," : " or"}
-    connect with me on <a href="https://www.linkedin.com/in/anya-kasuri-75182322a/">LinkedIn</a>{hasResume && <> or have a look at my <a href="/resume">résumé</a></>}.
+    {parts.map(({text, href}) => href ? <a href={href}>{text}</a> : text)}
   </EditorialParagraph>
 </section>
 

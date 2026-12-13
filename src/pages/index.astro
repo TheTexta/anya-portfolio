@@ -64,7 +64,7 @@ const edition = variant === "e";
       {edition
         ? <WorksEdition studies={studies} index={index} />
         : studies.length > 0 && <CaseStudies studies={studies} />}
-      <Contact hasResume={hasResume} />
+      <Contact contact={portfolio.document.contact} hasResume={hasResume} />
     </main>
     <footer class="hidden h-(--footer-height) items-center justify-center bg-white px-4 text-center text-xs font-bold lg:flex">
       <a href="https://dextery.dev/" class="flex h-full items-center underline-offset-2 hover:underline"><span>designed by: dexter.dev</span></a>

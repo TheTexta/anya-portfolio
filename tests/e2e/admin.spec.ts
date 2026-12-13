@@ -210,51 +210,75 @@ test("upload UI validates type, retains failed replacements, and requires image 
   await expect(page.locator("#selected-image")).toHaveAttribute("src", `/api/admin/uploads/${id}`);
 });
 
-test("contact stills stay private until publication, survive reload, and can be cleared", async ({ page, request }) => {
+test("contact edits preview locally and publish with the homepage revision", async ({ page, request }, info) => {
   await signIn(page);
-  const ids = ["00000000-0000-4000-8000-000000000011", "00000000-0000-4000-8000-000000000012"];
-  let next = 0;
-  await page.route("**/api/admin/uploads", route => route.fulfill({json:{
-    id: ids[next++], url: "https://uploads.example.test/fixture",
-  }}));
-  await page.route("https://uploads.example.test/fixture", route => route.fulfill({status:200, headers:{"Access-Control-Allow-Origin":origin}}));
-  await page.route("**/api/admin/uploads/*", route => route.request().method() === "GET"
-    ? route.fulfill({contentType:"image/png", body:pixel})
-    : route.fulfill({json:{id:route.request().url().split("/").pop()}}));
-  const input = page.getByLabel("Upload contact stills");
-  const publish = page.getByRole("button", {name:"Publish changes"});
-  await input.setInputFiles({name:"unsafe.svg", mimeType:"image/svg+xml", buffer:Buffer.from("<svg/>")});
-  await expect(page.locator("#stills-status")).toContainText("No files were uploaded");
-  await input.setInputFiles(ids.map(id => ({name:`${id}.png`, mimeType:"image/png", buffer:pixel})));
-  await expect(page.locator("#stills-list img")).toHaveCount(2);
-  const gallery = page.getByRole("group", {name:"2 of 40 custom stills"});
-  const thumbnail = gallery.locator(".cms-thumbnail").first();
-  await thumbnail.hover();
-  await expect(gallery.locator(".cms-gallery-frame")).toHaveAttribute("data-visible", "");
-  const crop = await thumbnail.boundingBox();
-  expect(crop!.width / crop!.height).toBeCloseTo(16 / 9, 2);
-  await page.getByRole("button", {name:"Remove contact still 1"}).click();
-  await expect(page.getByRole("button", {name:"Remove contact still 1"})).toBeFocused();
-  await expect(page.locator("#stills-list img")).toHaveAttribute("src", `/api/admin/uploads/${ids[1]}`);
-  await publish.click();
-  await expect(page.locator("#editor-status")).toContainText("Wait for every image");
-  expect(await (await request.get("/")).text()).not.toContain(ids[1]);
-  await request.post(`${backend}/__state`, {data:{publishedAssets:ids}});
+  const message = page.getByRole("textbox", { name: "Contact paragraph", exact: true });
+  const email = page.getByLabel("Contact email", { exact: true });
+  const linkedin = page.getByLabel("LinkedIn URL", { exact: true });
+  const publish = page.getByRole("button", { name: "Publish changes" });
+  await expect(message).toHaveValue(/^I’m looking for a job/);
+  await expect(publish).toBeDisabled();
+  await message.fill("For directing work, send me an email or find me on LinkedIn.");
+  await email.fill("film+hello@example.org");
+  await linkedin.fill("https://example.org/in/anya");
+  await expect(page.locator("#contact-status")).toContainText("LinkedIn URL");
+  await expect(publish).toBeDisabled();
+  await linkedin.fill("https://www.linkedin.com/in/example/");
+  await expect(page.locator("#contact-preview span")).toHaveText(["email", "LinkedIn"]);
+  const section = page.getByRole("region", { name: "Contact", exact: true });
+  await section.screenshot({path: info.outputPath("contact-editor.png")});
+  await page.setViewportSize({width:390, height:844});
+  await section.screenshot({path: info.outputPath("contact-editor-mobile.png")});
+  expect(await (await request.get("/")).text()).not.toContain("film+hello@example.org");
   await publish.click();
   await expect(page.locator("#editor-status")).toContainText("Published.");
-  const src = `https://images.example.test/anya/previews/${ids[1]}.webp`;
+  await page.reload();
+  await expect(email).toHaveValue("film+hello@example.org");
+  await expect(publish).toBeDisabled();
+  const {document, revision} = await (await request.get(`${backend}/__state`)).json();
+  delete document.contact;
+  await expect(await page.request.post("/api/admin/content", {
+    headers: { Origin: origin }, data: { document, revision },
+  })).toBeOK();
+  await page.goto("/#contact");
+  await expect(section.getByRole("paragraph")).toHaveText("For directing work, send me an email or find me on LinkedIn.");
+  await expect(section.getByRole("link", { name: "email" })).toHaveAttribute("href", "mailto:film+hello@example.org");
+  await expect(section.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/example/");
+  await expect(section.getByRole("link", { name: "résumé" })).toHaveCount(0);
+  await request.post(`${backend}/__state`, { data: { hasResume: true } });
+  await page.reload();
+  await expect(section.getByRole("link", { name: "résumé" })).toHaveAttribute("href", "/resume");
+  await request.post(`${backend}/__reset`, { data: {} });
+});
+
+test("paused contact stills stay read-only and survive other homepage edits", async ({ page, request }) => {
+  await signIn(page);
+  const input = page.getByLabel("Upload contact stills");
+  await expect(input).toBeDisabled();
+  const id = "00000000-0000-4000-8000-000000000012";
+  const { document, revision } = await (await request.get(`${backend}/__state`)).json();
+  const publishSet = () => page.request.post("/api/admin/content", {
+    headers: { Origin: origin },
+    data: { revision, document: { ...document, contactStills: [id] } },
+  });
+  expect((await publishSet()).ok()).toBe(false);
+  expect(await (await request.get("/")).text()).not.toContain(id);
+  await request.post(`${backend}/__state`, { data: { publishedAssets: [id] } });
+  await expect(await publishSet()).toBeOK();
+  const src = `https://images.example.test/anya/previews/${id}.webp`;
   await page.route(src, route => route.fulfill({contentType:"image/png", body:pixel}));
   await page.reload();
   await expect(page.locator("#stills-list img")).toHaveAttribute("src", src);
+  await expect(page.getByRole("button", { name: "Remove contact still 1" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Use film frames" })).toBeDisabled();
   expect(await (await request.get("/")).text()).not.toContain(src);
-  await page.getByRole("button", {name:"Use film frames"}).click();
-  await page.getByRole("button", {name:"Undo still changes"}).click();
-  await expect(publish).toBeDisabled();
-  await page.getByRole("button", {name:"Use film frames"}).click();
-  await publish.click();
+  await page.getByRole("button", { name: "TVM President." }).click();
+  await page.getByLabel("Published project", { exact: true }).selectOption("/work/screen-test");
+  await page.getByRole("button", { name: "Publish changes" }).click();
   await expect(page.locator("#editor-status")).toContainText("Published.");
+  await expect(input).toBeDisabled();
   await page.reload();
-  await expect(page.locator("#stills-count")).toContainText("Film frames from published projects");
+  await expect(page.locator("#stills-list img")).toHaveAttribute("src", src);
 });
 
 test("unlink and undo work; editor is usable at desktop and phone widths", async ({ page }) => {

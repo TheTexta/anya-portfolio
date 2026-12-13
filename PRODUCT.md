@@ -25,7 +25,7 @@ A minimal personal portfolio introducing Anya Kasuri and linking directly to her
 - Homepage administration owns the rich biography, contact stills, résumé PDF, and category names and order. The separate blog workspace owns the ordered text, images and films in posts. Publishing is explicit; site-specific editor access is required.
 - The homepage and `/work/` pages share the header, Projects dropdown and full-screen mobile menu. Both menus list published posts by category. On project pages the name links home. Videos use the project-scoped integration with the shared video backend, and public readers do not load the authoring editor.
 - Homepage editors can feature up to three published projects and label their categories. The first leads Selected Works, with two supporting stories and one active desktop film preview at a time. An always-visible index groups all published projects by category, independent of featured selections.
-- Contact leads to a first-person closing paragraph about jobs and internships in media and film. It links to email and LinkedIn, plus the résumé when published. The credit footer is desktop-only.
+- Contact leads to an editable closing paragraph with inline email and LinkedIn links, plus the résumé when published. The credit footer is desktop-only.
 - Production database, account grants, and R2/shared-delivery configuration were activated with owner approval on 2026-11-09. Application deployment and acceptance evidence are tracked in `docs/admin-cms.md`.
 - The public repository is `TheTexta/anya-portfolio`; the production Vercel origin is `https://anya-portfolio-liard.vercel.app`.
 
