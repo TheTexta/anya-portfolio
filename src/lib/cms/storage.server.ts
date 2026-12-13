@@ -45,12 +45,15 @@ export async function startUpload(service: SupabaseClient, userId: string, input
   }
   const { client, staging } = storage();
   const id = randomUUID();
+  // Removal uses the row's age. A delayed insert acknowledgement must not
+  // extend the signed write window beyond that creation-time boundary.
+  const signingDate = new Date();
   const { error } = await service.from("anya_portfolio_assets").insert({ id, created_by: userId });
   if (error) throw new HttpError(503, "The upload could not be started. Try again.");
   const url = await getSignedUrl(client, new PutObjectCommand({
     Bucket: staging, Key: `incoming/${id}`, ContentType: input.type as string,
     ContentLength: input.size as number,
-  }), { expiresIn: 120 });
+  }), { expiresIn: 120, signingDate });
   return { id, url };
 }
 

@@ -197,7 +197,8 @@ export async function prepareFileRemoval(kind: "image" | "pdf" | "homepage", id:
   const files = await Promise.all(keys.map(async (Key, index) => {
     const entry = await head(bucket, Key);
     if (!entry && pending) return null;
-    if (!entry?.ETag || !entry.ContentLength || entry.ContentLength > 5 * 1024 * 1024 ||
+    if (!entry?.ETag || !/^"[^"\r\n]+"$/.test(entry.ETag) ||
+        !entry.ContentLength || !Number.isSafeInteger(entry.ContentLength) || entry.ContentLength < 1 || entry.ContentLength > 5 * 1024 * 1024 ||
         (!(kind === "homepage" && index === 1) && !/^[a-f0-9]{64}$/.test(entry.Metadata?.sha256 || ""))) {
       throw new HttpError(409, "File ownership could not be verified. Reload Media to check the upload.");
     }

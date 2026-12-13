@@ -41,13 +41,14 @@ test("only remove the reserved private original and preview; resume partial clea
   const files = new Set([...keys, "work/originals/other"]);
   const deleted: string[] = [];
   let replaced = false;
+  let wildcard = true;
   t.mock.method(S3Client.prototype, "send", async (command: HeadBucketCommand | HeadObjectCommand | DeleteObjectCommand) => {
     assert.equal(command.input.Bucket, "anya-portfolio-staging");
     if (command instanceof HeadBucketCommand) return {};
     const key = command.input.Key!;
     if (command instanceof HeadObjectCommand) {
       if (!files.has(key)) throw Object.assign(new Error(), { name: "NotFound", $metadata: { httpStatusCode: 404 } });
-      return { ETag: replaced ? '"replaced"' : `"${key}"`, ContentLength: 100, Metadata: { sha256: hash } };
+      return { ETag: wildcard ? "*" : replaced ? '"replaced"' : `"${key}"`, ContentLength: 100, Metadata: { sha256: hash } };
     }
     assert.ok(command instanceof DeleteObjectCommand);
     assert.equal(command.input.IfMatch, `"${key}"`);
@@ -56,6 +57,9 @@ test("only remove the reserved private original and preview; resume partial clea
     return {};
   });
   await assert.rejects(deleteUpload(f.client, id, { ...input, confirm: false }), { status: 400 });
+  await assert.rejects(deleteUpload(f.client, id, input), { status: 409 });
+  assert.equal(f.row.pending, false);
+  wildcard = false;
   f.conflict(true);
   await assert.rejects(deleteUpload(f.client, id, input), { status: 409 });
   assert.deepEqual(deleted, []);

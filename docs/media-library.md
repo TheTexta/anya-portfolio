@@ -22,7 +22,8 @@ retained versions also protect the upload, including percent-encoded IDs.
 Retired film references retain their IDs independently of uploads.
 
 Only private, complete homepage images past the five-minute upload window are
-eligible. Published addresses and promotions remain protected, including public
+eligible. The two-minute PUT signature is dated before registration, so an
+insert delay cannot extend the write window. Published addresses and promotions remain protected, including public
 copies left by a previous failed publish. Homepage writes must claim the row
 before writing a derivative. If finalization is interrupted, let the writer
 drain (runtime must be bounded below 30 minutes), then the same editor can
