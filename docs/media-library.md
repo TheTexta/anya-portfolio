@@ -1,4 +1,56 @@
-# Private in-post media library
+# Private media library
+
+## Media workspace
+
+**Media** (`/admin/media`) shows registered homepage uploads, blog images,
+films and résumé PDFs, newest first. Inspect a file to preview it, download a PDF,
+or follow links to saved uses. Up to six placements are shown alongside the total.
+Bundled assets, external embeds and unregistered bucket objects aren't included.
+Save any open drafts before using **Delete file → Delete permanently**. A
+browser-only edit isn't a saved placement. Post deletion never deletes files.
+
+The authenticated, no-store `GET /api/admin/publishing/uploads` list and single
+item inspection use a separate server-only read model. `POST /uploads/:id/delete`
+under the same API requires same origin, editor access, the reviewed upload
+timestamp, kind, pending state and explicit confirmation. `anya_reserve_removal`
+rechecks under the registration lock before removing the item from selection
+and writing a private cleanup receipt in one transaction. New saves and restores
+lock their referenced rows. A replaced résumé is eligible, the active one is not.
+Draft, history, pending publication, snapshot, grant and retirement uses block
+deletion. Retired film references retain their IDs independently of uploads.
+
+Only private, complete homepage images past the five-minute upload window are
+eligible. Published addresses and promotions remain protected, including public
+copies left by a previous failed publish. Homepage writes must claim the row
+before writing a derivative. If finalization is interrupted, let the writer
+drain (runtime must be bounded below 30 minutes), then the same editor can
+retry `POST /api/admin/uploads/:id` after 30 minutes. It uses a fenced claim,
+create-only PUT and read-back on conflict; never manually clear the claim.
+The server
+uses exact Anya-owned keys, checks the stored digest metadata, issues conditional
+deletes and checks absence. It never lists a bucket or removes published images.
+For films the project service must confirm ready/private state, no references,
+safe deletion of source and derivatives, and the exact removed ID.
+
+The private receipt pins the original storage scope, keys, sizes, ETags and
+digest metadata. Retries tolerate missing files but reject replacements and
+account changes. If confirmation is lost, refresh Media. **Cleanup pending → Inspect → Retry
+cleanup** resumes the reserved operation. No automatic retry, undo, or global
+cleanup runs. On persistent errors check scoped storage access, object metadata,
+the video service and the receipt; never clear the reservation to make a file
+selectable again.
+
+Local release sequence (requires owner approval): after history, library and
+contact stills, apply `20261213050101_anya_delete_post.sql` then
+`20261213050102_anya_media_removal.sql`. Release the video service's `delete-unused`
+operation before the app. Drain older writers before permitting removals.
+Verify scoped HeadBucket, HeadObject, create-only PutObject and conditional
+DeleteObject behavior against dedicated fixtures before enabling the server-only
+`CMS_MEDIA_DELETE_ENABLED=true` (default off). Roll back app controls first;
+retain both schemas, receipts and service retry support until all jobs resolve.
+Production storage and video deletion are not exercised by local tests.
+
+## In-post picker
 
 Local source only; this change does not deploy a migration, alter storage, or
 publish content. Apply after the existing Anya CMS/work-publishing migrations and
@@ -122,6 +174,7 @@ inventoried. Library selection never deletes or unpublishes anything.
 
 ```sh
 node --import tsx --test tests/publishing-library.test.ts
+node scripts/check-deletion-races.mjs  # disposable local postgres:15-alpine, no pull
 node --import tsx --test tests/publishing-library-ui.browser.ts
 npm run test:e2e -- publishing-ui.spec.ts
 npm run check

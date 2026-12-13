@@ -9,7 +9,7 @@ and an optional protected publishing workspace at `/admin`.
 - A lead project and up to two supporting stories, followed by an always-visible index of published projects grouped by category.
 - Dotted biography links open published projects directly, including without JavaScript.
 - A category index with individual project pages, and a résumé download when a PDF is published.
-- Protected Homepage and Blog posts workspaces for text, images and original films.
+- Protected Homepage, Blog posts and [Media](docs/media-library.md#media-workspace) workspaces for text, images, résumé PDFs and original films.
   Posts support private autosave, [draft history and restore](docs/draft-history.md),
   an [in-editor media library](docs/media-library.md) with the shared image
   contact sheet and explicit publication.

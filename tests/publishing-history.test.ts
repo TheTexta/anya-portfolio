@@ -264,11 +264,14 @@ test("restore rejects missing/cross-post versions, invalid revisions, removed ca
     )).rows[0]!.category_id, film.id);
     // Put the category back to isolate reference validation failures.
     await s.call("anya_work_set_categories", [JSON.stringify(DEFAULT_CATEGORIES), 1]);
-    await s.db.exec("delete from public.anya_work_assets");
+    // Simulate inconsistent legacy data as the fixture owner; the service
+    // cannot bypass the new usage-checked removal RPC.
+    await assert.rejects(s.db.exec("delete from public.anya_work_assets"), /permission denied/);
+    await s.db.exec("reset role; delete from public.anya_work_assets; set role service_role");
     await assert.rejects(restoreDraft(s.client, post, { revision: 2, sourceRevision: 1 }), isStatus(400));
     await s.db.exec(`insert into public.anya_work_assets(id, kind, storage_key, sha256, size, content_type, created_by)
       values ('${image}', 'image', 'work/images/${image}.webp', '${"a".repeat(64)}', 100, 'image/webp', '${editor}');
-      delete from public.anya_work_videos;`);
+      reset role; delete from public.anya_work_videos; set role service_role;`);
     await assert.rejects(restoreDraft(s.client, post, { revision: 2, sourceRevision: 1 }), isStatus(400));
     // Owner-only corruption simulates data that no longer meets the current
     // validation contract; the service's normal save path must still reject it.

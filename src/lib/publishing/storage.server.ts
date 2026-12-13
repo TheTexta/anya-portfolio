@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { env } from "../cms/config.server";
 import { HttpError } from "../cms/http.server";
@@ -10,7 +10,7 @@ import { identifier } from "./content";
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 type Asset = { id: string; kind: "image" | "pdf"; storage_key: string; sha256: string; size: number; content_type: string };
 
-function storage() {
+function storage(maxAttempts?: number) {
   const localEndpoint = localS3Endpoint();
   if (!["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_STAGING_BUCKET", ...(localEndpoint ? [] : ["R2_ACCOUNT_ID"])].every((key) => env(key))) {
     throw new HttpError(503, "Private work uploads are not configured yet.");
@@ -22,6 +22,7 @@ function storage() {
       region: localEndpoint ? "us-east-1" : "auto",
       endpoint: localEndpoint || `https://${env("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com`,
       forcePathStyle: Boolean(localEndpoint),
+      ...(maxAttempts ? { maxAttempts } : {}),
       credentials: { accessKeyId: env("R2_ACCESS_KEY_ID")!, secretAccessKey: env("R2_SECRET_ACCESS_KEY")! },
       requestChecksumCalculation: "WHEN_REQUIRED", responseChecksumValidation: "WHEN_REQUIRED",
     }),
@@ -165,4 +166,59 @@ export function assetResponse(bytes: Uint8Array, kind: "image" | "pdf"): Respons
     "Content-Security-Policy": "sandbox; default-src 'none'",
     ...(kind === "pdf" ? { "Content-Disposition": 'attachment; filename="Anya-Kasuri-Resume.pdf"' } : {}),
   } });
+}
+
+/** Only registered Anya keys. No bucket listing, caller-supplied paths or
+ * published deletes. Recheck after reservation and on ambiguous retries. */
+export async function prepareFileRemoval(kind: "image" | "pdf" | "homepage", id: string, pending: boolean) {
+  identifier(id);
+  const { client, bucket } = storage(1);
+  const published = env("R2_PUBLISHED_BUCKET");
+  if (bucket !== "anya-portfolio-staging" || published !== "anya-portfolio") {
+    throw new HttpError(503, "The Anya storage location could not be verified.");
+  }
+  const keys = kind === "homepage" ? [`ready/${id}.webp`, `incoming/${id}`]
+    : kind === "image" ? [`work/images/${id}.webp`, `work/originals/${id}`] : [`work/resumes/${id}.pdf`];
+  async function head(Bucket: string, Key: string) {
+    try { return await client.send(new HeadObjectCommand({ Bucket, Key })); }
+    catch (error) {
+      if (error instanceof Error && error.name === "NotFound" && "$metadata" in error &&
+          (error.$metadata as { httpStatusCode?: number }).httpStatusCode === 404) return null;
+      throw error;
+    }
+  }
+  await client.send(new HeadBucketCommand({ Bucket: bucket }));
+  async function verifyPrivate() {
+    if (kind !== "homepage") return;
+    await client.send(new HeadBucketCommand({ Bucket: published }));
+    if (await head(published!, `previews/${id}.webp`)) throw new HttpError(409, "This image has a public copy.");
+  }
+  await verifyPrivate();
+  const files = await Promise.all(keys.map(async (Key, index) => {
+    const entry = await head(bucket, Key);
+    if (!entry && pending) return null;
+    if (!entry?.ETag || !entry.ContentLength || entry.ContentLength > 5 * 1024 * 1024 ||
+        (!(kind === "homepage" && index === 1) && !/^[a-f0-9]{64}$/.test(entry.Metadata?.sha256 || ""))) {
+      throw new HttpError(409, "File ownership could not be verified. Reload Media to check the upload.");
+    }
+    return { key: Key, etag: entry.ETag, hash: entry.Metadata?.sha256 ?? null, size: entry.ContentLength };
+  }));
+  const scope = sha256(Buffer.from(JSON.stringify([localS3Endpoint() || env("R2_ACCOUNT_ID"), bucket, published])));
+  const inventory = { scope, files };
+  async function remove(reserved: typeof inventory) {
+    if (reserved?.scope !== scope || reserved.files?.length !== files.length || files.some((file, index) => {
+      const original = reserved.files[index];
+      return !original || original.key !== keys[index] || (file && (file.etag !== original.etag ||
+        file.hash !== original.hash || file.size !== original.size));
+    })) throw new HttpError(409, "The stored file changed. Cleanup is paused.");
+    await verifyPrivate();
+    for (const [index, file] of reserved.files.entries()) {
+      if (!file || !files[index]) continue;
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: file.key, IfMatch: file.etag }));
+    }
+    for (const key of keys) {
+      if (await head(bucket, key)) throw new HttpError(503, "Removal is still pending.");
+    }
+  }
+  return { inventory, remove };
 }

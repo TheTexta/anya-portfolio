@@ -36,7 +36,7 @@ grant.
 
 ## Permanent deletion
 
-Apply `202612130001_anya_delete_post.sql` after history and the media library,
+Apply `20261213050101_anya_delete_post.sql` after history and the media library,
 before releasing this editor. In **Blog posts**, open a live post and unpublish
 it first. Choose **Delete** on the draft row, review the title and address, then
 **Delete permanently**. Cancel or Escape leaves the draft unchanged. On an

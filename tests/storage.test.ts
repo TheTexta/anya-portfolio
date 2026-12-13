@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { startUpload, finishUpload, promoteImages } from "../src/lib/cms/storage.server";
 import { defaultDocument } from "../src/lib/cms/default-content";
 
-interface Asset { id: string; created_by?: string; status: string; sha256?: string; width?: number; height?: number }
+interface Asset { id: string; created_by?: string; status: string; sha256?: string; width?: number; height?: number; finalizing_at?: string | null }
 
 function fixture() {
   Object.assign(process.env, {
@@ -30,6 +30,7 @@ function fixture() {
     }
     if (command instanceof PutObjectCommand) {
       if (failPut) throw new Error("Fixture write failure");
+      if (command.input.IfNoneMatch === "*" && objects.has(`${command.input.Bucket}/${command.input.Key}`)) throw new Error("Already exists");
       objects.set(`${command.input.Bucket}/${command.input.Key}`, Buffer.from(command.input.Body as Uint8Array));
       return {};
     }
@@ -37,7 +38,7 @@ function fixture() {
   });
   const service = {
     from: () => ({
-      insert: async (row: Asset) => { assets.push({ ...row, status: "pending" }); return { error: null }; },
+      insert: async (row: Asset) => { assets.push({ finalizing_at: null, ...row, status: "pending" }); return { error: null }; },
       select: () => {
         const filters: [string, unknown][] = [];
         const query = {
@@ -51,6 +52,12 @@ function fixture() {
         const filters: [string, unknown][] = [];
         const query = {
           eq: (name: string, value: unknown) => { filters.push([name, value]); return query; },
+          is: (name: string, value: unknown) => query.eq(name, value),
+          select: () => ({ maybeSingle: async () => {
+            const row = assets.find(asset => filters.every(([name, value]) => asset[name as keyof Asset] === value));
+            if (row) Object.assign(row, patch);
+            return { data: row, error: null };
+          } }),
           then: (resolve: (value: { error: null }) => void) => {
             assets.filter((asset) => filters.every(([name, value]) => asset[name as keyof Asset] === value))
               .forEach((asset) => Object.assign(asset, patch));
@@ -90,6 +97,24 @@ test("signed uploads target staging; finalization and publication verify normali
     await promoteImages(f.service, doc);
     assert.equal(f.assets[1]!.status, "published");
     assert.deepEqual(f.objects.get(`published-test/previews/${still.id}.webp`), ready);
+  } finally { mock.restoreAll(); }
+});
+
+test("a lost homepage commit can reclaim a stale finalizer without overwriting existing bytes", async () => {
+  const f = fixture();
+  try {
+    const original = await sharp({ create: { width: 40, height: 40, channels: 3, background: "white" } }).png().toBuffer();
+    const { id } = await startUpload(f.service, "test-user", { type: "image/png", size: original.length });
+    f.objects.set(`private-test/incoming/${id}`, original);
+    await finishUpload(f.service, "test-user", id);
+    const key = `private-test/ready/${id}.webp`;
+    const saved = f.objects.get(key);
+    Object.assign(f.assets[0]!, { status: "pending", finalizing_at: new Date().toISOString() });
+    await assert.rejects(finishUpload(f.service, "test-user", id), { status: 409 });
+    f.assets[0]!.finalizing_at = new Date(Date.now() - 31 * 60_000).toISOString();
+    await finishUpload(f.service, "test-user", id);
+    assert.equal(f.assets[0]!.status, "ready");
+    assert.equal(f.objects.get(key), saved);
   } finally { mock.restoreAll(); }
 });
 

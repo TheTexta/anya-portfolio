@@ -48,7 +48,7 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
       "202612080004_anya_category_names.sql", "202612120001_anya_case_studies.sql",
       "202612120002_anya_video_retirement.sql", "202612120003_anya_draft_history.sql",
       "202612120004_anya_media_library.sql", "20261212211000_anya_contact_stills.sql",
-      "202612130001_anya_delete_post.sql",
+      "20261213050101_anya_delete_post.sql", "20261213050102_anya_media_removal.sql",
     ]) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${filename}`, import.meta.url), "utf8"));
     }
@@ -82,8 +82,19 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     `);
     const saved = await call<{ revision: number }>("anya_work_save_post", [post, 0, "First title", film.id, JSON.stringify(blocks)]);
     assert.equal(saved.revision, 1);
+    type Upload = { id: string; createdAt: string; pending: boolean; blocked: string | null };
+    const inspect = (kind: string, id: string) => call<Upload[]>("anya_inspect_uploads", [kind, 0, id]);
+    const inventory = { scope: "fixture", files: [{ hash: "a".repeat(64) }, { etag: "original" }] };
+    const reserve = (kind: string, id: string, date: string) => call("anya_reserve_removal", [
+      kind, id, date, JSON.stringify(kind === "video" ? { scope: "fixture", files: [] } : inventory),
+    ]);
+    const [photo] = await inspect("image", image);
+    assert.match(photo!.blocked!, /posts/);
+    await assert.rejects(reserve("image", image, photo!.createdAt), /in use/);
     await assert.rejects(call("anya_work_save_post", [post, 0, "Stale", film.id, "[]"]), /Revision conflict/);
     await db.exec("set role anon");
+    await assert.rejects(inspect("image", image), /permission denied/);
+    await assert.rejects(reserve("image", image, photo!.createdAt), /permission denied/);
     await assert.rejects(remove(1), /permission denied/);
     for (const table of ["anya_work_posts", "anya_work_assets", "anya_work_videos", "anya_work_publications", "anya_work_video_refs", "anya_work_resume"]) {
       await assert.rejects(db.query(`select * from public.${table}`));
@@ -91,6 +102,8 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     assert.equal((await db.query("select slug, blocks from public.anya_work_published_posts")).rows.length, 0);
     await assert.rejects(call("anya_work_create_post", [post, "slug", "Bad", film.id, editor]));
     await db.exec(`set role authenticated; set request.jwt.claim.sub = '${editor}'`);
+    await assert.rejects(inspect("image", image), /permission denied/);
+    await assert.rejects(reserve("image", image, photo!.createdAt), /permission denied/);
     await assert.rejects(remove(1), /permission denied/);
     const featured = {label: "Film", slug: "a-stable-film-slug"};
     const empty = {label: "News", slug: null};
@@ -232,11 +245,37 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await assert.rejects(call("anya_work_begin_publication", [post, 9, "publish", first]), /Post not found/);
     await assert.rejects(call("anya_work_create_post", [post, "different-slug", "Reused", tvm.id, editor]), /reserved/);
     await assert.rejects(call("anya_work_create_post", [withdraw, "a-stable-film-slug", "Reused", tvm.id, editor]), /reserved/);
-    assert.equal(await call("anya_work_delete_post", [shared, 1, "shared"]), shared);
+    await call("anya_work_save_post", [shared, 1, "Empty", tvm.id, "[]"]);
+    await assert.rejects(reserve("image", image, photo!.createdAt), /in use/); // history only
+    assert.equal(await call("anya_work_delete_post", [shared, 2, "shared"]), shared);
     await call("anya_work_set_categories", [JSON.stringify([film]), 2]);
 
     await assert.rejects(call("anya_work_replace_resume", [image]), /Invalid resume/);
     await call("anya_work_replace_resume", [resume]);
+    await assert.rejects(reserve("pdf", resume, (await inspect("pdf", resume))[0]!.createdAt), /in use/);
+    const video = "anya-original-video";
+    const [filmUpload] = await inspect("video", video);
+    await assert.rejects(reserve("video", video, filmUpload!.createdAt), /in use/);
+    await db.exec("update public.anya_work_video_refs set synced = true, retirement_claim = null where not desired");
+    await reserve("video", video, filmUpload!.createdAt);
+    assert.equal((await db.query("select * from public.anya_work_video_refs")).rows.length, retired.rows.length);
+    await assert.rejects(db.query("insert into public.anya_work_videos(id, created_by) values ($1,$2)", [video, editor]), /duplicate key/);
+    await assert.rejects(reserve("image", image, "2000-01-01"), /changed/);
+    const job = await reserve("image", image, photo!.createdAt);
+    assert.deepEqual(job, { kind: "image", id: image, inventory });
+    assert.equal((await inspect("image", image))[0]!.pending, true);
+    assert.deepEqual(await call("anya_reserve_removal", ["image", image, photo!.createdAt, "{}"]), job);
+    await call("anya_work_create_post", [claim, "new", "Late save", film.id, editor]);
+    await assert.rejects(call("anya_work_save_post", [claim, 0, "Late", film.id, JSON.stringify(blocks)]), /Unknown asset/);
+    assert.equal(await call("anya_finish_removal", ["image", image]), image);
+    assert.deepEqual(await inspect("image", image), []);
+    await assert.rejects(reserve("image", image, photo!.createdAt), /no rows/);
+    await db.query(`insert into public.anya_portfolio_assets(id, status, created_by, width, height, sha256, created_at)
+      values ($1,'ready',$2,32,32,$3,now() - interval '10 minutes')`, [post, editor, "c".repeat(64)]);
+    const [home] = await inspect("homepage", post);
+    assert.equal(home!.blocked, null);
+    await db.query("update public.anya_portfolio_assets set promotion_started = true where id = $1", [post]);
+    await assert.rejects(reserve("homepage", post, home!.createdAt), /in use/);
     await db.exec("set role anon");
     assert.equal(await call("anya_work_has_resume"), true);
     await assert.rejects(db.query("select * from public.anya_work_resume"));

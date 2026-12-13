@@ -1,0 +1,60 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import AdminHeader from "../../components/admin/AdminHeader.astro";
+import { requireEditor } from "../../lib/cms/backend.server";
+import { HttpError } from "../../lib/cms/http.server";
+import { requirePublishing } from "../../lib/publishing/config.server";
+let errorMessage = "";
+try {
+  await requireEditor(Astro.cookies, Astro.request);
+  requirePublishing();
+} catch (error) {
+  if (error instanceof HttpError && error.status === 401) return Astro.redirect("/admin");
+  Astro.response.status = error instanceof HttpError ? error.status : 503;
+  errorMessage = error instanceof HttpError ? error.message : "Media is temporarily unavailable. Try again shortly.";
+}
+---
+<AdminLayout title="Media" authenticated={!errorMessage}>
+  <div class="cms-body">
+    <AdminHeader title="Media" description="Inspect uploads and where they’re used. Save any open drafts before removing a file." />
+    <main id="admin-main" class="pt-8">
+      {errorMessage ? <p role="alert">{errorMessage}</p> : (
+        <section id="uploads" aria-labelledby="uploads-heading">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <h2 id="uploads-heading" class="text-lg font-medium">Your uploads</h2>
+            <label class="flex items-center gap-3 text-sm whitespace-nowrap">Show
+              <select class="publishing-field w-auto" id="upload-kind">
+                <option value="all">All media</option>
+                <option value="image">Blog images</option>
+                <option value="video">Films</option>
+                <option value="homepage">Homepage images</option>
+                <option value="pdf">Résumés</option>
+              </select>
+            </label>
+          </div>
+          <p id="upload-status" role="status" tabindex="-1" class="my-4 text-sm">Loading uploads…</p>
+          <ul id="upload-list" class="divide-y divide-black border-y border-black"></ul>
+          <div class="mt-5 flex flex-wrap gap-3">
+            <button id="upload-prev" class="publishing-button" hidden>Previous</button>
+            <button id="upload-next" class="publishing-button" hidden>Next</button>
+            <button id="upload-refresh" class="cms-link min-h-11">Refresh</button>
+          </div>
+          <dialog id="inspect-upload" class="cms-review" aria-labelledby="upload-title" aria-describedby="upload-info upload-note">
+            <h2 id="upload-title" class="text-xl font-medium [overflow-wrap:anywhere]"></h2>
+            <div id="upload-preview"></div>
+            <div id="upload-info" class="space-y-2 text-sm [overflow-wrap:anywhere]"></div>
+            <p id="upload-note" role="status" class="text-sm leading-relaxed"></p>
+            <div class="flex flex-wrap gap-3">
+              <button id="upload-close" class="publishing-button">Close</button>
+              <button id="upload-remove" class="publishing-button" hidden>Delete file</button>
+              <button id="upload-confirm" class="publishing-button publishing-primary" hidden>Delete permanently</button>
+            </div>
+          </dialog>
+        </section>
+      )}
+    </main>
+  </div>
+</AdminLayout>
+<script>
+  import "../../scripts/media";
+</script>

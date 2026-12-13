@@ -8,6 +8,7 @@ import { identifier, revision, text } from "../../../../lib/publishing/content";
 import { databaseError, rpc } from "../../../../lib/publishing/database.server";
 import { listHistory, readHistoryVersion, restoreDraft } from "../../../../lib/publishing/history.server";
 import { listMedia } from "../../../../lib/publishing/library.server";
+import { deleteUpload, inspectUploads, uploadDetails } from "../../../../lib/publishing/uploads.server";
 import { createPost, deletePost, getPost, publishPost, reconcileVideoReferences, savePost } from "../../../../lib/publishing/operations.server";
 import { readPublishingJson as readJson } from "../../../../lib/publishing/http.server";
 import { assetResponse, readAsset, readUpload, uploadAsset } from "../../../../lib/publishing/storage.server";
@@ -65,6 +66,12 @@ export const ALL: APIRoute = async ({ request, cookies, params }) => {
     }
     if (resource === "media" && parts.length === 1 && method === "GET") {
       return json(await listMedia(client, new URL(request.url).searchParams));
+    }
+    if (resource === "uploads") {
+      const query = new URL(request.url).searchParams;
+      if (method === "GET" && !action) return json(id ? await uploadDetails(client, id, query) : await inspectUploads(client, query));
+      if (method === "GET" && id && action === "pdf") return assetResponse((await readAsset(client, id, "pdf")).bytes, "pdf");
+      if (method === "POST" && id && action === "delete") return json(await deleteUpload(client, id, await readJson(request)));
     }
     if (resource === "posts") {
       if (id && action === "delete" && method === "POST") {

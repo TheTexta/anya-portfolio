@@ -158,7 +158,8 @@ buckets or keys.
 No automated deletions or bucket lifecycle rules are installed. Originals,
 validated staging images, replaced images, and failed/unreferenced uploads are
 retained. Cleanup and deletion require a separate inventory and owner approval.
-This is not a reusable media library or an asset-revocation system.
+The separate [Media workspace](media-library.md#media-workspace) adds explicit
+removal for verified unused private files only, subject to its own rollout gates.
 
 ## Setup and activation gates (owner approval required)
 

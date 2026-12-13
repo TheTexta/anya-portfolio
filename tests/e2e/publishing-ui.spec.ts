@@ -790,13 +790,52 @@ test("a stale or unconfirmed deletion keeps the row and requires a fresh review"
   expect(attempts).toBe(2);
 });
 
+test("Media inspects saved uses and confirms removal of a single unused upload", async ({ page }, info) => {
+  const path = "**/api/admin/publishing/uploads";
+  const pdf = { id, kind: "pdf", label: "Previous résumé", createdAt: "2026-11-14T01:01:00Z", size: 32800,
+    placements: 0, locations: [], pending: false, blocked: null };
+  const film = { ...pdf, id: "held", kind: "video", label: "Final cut", placements: 1, blocked: "Used by posts or saved revisions",
+    locations: [{ postId: id, title: "First cut", visibility: "history", revision: 3 }] };
+  const writes: unknown[] = [];
+  await page.route(`${path}?**`, route => route.fulfill({ json: { items: writes.length ? [film] : [film, pdf], more: false } }));
+  for (const item of [film, pdf]) await page.route(`${path}/${item.id}?**`, route => route.fulfill({ json: item }));
+  await page.route(`${path}/${id}/delete`, route => {
+    writes.push(route.request().postDataJSON());
+    return route.fulfill({ json: { deletedId: id, kind: "pdf" } });
+  });
+  await signIn(page);
+  await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Media", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect Final cut" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("link", { name: "First cut (history, revision 3)" })).toHaveAttribute("href", `/admin/posts/${id}`);
+  await expect(dialog.getByRole("button", { name: "Delete file" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: info.outputPath("media.png") });
+  await page.setViewportSize({ width: 320, height: 740 });
+  const inspect = page.getByRole("button", { name: "Inspect Previous résumé" });
+  await inspect.click();
+  await expect(dialog.getByRole("link", { name: "Download PDF" })).toHaveAttribute("href", `/api/admin/publishing/uploads/${id}/pdf`);
+  await dialog.getByRole("button", { name: "Delete file" }).click();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("media-confirm.png") });
+  await page.keyboard.press("Escape");
+  await expect(inspect).toBeFocused();
+  expect(writes).toHaveLength(0);
+  await inspect.click();
+  await dialog.getByRole("button", { name: "Delete file" }).click();
+  await dialog.getByRole("button", { name: "Delete permanently" }).click();
+  await expect(page.locator("#upload-status")).toContainText("Deleted “Previous résumé”. Showing 1–1");
+  expect(writes).toEqual([{ kind: "pdf", createdAt: pdf.createdAt, pending: false, confirm: "delete-permanently" }]);
+});
+
 test("media browsing and revision operations are unavailable outside Anya's editor session", async ({ request }) => {
   const api = "/api/admin/publishing";
-  for (const url of [`${api}/media?kind=image`, `${api}/posts/${id}/history`]) {
+  for (const url of [`${api}/media?kind=image`, `${api}/posts/${id}/history`, `${api}/uploads`, `${api}/uploads/${id}/pdf`]) {
     expect((await request.get(url)).status()).toBe(401);
   }
-  for (const action of ["restore", "delete"]) {
-    const url = `${api}/posts/${id}/${action}`;
+  for (const url of [`${api}/posts/${id}/restore`, `${api}/posts/${id}/delete`, `${api}/uploads/${id}/delete`]) {
     const data = { revision: 2, sourceRevision: 0 };
     expect((await request.post(url, { data, headers: { Origin: "http://127.0.0.1:4322" } })).status()).toBe(401);
     expect((await request.post(url, { data, headers: { Origin: "https://other.example" } })).status()).toBe(403);

@@ -5,6 +5,7 @@ import "../styles/admin-workspace.css";
 interface Props { title: string; authenticated?: boolean }
 const { title, authenticated = false } = Astro.props;
 const posts = Astro.url.pathname.startsWith("/admin/posts");
+const media = Astro.url.pathname.startsWith("/admin/media");
 ---
 <!doctype html>
 <html lang="en">
@@ -20,8 +21,9 @@ const posts = Astro.url.pathname.startsWith("/admin/posts");
     <Workspace title="Anya Kasuri">
       <form slot="account" action="/api/admin/logout" method="post" hidden={!authenticated}><button class="cms-link" type="submit">Sign out</button></form>
       {authenticated && <Fragment slot="navigation">
-        <a href="/admin" aria-current={!posts ? "page" : undefined}>Homepage</a>
+        <a href="/admin" aria-current={!posts && !media ? "page" : undefined}>Homepage</a>
         <a href="/admin/posts" aria-current={posts ? "page" : undefined}>Blog posts</a>
+        <a href="/admin/media" aria-current={media ? "page" : undefined}>Media</a>
       </Fragment>}
       <slot />
     </Workspace>

@@ -7,7 +7,7 @@ repository's `cms/sync.mjs` to update the vendored sources and fonts.
 
 - `src/layouts/AdminLayout.astro` wraps admin/login pages in the vendored
   `Workspace.astro`: Anya branding, View site, appearance, sign-out and
-  Homepage/Blog posts navigation. Its footer opens Dexter Young's portfolio in a new tab.
+   Homepage, Blog posts and [Media](media-library.md#media-workspace) navigation. Its footer opens Dexter Young's portfolio in a new tab.
 - `src/styles/admin-workspace.css` is the host adapter. It maps the existing
   editor's fields, buttons, borders, dialogs and BlockNote to shared monochrome,
   square-edged Red Hat Text/Display tokens. Selectors are scoped to `.cms`, except
@@ -25,10 +25,10 @@ The host uses the Infrastructure CMS references `117:645`, `133:1005`,
 The shared workspace owns the full-width rule, ticks, 16px masthead inset,
 32px desktop / 60px mobile bar, centered navigation and Account disclosure.
 **Account** reveals **View site**, **Appearance** and authenticated **Sign out**;
-Homepage / Blog posts retain `aria-current="page"` for the active underline.
+Homepage / Blog posts / Media use `aria-current="page"` for the active underline.
 
 Editor pages use `.cms-body` for shared 48px / 20px / 16px content gutters.
-The active tab labels Homepage and Blog posts; the individual post editor
+The active tab labels Homepage, Blog posts and Media; the individual post editor
 has its own `.cms-heading` title. Quiet preview/history/back actions
 use `.cms-link`; publishing and recovery retain their existing controls and IDs.
 The host deliberately does not override the masthead inset or the shared heading

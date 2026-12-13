@@ -56,22 +56,40 @@ export async function startUpload(service: SupabaseClient, userId: string, input
 
 export async function finishUpload(service: SupabaseClient, userId: string, id: string) {
   if (!UUID.test(id)) throw new HttpError(400, "This upload could not be found.");
-  const { data: asset, error } = await service.from("anya_portfolio_assets").select("id, status, width, height")
+  const { data: asset, error } = await service.from("anya_portfolio_assets").select("id, status, width, height, finalizing_at")
     .eq("id", id).eq("created_by", userId).single();
   if (error || !asset) throw new HttpError(404, "This upload could not be found. Upload the image again.");
   if (asset.status !== "pending") return { id, width: asset.width, height: asset.height };
   const { client, staging } = storage();
   const original = await readObject(client, staging, `incoming/${id}`, MAX_UPLOAD_BYTES);
   const normalized = await normalizePreview(original);
-  await client.send(new PutObjectCommand({
-    Bucket: staging, Key: `ready/${id}.webp`, Body: normalized.bytes, ContentType: "image/webp",
-    Metadata: { sha256: createHash("sha256").update(normalized.bytes).digest("hex") },
-  }));
-  const { error: updateError } = await service.from("anya_portfolio_assets").update({
-    status: "ready", width: normalized.width, height: normalized.height,
-    sha256: createHash("sha256").update(normalized.bytes).digest("hex"),
-  }).eq("id", id).eq("status", "pending");
-  if (updateError) throw new HttpError(503, "The image could not be saved. Upload it again before publishing.");
+  // Recover an interrupted writer only beyond the function timeout. Fence
+  // completion by claim and never overwrite a possibly successful prior PUT.
+  if (asset.finalizing_at && Date.now() - Date.parse(asset.finalizing_at) < 30 * 60_000) {
+    throw new HttpError(409, "This upload is being finalized. Check again in 30 minutes.");
+  }
+  const stamp = new Date().toISOString();
+  const update = service.from("anya_portfolio_assets").update({ finalizing_at: stamp }).eq("id", id).eq("status", "pending");
+  const claim = await (asset.finalizing_at ? update.eq("finalizing_at", asset.finalizing_at) : update.is("finalizing_at", null))
+    .select("id").maybeSingle();
+  if (claim.error || claim.data?.id !== id) throw new HttpError(409, "This upload changed. Reload to check it.");
+  const key = `ready/${id}.webp`;
+  const sha256 = createHash("sha256").update(normalized.bytes).digest("hex");
+  try {
+    await client.send(new PutObjectCommand({
+      Bucket: staging, Key: key, Body: normalized.bytes, ContentType: "image/webp",
+      Metadata: { sha256 }, IfNoneMatch: "*",
+    }));
+  } catch {
+    const existing = await readObject(client, staging, key, MAX_UPLOAD_BYTES);
+    if (createHash("sha256").update(existing).digest("hex") !== sha256) {
+      throw new HttpError(409, "The uploaded bytes changed. Upload a new image.");
+    }
+  }
+  const saved = await service.from("anya_portfolio_assets").update({
+    status: "ready", finalizing_at: null, width: normalized.width, height: normalized.height, sha256,
+  }).eq("id", id).eq("status", "pending").eq("finalizing_at", stamp).select("id").maybeSingle();
+  if (saved.error || saved.data?.id !== id) throw new HttpError(503, "The image could not be saved. Check the upload before publishing.");
   return { id, width: normalized.width, height: normalized.height };
 }
 
@@ -96,6 +114,9 @@ export async function promoteImages(service: SupabaseClient, document: Portfolio
   async function promote(asset: { id: string; sha256: string }) {
     const bytes = await readObject(client, staging, `ready/${asset.id}.webp`, MAX_UPLOAD_BYTES);
     if (createHash("sha256").update(bytes).digest("hex") !== asset.sha256) throw new HttpError(503, "An image could not be verified. Upload it again.");
+    const claim = await service.from("anya_portfolio_assets").update({ promotion_started: true })
+      .eq("id", asset.id).eq("status", "ready").select("id").maybeSingle();
+    if (claim.error || claim.data?.id !== asset.id) throw new HttpError(409, "This image changed. Reload before publishing.");
     await client.send(new PutObjectCommand({
       Bucket: published, Key: `previews/${asset.id}.webp`, Body: bytes, ContentType: "image/webp",
       CacheControl: "public, max-age=31536000, immutable", Metadata: { sha256: asset.sha256 },
