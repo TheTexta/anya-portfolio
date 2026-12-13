@@ -109,7 +109,7 @@ On desktop, media alternates right, left, right by visible position. Titles alig
 
 Both Contact links scroll smoothly to `/#contact` below the sticky header. Reduced motion goes there immediately. The closing white section centres a black paragraph matching the biography’s width, justified type and dotted inline links. Email and LinkedIn are always present; the résumé phrase appears only for a published PDF. Keyboard focus outlines each link. The desktop-only footer centres the cap-trimmed credit on white without a rule.
 
-Contact stays on a plain white background. Pink and violet print shadows follow the direction of movement, fading to zero at 23% of the shorter viewport dimension from the pointer. The letters settle back to black when the pointer stops. Touch, reduced motion and forced colours keep the static paragraph.
+Contact stays on a plain white background. Black type stays sharp while each letter’s pink and violet impressions separate by up to 6px per colour. The colours curl along the pointer’s path and settle within 520ms, with violet lingering a little longer. Touch, reduced motion and forced colours keep the static paragraph.
 
 On first entering the viewport after the first study, the desktop title types in within 170ms and the description’s words gather and settle in four overlapping groups. Desktop films preload just before entering view and play muted immediately inside the stationary rounded mask, with no entrance animation. Scrolling away pauses the film in place; returning resumes it unless the visitor paused it manually. Each has a 48px play/pause control at bottom left, with its 24px glyph centred 24px from each edge. Reduced motion uses stills instead of autoplay.
 
