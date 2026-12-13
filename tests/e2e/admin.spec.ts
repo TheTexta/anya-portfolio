@@ -246,14 +246,15 @@ test("contact stills stay private until publication, survive reload, and can be 
   await page.route(src, route => route.fulfill({contentType:"image/png", body:pixel}));
   await page.reload();
   await expect(page.locator("#stills-list img")).toHaveAttribute("src", src);
-  expect(await (await request.get("/")).text()).toContain(src);
+  expect(await (await request.get("/")).text()).not.toContain(src);
   await page.getByRole("button", {name:"Use film frames"}).click();
   await page.getByRole("button", {name:"Undo still changes"}).click();
   await expect(publish).toBeDisabled();
   await page.getByRole("button", {name:"Use film frames"}).click();
   await publish.click();
   await expect(page.locator("#editor-status")).toContainText("Published.");
-  expect(await (await request.get("/")).text()).not.toContain(src);
+  await page.reload();
+  await expect(page.locator("#stills-count")).toContainText("Film frames from published projects");
 });
 
 test("unlink and undo work; editor is usable at desktop and phone widths", async ({ page }) => {

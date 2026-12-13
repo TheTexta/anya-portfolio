@@ -65,6 +65,8 @@ remain authoritative; this does not activate shared membership enforcement.
 - **Homepage → Contact stills** accepts up to 40 decorative JPEG, PNG or WebP
   images, with the same 5 MiB and 24 megapixel limits as biography previews.
   The shared gallery shows the current default frames or your custom set.
+  The photo trail is paused: publishing makes the files public, but the
+  homepage does not load or display them.
   Select multiple files, review their 16:9 crops and remove individual stills
   before choosing **Publish changes**. Uploads stop at the first failure; earlier
   successful selections remain in the editor. **Undo still changes** restores

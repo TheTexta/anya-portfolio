@@ -91,8 +91,8 @@ and required test ports. These local tests do not replace approved backend accep
   **Homepage → Case studies**.
 - Contact navigates to the homepage’s `#contact` paragraph. It links to email and
   LinkedIn inline, adding `/resume` only when a published PDF is available.
-  Its cursor trail uses frames from published films until an editor publishes
-  a custom set under **Homepage → Contact stills**. See the [rollout and upload guide](docs/admin-cms.md#image-lifecycle).
+  Pink and violet shadows follow the pointer over the text. The photo trail is
+  paused; the [Contact stills gallery](docs/admin-cms.md#image-lifecycle) remains available in the CMS.
 - The optional CMS uses Supabase Auth/Postgres with site-specific editor access
   and separate private/published R2 image storage.
 
