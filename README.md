@@ -12,7 +12,9 @@ and an optional protected publishing workspace at `/admin`.
 - Protected Homepage, Blog posts and [Media](docs/media-library.md#media-workspace) workspaces for text, images, résumé PDFs and original films.
   Posts support private autosave, [draft history and restore](docs/draft-history.md),
   an [in-editor media library](docs/media-library.md) with the shared image
-  contact sheet and explicit publication.
+  contact sheet, explicit publication and reviewed permanent deletion of saved,
+  unpublished posts from either their editor or the post list. Uploaded files stay
+  in the library.
 - A [shared admin workspace](docs/shared-workspace.md) with monochrome Red Hat
   typography, compact navigation and an **Account** menu for appearance/sign-out,
   a linked portfolio footer, publishing review, private responsive
@@ -111,8 +113,9 @@ and required test ports. These local tests do not replace approved backend accep
 - [Shared workspace](docs/shared-workspace.md): authoring improvements, host/theme
   boundaries and server-only shared-access shadow comparison.
 - [Project publishing](docs/work-publishing.md): categories, résumé, post editor, shared film service and rollout.
-- [Local media release candidate](docs/media-release-candidate.md): exact base,
-  scope, offline checks and remaining approval gates.
+- [Media release gates](docs/media-library.md#media-workspace): inspection can ship
+  with file removal disabled; film-service upgrades precede separately enabling
+  removals, not inspection-only app deployment.
 - [Local operations and outage fallback](docs/local-operations.md): verification,
   read-only diagnostics and the five-minute public-prose-only outage limit.
 - [Design system](DESIGN.md) and [product scope](PRODUCT.md).

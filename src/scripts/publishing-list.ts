@@ -25,7 +25,7 @@ function initialize() {
   function reviewDeletion(post: ListedPost) {
     if (creating || deleting || review.open || post.status !== "draft" || needsRefresh.has(post.id)) return;
     selected = post;
-    get("delete-target").textContent = `“${post.title}” · /work/${post.slug}`;
+    get("delete-target").textContent = `“${post.title}” · /work/${post.slug} · Saved revision ${post.revision}`;
     feedback.textContent = "";
     confirm.disabled = false;
     cancel.textContent = "Cancel";

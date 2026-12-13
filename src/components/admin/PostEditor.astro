@@ -12,8 +12,11 @@ const { id } = Astro.props;
       <button id="post-save" type="button" class="publishing-button" disabled>Save draft</button>
       <button id="post-publish" type="button" class="publishing-button publishing-primary" disabled>Publish</button>
       <button id="post-unpublish" type="button" class="publishing-button" hidden disabled>Unpublish</button>
+      <button id="post-delete" type="button" aria-haspopup="dialog" aria-describedby="post-delete-help" class="publishing-button" hidden disabled>Delete post</button>
     </div>
   </div>
+  <p id="post-delete-help" class="cms-note mt-3" hidden></p>
+  <p id="post-delete-recovery" class="cms-note mt-3" hidden><a href="/admin/posts" class="cms-link">Back to posts to check the latest saved state</a>. Editing and deletion are paused in this tab.</p>
   <p id="post-status" role="status" aria-live="polite" class="mt-5 text-sm leading-relaxed">Loading your draft…</p>
   <section id="post-recovery" hidden aria-labelledby="recovery-heading" class="cms-notice mt-5">
     <h2 id="recovery-heading" class="font-medium">Keep your edits before checking the latest draft</h2>
@@ -31,6 +34,16 @@ const { id } = Astro.props;
     <div class="flex flex-wrap gap-3">
       <button id="post-publish-confirm" type="button" class="publishing-button publishing-primary">Publish now</button>
       <form method="dialog"><button type="submit" class="publishing-button">Keep editing</button></form>
+    </div>
+  </dialog>
+  <dialog id="post-delete-review" aria-labelledby="post-delete-heading" aria-describedby="post-delete-target post-delete-note" class="cms-review">
+    <h2 id="post-delete-heading" class="text-xl font-medium">Delete this post permanently?</h2>
+    <p id="post-delete-target" class="break-words font-medium"></p>
+    <p id="post-delete-note" class="text-sm leading-relaxed">This removes the saved draft and all its revisions. You can’t undo this. Uploaded images and films stay in the library.</p>
+    <p id="post-delete-status" role="status" class="text-sm leading-relaxed"></p>
+    <div class="flex flex-wrap gap-3">
+      <button id="post-delete-cancel" type="button" class="publishing-button">Cancel</button>
+      <button id="post-delete-confirm" type="button" class="publishing-button publishing-primary">Delete permanently</button>
     </div>
   </dialog>
   <dialog id="post-history" aria-labelledby="history-title" class="m-auto w-[min(34rem,92vw)] max-h-[85dvh] overflow-y-auto border border-black bg-white p-5 text-black backdrop:bg-black/40 sm:p-7">

@@ -77,6 +77,13 @@ function initialize(root: HTMLElement) {
   const saveButton = get<HTMLButtonElement>("post-save");
   const publishButton = get<HTMLButtonElement>("post-publish");
   const unpublishButton = get<HTMLButtonElement>("post-unpublish");
+  const deleteButton = get<HTMLButtonElement>("post-delete");
+  const deleteReview = get<HTMLDialogElement>("post-delete-review");
+  const deleteCancel = get<HTMLButtonElement>("post-delete-cancel");
+  const deleteConfirm = get<HTMLButtonElement>("post-delete-confirm");
+  let deletionNeedsRefresh = false;
+  let deleted = false;
+  let deletionTarget: Pick<WorkPost, "id" | "title" | "slug" | "revision"> | undefined;
   const previewButton = get<HTMLButtonElement>("post-preview-toggle");
   const review = get<HTMLDialogElement>("post-publish-review");
   const reviewConfirm = get<HTMLButtonElement>("post-publish-confirm");
@@ -144,8 +151,22 @@ function initialize(root: HTMLElement) {
     return { title: source ? source.title : title.value.trim(), categoryId: source ? source.categoryId : category.value || null, blocks };
   }
   function dirty() { return ready && (!!saveIssue || JSON.stringify(payload()) !== saved); }
+  function editingLocked() { return busy || deletionNeedsRefresh || deleted; }
+  function deletionBlockReason() {
+    if (!ready || deleted) return "Wait for the saved post to load.";
+    if (deletionNeedsRefresh) return "Return to Blog posts to check whether this post was deleted or changed before trying again.";
+    if (post.status !== "draft") return "Unpublish this post before deleting it. Uploaded files will be kept.";
+    if (busy || autoSaving) return "Wait for the current save or publication change to finish before deleting.";
+    if (dirty()) return "Save your changes and resolve any save errors before deleting this post.";
+    if (imageUploading || videos.uploading || payload().blocks.some(block =>
+      block.type === "video" && !["ready", "published", "failed"].includes(videos.state(block.videoId) || ""))) {
+      return "Finish uploads and film processing before deleting this post.";
+    }
+    if (!Number.isSafeInteger(post.revision) || post.revision < 0) return "Reload the saved post before deleting.";
+    return "";
+  }
   function canPublish() {
-    if (!ready || !title.value.trim() || !category.value || imageUploading) return false;
+    if (!ready || editingLocked() || !title.value.trim() || !category.value || imageUploading) return false;
     return payload().blocks.every((block) => block.type !== "video" || ["ready", "published"].includes(videos.state(block.videoId) || ""));
   }
   function refresh() {
@@ -168,7 +189,8 @@ function initialize(root: HTMLElement) {
     });
     const serialized = JSON.stringify(value);
     const changed = !!saveIssue || serialized !== saved;
-    const blocked = busy || imageUploading || autoSaving || !!saveIssue || review.open;
+    const locked = editingLocked();
+    const blocked = locked || imageUploading || autoSaving || !!saveIssue || review.open || deleteReview.open;
     const autosave = changed && !blocked && value.title && value.categoryId &&
       !value.blocks.some(block => block.type === "image" && !block.alt.trim()) ? serialized : "";
     // Progress polls, selection and signed URL renewals must not postpone saves.
@@ -176,19 +198,26 @@ function initialize(root: HTMLElement) {
       clearTimeout(pendingSave); scheduledValue = autosave;
       if (autosave) pendingSave = setTimeout(() => void saveDraft(true), 2500);
     }
-    get<HTMLButtonElement>("post-history-open").disabled = busy;
-    get("media-upload-panel").inert = busy;
-    get("video-jobs").inert = busy;
-    get("post-link-form").inert = busy;
-    get<HTMLButtonElement>("media-replace").disabled = busy || imageUploading;
-    saveButton.disabled = busy || imageUploading || autoSaving || !changed || !title.value.trim() || !category.value;
+    get<HTMLButtonElement>("post-history-open").disabled = locked;
+    get("media-upload-panel").inert = locked;
+    get("video-jobs").inert = locked;
+    get("post-link-form").inert = locked;
+    get<HTMLButtonElement>("media-replace").disabled = locked || imageUploading;
+    saveButton.disabled = locked || imageUploading || autoSaving || deleteReview.open || !changed || !title.value.trim() || !category.value;
     publishButton.disabled = blocked || !canPublish();
     unpublishButton.disabled = blocked;
     unpublishButton.hidden = post.status !== "published";
+    const deleteReason = deletionBlockReason();
+    deleteButton.hidden = post.status !== "draft";
+    deleteButton.disabled = !!deleteReason || review.open || deleteReview.open;
+    deleteConfirm.disabled = !!deleteReason;
+    get("post-delete-help").hidden = false;
+    get("post-delete-help").textContent = deleteReason || "Delete post permanently removes this saved draft and its revisions, not uploaded files.";
+    get("post-delete-recovery").hidden = !deletionNeedsRefresh;
     publishButton.textContent = busy ? "Please wait…" : post.status === "published" ? "Update published post" : "Publish";
-    previewButton.disabled = busy;
-    title.disabled = busy; category.disabled = busy;
-    editor.isEditable = !busy;
+    previewButton.disabled = locked;
+    title.disabled = locked; category.disabled = locked;
+    editor.isEditable = !locked;
     get("post-state").textContent = `${post.status === "published" ? "Published" : "Draft"} · ${autoSaving ? "Saving draft…" : saveIssue || (changed ? "Unsaved changes" : "Saved")}`;
     const feedback = busy ? "Saving…" : (changed && successMessage ? "" : lastMessage) ||
       (!category.value ? "Choose a category to save or publish." : changed && !value.title ? "Add a title to save this draft." :
@@ -196,19 +225,20 @@ function initialize(root: HTMLElement) {
     status.textContent = feedback; status.hidden = !feedback;
     get("post-recovery").hidden = !saveIssue;
     get("body-toolbar").querySelectorAll<HTMLButtonElement>("button").forEach((button) => {
-      button.disabled = busy || (imageUploading && (button.id === "block-image" || button.id === "block-video"));
+      button.disabled = locked || (imageUploading && (button.id === "block-image" || button.id === "block-video"));
     });
     updateSelection();
   }
   function updateSelection() {
     if (!editor || !ready) return;
+    const locked = editingLocked();
     const current = editor.getTextCursorPosition().block;
     selectedBlockId = current.id;
     const index = editor.document.findIndex((block) => block.id === current.id);
     get("block-current").textContent = `Block ${index >= 0 ? index + 1 : ""}: ${current.type}`;
-    get<HTMLButtonElement>("block-up").disabled = busy || index <= 0;
-    get<HTMLButtonElement>("block-down").disabled = busy || index < 0 || index === editor.document.length - 1;
-    get<HTMLButtonElement>("block-remove").disabled = busy;
+    get<HTMLButtonElement>("block-up").disabled = locked || index <= 0;
+    get<HTMLButtonElement>("block-down").disabled = locked || index < 0 || index === editor.document.length - 1;
+    get<HTMLButtonElement>("block-remove").disabled = locked;
     const jump = get<HTMLSelectElement>("block-jump");
     if (document.activeElement !== jump) {
       const options = editor.document.map((block, position) => {
@@ -218,7 +248,7 @@ function initialize(root: HTMLElement) {
       });
       jump.replaceChildren(...options); jump.value = current.id;
     }
-    jump.disabled = busy;
+    jump.disabled = locked;
     const media = current.type === "image" || current.type === "video";
     get("media-details").hidden = !media;
     if (media) {
@@ -227,7 +257,7 @@ function initialize(root: HTMLElement) {
       if (mediaBlockId !== current.id || document.activeElement !== caption) caption.value = current.props.caption;
       if (current.type === "image" && (mediaBlockId !== current.id || document.activeElement !== alt)) alt.value = current.props.alt;
       get("media-alt-row").hidden = current.type !== "image";
-      alt.disabled = busy; caption.disabled = busy; mediaBlockId = current.id;
+      alt.disabled = locked; caption.disabled = locked; mediaBlockId = current.id;
     } else mediaBlockId = undefined;
   }
   function updateVideo(state: VideoUpdate) {
@@ -390,7 +420,7 @@ function initialize(root: HTMLElement) {
     } catch (error) { showStatus(message(error)); get("post-retry").hidden = false; }
   }
   async function saveDraft(automatic = false): Promise<boolean> {
-    if (busy || autoSaving || (automatic && saveIssue) || imageUploading || !ready) return false;
+    if (editingLocked() || deleteReview.open || autoSaving || (automatic && saveIssue) || imageUploading || !ready) return false;
     if (!dirty()) return true;
     const value = payload();
     if (!value.title) { showStatus("Add a title before saving."); title.focus(); return false; }
@@ -431,7 +461,7 @@ function initialize(root: HTMLElement) {
     } finally { busy = false; autoSaving = false; refresh(); }
   }
   installHistory(path, () => post.revision, async sourceRevision => {
-    if (busy || autoSaving || dirty() || imageUploading || videos.uploading) {
+    if (editingLocked() || deleteReview.open || autoSaving || dirty() || imageUploading || videos.uploading) {
       throw new Error("Finish uploads and save your current edits before restoring an earlier draft.");
     }
     busy = true; closeMedia(); refresh();
@@ -444,6 +474,7 @@ function initialize(root: HTMLElement) {
   }, () => payload(), categoryId => categories.find(item => item.id === categoryId)?.name || categoryId || "No category");
   saveButton.addEventListener("click", () => { if (!busy && !imageUploading) void saveDraft(); });
   async function changePublication(action: "publish" | "unpublish") {
+    if (editingLocked() || deleteReview.open) return;
     const publishing = action === "publish";
     const expectedStatus = publishing ? "published" : "draft";
     busy = true; closeCommands(); refresh(); showStatus(publishing ? "Publishing…" : "Unpublishing…");
@@ -487,8 +518,53 @@ function initialize(root: HTMLElement) {
     await changePublication("publish");
   });
   unpublishButton.addEventListener("click", async () => {
-    if (busy || !window.confirm("Unpublish this post? It will disappear from the public site, but your draft and media will be kept.")) return;
+    if (editingLocked() || autoSaving || deleteReview.open || !window.confirm("Unpublish this post? It will disappear from the public site, but your draft and media will be kept.")) return;
     await changePublication("unpublish");
+  });
+  deleteButton.addEventListener("click", () => {
+    if (deletionBlockReason() || review.open || deleteReview.open) return;
+    deletionTarget = { id: post.id, title: post.title, slug: post.slug, revision: post.revision };
+    get("post-delete-target").textContent = `“${post.title}” · /work/${post.slug} · Saved revision ${post.revision}`;
+    get("post-delete-status").textContent = "";
+    deleteCancel.textContent = "Cancel";
+    closeCommands(); closeMedia();
+    deleteReview.showModal(); refresh(); deleteCancel.focus();
+  });
+  deleteReview.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
+  deleteReview.addEventListener("close", () => {
+    deletionTarget = undefined; refresh();
+    // The trigger was disabled while reviewing, so native dialog focus restoration
+    // may run before refresh re-enables it.
+    if (deletionNeedsRefresh) get("post-delete-recovery").querySelector<HTMLAnchorElement>("a")!.focus();
+    else deleteButton.focus();
+  });
+  deleteCancel.addEventListener("click", () => { if (!busy) deleteReview.close(); });
+  deleteConfirm.addEventListener("click", async () => {
+    const target = deletionTarget;
+    if (!target || !deleteReview.open || deleteConfirm.disabled || deletionBlockReason()) return;
+    if (post.id !== target.id || post.title !== target.title || post.slug !== target.slug || post.revision !== target.revision) {
+      get("post-delete-status").textContent = "The saved post changed. Close this review and check it again before deleting.";
+      deleteConfirm.disabled = true; return;
+    }
+    busy = true; deleteCancel.disabled = true; refresh();
+    get("post-delete-status").textContent = "Deleting post…";
+    try {
+      const result = await requestPublishing<{ deletedId: string }>(`${path}/delete`, "POST", {
+        revision: target.revision, slug: target.slug, confirm: "delete-permanently",
+      });
+      if (result?.deletedId !== target.id) throw new Error();
+      // Never leave a writable/autosaving editor or a Back entry for a deleted post.
+      deleted = true; ready = false; busy = false;
+      clearTimeout(pendingSave); videos.destroy();
+      window.location.replace("/admin/posts");
+    } catch (error) {
+      deletionNeedsRefresh = true; busy = false;
+      get("post-delete-status").textContent = error instanceof PublishingError && error.status < 500
+        ? `${error.message} Return to Blog posts to check the latest saved state.`
+        : "Deletion not confirmed. Return to Blog posts to check whether the post is still there.";
+      deleteCancel.disabled = false; deleteCancel.textContent = "Close";
+      refresh(); deleteCancel.focus();
+    }
   });
   title.addEventListener("input", refresh); category.addEventListener("change", refresh);
   get("post-retry").addEventListener("click", () => void load());
@@ -599,7 +675,7 @@ function initialize(root: HTMLElement) {
       replaceAsset: block.type === "image" ? block.props.assetId : block.props.videoId });
   };
   async function openMedia(kind: "image" | "video", resumeId?: string, point = insertionPoint(true)) {
-    if (busy || !ready) return;
+    if (editingLocked() || deleteReview.open || !ready) return;
     const request = ++mediaPanelRequest;
     hideLibrary(); browse.hidden = Boolean(resumeId); browse.disabled = false;
     closeCommands();
@@ -650,7 +726,7 @@ function initialize(root: HTMLElement) {
     get("media-file-summary").textContent = file ? `${file.name} · ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(file.size / 1024 ** 2)} MiB · ${resumeVideoId ? "Original will be verified before resuming." : "Not uploaded yet."}` : "";
   });
   get("media-upload-start").addEventListener("click", async () => {
-    if (busy || !ready || get("media-upload-panel").hidden) return;
+    if (editingLocked() || deleteReview.open || !ready || get("media-upload-panel").hidden) return;
     const file = get<HTMLInputElement>("post-media-file").files?.[0];
     if (!file || imageUploading) { mediaStatus("Choose a file first."); return; }
     const point = mediaInsertion!;
@@ -792,7 +868,7 @@ function initialize(root: HTMLElement) {
     const link = document.createElement("a"); link.href = url; link.download = "anya-local-draft.json";
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  window.addEventListener("beforeunload", (event) => { if (dirty() || autoSaving || busy || imageUploading || videos.uploading) event.preventDefault(); });
+  window.addEventListener("beforeunload", (event) => { if (!deleted && (dirty() || autoSaving || busy || imageUploading || videos.uploading)) event.preventDefault(); });
   window.addEventListener("pagehide", () => { ready = false; clearTimeout(pendingSave); closeLibrary?.(); clearPreview(); destroyCommands(); videos.destroy(); editor?.unmount(); });
   void load();
 }

@@ -49,12 +49,16 @@ selectable again.
 
 Local release sequence (requires owner approval): after history, library and
 contact stills, apply `20261213050101_anya_delete_post.sql` then
-`20261213050102_anya_media_removal.sql`. Release the video service's `delete-unused`
-operation before the app. Drain older writers before permitting removals.
+`20261213050102_anya_media_removal.sql`. The app's Media inspection can deploy with
+`CMS_MEDIA_DELETE_ENABLED=false` (the default), without a film-service upgrade.
+Post deletion is separate from file removal and does not need `delete-unused`.
+
+Before separately enabling file removals, release the video service's
+`delete-unused` operation and Anya-only opt-in, then drain older app writers.
 Verify scoped HeadBucket, HeadObject, create-only PutObject and conditional
-DeleteObject behavior against dedicated fixtures before enabling the server-only
-`CMS_MEDIA_DELETE_ENABLED=true` (default off). Roll back app controls first;
-retain both schemas, receipts and service retry support until all jobs resolve.
+DeleteObject behavior against dedicated fixtures before setting the server-only
+`CMS_MEDIA_DELETE_ENABLED=true`. Roll back app removal controls first; retain
+both schemas, receipts and service retry support until all jobs resolve.
 Production storage and video deletion are not exercised by local tests.
 
 ## In-post picker

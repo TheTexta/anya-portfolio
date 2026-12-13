@@ -46,6 +46,15 @@ has been published. Nothing needs production credentials to render the bundled h
   If older video links are awaiting [cleanup](./video-retirement.md), check
   **Blog posts** again in a few minutes. This notice covers the whole site.
   A video used by another published post remains public.
+- **Delete post:** in a saved, unpublished editor, use **Delete post**, or choose
+  **Delete** on its Blog posts list row. Explicitly unpublish live posts first.
+  Finish edits, saves, uploads and film processing before using the editor action.
+  Review the saved title, address and revision, and the irreversible warning.
+  **Delete permanently** removes the post and its saved history, never uploaded
+  files. Cancel/Escape before confirming makes no request. A confirmed editor
+  deletion returns to Blog posts; a failed or uncertain response pauses editing
+  and retries until you return to the list and check the latest saved state.
+  See [permanent deletion](./draft-history.md#permanent-deletion).
 - **Films:** reselect the same original to resume an interrupted upload. The post
   can be edited and saved while processing. When the service explicitly reports
   `previewReady: true`, **Preview** can play a limited private rendition before

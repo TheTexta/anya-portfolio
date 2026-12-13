@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdir, open, unlink } from "node:fs/promises";
-import type { WorkBlock } from "../../src/scripts/publishing-api";
+import type { WorkBlock, WorkPost } from "../../src/scripts/publishing-api";
 
 const id = "00000000-0000-4000-8000-000000000432";
 const categories = [{ id: "film", name: "Film projects" }, { id: "social", name: "Social media" }];
@@ -16,9 +16,9 @@ async function mockSettings(page: Page) {
   await page.route("**/api/admin/publishing/categories", (route) => route.fulfill({ json: { categories, revision: 3 } }));
   await page.route("**/api/admin/publishing/resume", (route) => route.fulfill({ json: { hasResume: true } }));
 }
-async function openEditor(page: Page, blocks: WorkBlock[] = []) {
+async function openEditor(page: Page, blocks: WorkBlock[] = [], overrides: Partial<Pick<WorkPost, "title" | "slug" | "revision" | "status">> = {}) {
   await mockSettings(page);
-  const draft = { id, title: "A working draft", slug: "a-working-draft", categoryId: "film", revision: 0, status: "draft", blocks };
+  const draft = { id, title: "A working draft", slug: "a-working-draft", categoryId: "film", revision: 0, status: "draft", blocks, ...overrides };
   await page.route(`**/api/admin/publishing/posts/${id}`, (route) => {
     if (route.request().method() === "PUT") Object.assign(draft, route.request().postDataJSON(), { revision: draft.revision + 1 });
     return route.fulfill({ json: draft });
@@ -29,7 +29,10 @@ async function openEditor(page: Page, blocks: WorkBlock[] = []) {
   return draft;
 }
 
-test.beforeEach(async ({ request }) => { await request.post("http://127.0.0.1:54329/__reset", { data: {} }); });
+test.beforeEach(async ({ context, request }) => {
+  await context.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
+  await request.post("http://127.0.0.1:54329/__reset", { data: {} });
+});
 
 test("homepage reviews the selected PDF locally and removes categories with revision and replacements", async ({ page }) => {
   await mockSettings(page);
@@ -406,6 +409,7 @@ test("a delayed slash image replaces its query block at the chosen position afte
   await page.getByLabel("Choose a file", { exact: true }).setInputFiles({ name: "still.png", mimeType: "image/png", buffer: Buffer.from("fixture image") });
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await expect.poll(() => uploading).toBe(true);
+  await expect(page.locator("#post-delete")).toBeDisabled();
   await expect(page.locator("#media-file-summary")).toContainText("still.png");
   await expect(page.getByRole("progressbar", { name: "Image upload progress" })).toBeVisible();
   await paragraphs.nth(2).locator(".bn-inline-content").click(); await page.keyboard.press("End"); await page.keyboard.type(" — still writing");
@@ -455,6 +459,7 @@ test("a delayed video creation anchors the slash block and canonicalizes an empt
   });
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await expect.poll(() => creation?.contentType).toBe("video/quicktime");
+  await expect(page.locator("#post-delete")).toBeDisabled();
   await paragraphs.nth(2).locator(".bn-inline-content").click(); await page.keyboard.press("End"); await page.keyboard.type(" — still writing");
   release();
   await expect(page.locator("#video-job-list")).toContainText("Processing");
@@ -487,6 +492,7 @@ test("conditional load/save errors remain visible and saving a published post st
   await page.getByLabel("Title", { exact: true }).fill("Private revision");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(page.locator("#post-status")).toHaveText("Draft changed elsewhere. Reload before saving.");
+  await expect(page.locator("#post-delete")).toBeHidden();
   await page.getByLabel("Title", { exact: true }).fill("Still private");
   await expect(page.locator("#post-status")).toHaveText("Draft changed elsewhere. Reload before saving.");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
@@ -508,6 +514,7 @@ test("autosave serializes private writes and retains edits made during a slow sa
   const title = page.getByLabel("Title", { exact: true });
   await title.fill("First edit");
   await expect(page.locator("#post-state")).toContainText("Saving draft");
+  await expect(page.locator("#post-delete")).toBeDisabled();
   await title.fill("Second edit");
   await expect(page.locator("#post-publish")).toBeDisabled();
   resume();
@@ -554,6 +561,7 @@ test("unconfirmed saves keep the editor dirty, pause autosave and block publicat
   await page.locator("#post-title").fill("A working draft");
   await expect(page.locator("#post-publish")).toBeDisabled();
   await expect(page.locator("#post-save")).toBeEnabled();
+  await expect(page.locator("#post-delete")).toBeDisabled();
   expect(writes).toBe(1);
 });
 
@@ -734,6 +742,160 @@ test("history restores a saved version privately and leaves publish explicit", a
   expect(draft.revision).toBe(2);
 });
 
+test("editor deletion reviews the exact saved identity and cancels by keyboard without I/O at desktop and narrow widths", async ({ page }, info) => {
+  const title = '<em>Private film</em> — ' + "A long exact title ".repeat(8);
+  const draft = await openEditor(page, [], { title, slug: "private-film-" + "a".repeat(80), revision: 7 });
+  const requests: string[] = [];
+  page.on("request", request => { if (request.url().includes("/api/admin/publishing/")) requests.push(request.url()); });
+  const remove = page.getByRole("button", { name: "Delete post", exact: true });
+  const review = page.getByRole("dialog", { name: "Delete this post permanently?" });
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(remove).toBeEnabled();
+    await page.screenshot({ path: info.outputPath(`editor-delete-${width}.png`), fullPage: true });
+    await remove.focus(); await page.keyboard.press("Enter");
+    await expect(page.locator("#post-delete-target")).toHaveText(`“${title}” · /work/${draft.slug} · Saved revision 7`);
+    await expect(page.locator("#post-delete-target em")).toHaveCount(0);
+    await expect(review).toContainText("You can’t undo this.");
+    await expect(review).toContainText("Uploaded images and films stay in the library.");
+    await expect(review.getByRole("button", { name: "Cancel" })).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await review.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`editor-delete-review-${width}.png`) });
+    await page.keyboard.press("Tab");
+    await expect(review.getByRole("button", { name: "Delete permanently" })).toBeFocused();
+    await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Enter");
+    await expect(review).toBeHidden(); await expect(remove).toBeFocused();
+    await page.keyboard.press("Space"); await expect(review).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(review).toBeHidden(); await expect(remove).toBeFocused();
+  }
+  expect(requests).toEqual([]);
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue(title);
+  await expect(page.locator("#post-state")).toHaveText("Draft · Saved");
+});
+
+test("editor deletion waits for saved edits and film processing; published posts require explicit unpublish", async ({ page }) => {
+  await page.route("**/api/admin/publishing/videos/processing-film", route => route.fulfill({ json: {
+    id: "processing-film", status: "processing",
+  } }));
+  const draft = await openEditor(page, [{ type: "video", videoId: "processing-film" }]);
+  await expect(page.locator("#post-delete")).toBeDisabled();
+  await expect(page.locator("#post-delete-help")).toContainText("film processing");
+  await expect(page.locator("#post-save")).toBeDisabled();
+
+  draft.blocks = [];
+  await page.reload();
+  await expect(page.locator("#post-delete")).toBeEnabled();
+  await page.getByLabel("Title", { exact: true }).fill("Unsaved title");
+  await expect(page.locator("#post-delete")).toBeDisabled();
+  await expect(page.locator("#post-delete-help")).toContainText("Save your changes");
+  await page.locator("#post-save").click();
+  await expect(page.locator("#post-delete")).toBeEnabled();
+  expect(draft.revision).toBe(1);
+
+  draft.status = "published";
+  await page.reload();
+  await expect(page.locator("#post-state")).toHaveText("Published · Saved");
+  await expect(page.locator("#post-delete")).toBeHidden();
+  await expect(page.locator("#post-unpublish")).toBeEnabled();
+  await expect(page.locator("#post-delete-help")).toContainText("Unpublish this post before deleting");
+  let unpublishes = 0;
+  await page.route(`**/api/admin/publishing/posts/${id}/unpublish`, route => {
+    unpublishes++;
+    expect(route.request().postDataJSON()).toEqual({ revision: 1 });
+    draft.status = "draft"; draft.revision = 2;
+    return route.fulfill({ json: draft });
+  });
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#post-unpublish").click();
+  await expect(page.locator("#post-delete")).toBeEnabled();
+  await page.locator("#post-delete").click();
+  await expect(page.locator("#post-delete-target")).toHaveText(`“Unsaved title” · /work/${draft.slug} · Saved revision 2`);
+  await page.locator("#post-delete-cancel").click();
+  expect(unpublishes).toBe(1);
+});
+
+test("confirmed editor deletion sends one revision-bound request, keeps uploads and exits without a save or leave prompt", async ({ page }) => {
+  await page.route("**/api/admin/publishing/videos/retained-film", route => route.fulfill({ json: { id: "retained-film", status: "ready" } }));
+  await page.route("**/api/admin/publishing/videos/retained-film/preview", route => route.fulfill({ json: { playbackUrl: "/unused-private.m3u8" } }));
+  await page.route("**/api/admin/publishing/posts", route => route.fulfill({ json: { posts: [], mediaCleanupPending: false } }));
+  const draft = await openEditor(page, [
+    { type: "video", videoId: "retained-film" },
+    { type: "image", assetId: "retained-image", alt: "Retained still." },
+  ], { revision: 4 });
+  await expect(page.locator("#post-delete")).toBeEnabled();
+  const writes: [string, unknown][] = [];
+  page.on("request", request => {
+    if (request.url().includes("/api/") && !["GET", "HEAD"].includes(request.method())) {
+      writes.push([new URL(request.url()).pathname, request.postDataJSON()]);
+    }
+  });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**/api/admin/publishing/posts/${id}/delete`, async route => {
+    await gate; return route.fulfill({ json: { deletedId: id } });
+  });
+  const prompts: string[] = [];
+  page.on("dialog", async dialog => { prompts.push(dialog.type()); await dialog.dismiss(); });
+  await page.locator("#post-delete").click();
+  await page.locator("#post-delete-confirm").click();
+  await expect(page.locator("#post-delete-status")).toHaveText("Deleting post…");
+  await expect(page.locator("#post-delete-confirm")).toBeDisabled();
+  await expect(page.locator("#post-delete-cancel")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#post-delete-review")).toBeVisible();
+  await page.locator("#post-delete-confirm").dispatchEvent("click");
+  expect(writes).toEqual([[`/api/admin/publishing/posts/${id}/delete`, {
+    revision: 4, slug: draft.slug, confirm: "delete-permanently",
+  }]]);
+  release();
+  await expect(page).toHaveURL(/\/admin\/posts$/);
+  await expect(page.getByRole("heading", { name: "Blog posts", exact: true })).toBeVisible();
+  expect(prompts).toEqual([]);
+  expect(writes).toHaveLength(1);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/admin$/);
+});
+
+for (const failure of ["conflict", "denied", "lost response", "wrong ID"] as const) {
+  test(`editor deletion ${failure} pauses editing and retries until the latest saved state is checked`, async ({ page }) => {
+    await openEditor(page);
+    let attempts = 0;
+    await page.route(`**/api/admin/publishing/posts/${id}/delete`, route => {
+      attempts++;
+      if (failure === "lost response") return route.abort("failed");
+      if (failure === "wrong ID") return route.fulfill({ json: { deletedId: "a-different-post" } });
+      return route.fulfill({ status: failure === "denied" ? 403 : 409, json: { error: "Check the latest saved post." } });
+    });
+    await page.locator("#post-delete").click();
+    await page.locator("#post-delete-confirm").click();
+    await expect(page.locator("#post-delete-status")).toContainText(
+      failure === "conflict" || failure === "denied" ? "Check the latest saved post." : "Deletion not confirmed.",
+    );
+    await expect(page.locator("#post-delete-confirm")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#post-delete-review")).toBeHidden();
+    await expect(page.locator("#post-delete")).toBeDisabled();
+    await expect(page.locator("#post-title")).toBeDisabled();
+    await expect(page.locator("#post-save")).toBeDisabled();
+    await expect(page.locator("#post-publish")).toBeDisabled();
+    await expect(page.getByRole("textbox", { name: "Post body" })).toHaveJSProperty("isContentEditable", false);
+    await expect(page.locator("#post-delete-recovery a")).toHaveAttribute("href", "/admin/posts");
+    await expect(page.locator("#post-delete-recovery a")).toBeFocused();
+    const writes: string[] = [];
+    page.on("request", request => {
+      if (request.url().includes("/api/") && request.method() !== "GET") writes.push(request.url());
+    });
+    await page.locator("#post-delete").dispatchEvent("click");
+    for (const name of ["post-save", "post-publish", "post-unpublish"]) await page.locator(`#${name}`).dispatchEvent("click");
+    await expect(page.locator("#post-delete-review")).toBeHidden();
+    expect(attempts).toBe(1);
+    expect(writes).toEqual([]);
+  });
+}
+
 test("delete a named draft from Blog posts only after review; keep the live post", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   const draft = { id, title: "First cut", slug: "first-cut", categoryId: "film", revision: 0, status: "draft" };
@@ -752,6 +914,7 @@ test("delete a named draft from Blog posts only after review; keep the live post
   await remove.click();
   const review = page.getByRole("dialog", { name: "Delete this post permanently?" });
   await expect(review).toContainText("First cut");
+  await expect(review).toContainText("/work/first-cut · Saved revision 0");
   await expect(review).toContainText("Uploaded images and films stay in the library");
   await expect(review.getByRole("button", { name: "Cancel" })).toBeFocused();
   expect(await review.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);

@@ -37,10 +37,21 @@ grant.
 ## Permanent deletion
 
 Apply `20261213050101_anya_delete_post.sql` after history and the media library,
-before releasing this editor. In **Blog posts**, open a live post and unpublish
-it first. Choose **Delete** on the draft row, review the title and address, then
-**Delete permanently**. Cancel or Escape leaves the draft unchanged. On an
-uncertain response, reload the list before deciding whether to retry.
+before releasing this editor. In **Blog posts**, open a live post and explicitly
+**Unpublish** it first; deletion never unpublishes automatically. Choose **Delete**
+on the draft row, or **Delete post** inside its saved, unpublished editor.
+The editor action waits for unsaved edits/save errors, saves, uploads and attached
+film processing to be resolved. It never saves or cancels an upload for you.
+Review the exact saved title, `/work/<slug>` address and revision, plus the
+irreversible warning, then choose **Delete permanently**. Cancel or Escape before
+confirmation performs no request and leaves the draft unchanged. Confirmation
+disables repeat submission and dismissal until a response arrives.
+
+Confirmed editor deletion replaces the current browser entry with **Blog posts**,
+without a leave-with-unsaved-changes prompt or another save. A stale, denied or
+uncertain response disables further deletion and editing in that tab; return to
+the list and inspect the latest saved state before considering another review.
+List deletion likewise requires a refresh after any failed/unconfirmed attempt.
 
 The same-origin, editor-only `POST /api/admin/publishing/posts/:id/delete`
 checks the saved revision and slug under the post lock. Live snapshots,
@@ -102,6 +113,7 @@ in filename order. No network or deployed database is used. Keep the migration
 and server release together; rollback the UI/routes first and retain the history
 schema and media for recovery.
 
-See the [local candidate report](./media-release-candidate.md) for verification
-on the exact release base. The isolated history tests apply the checkout's SQL
-and use no remote schema, deployment or external network.
+The isolated history tests apply the checkout's SQL and use no remote schema,
+deployment or external network. The loopback `publishing-ui.spec.ts` browser suite
+covers list and in-editor deletion, keyboard cancellation, narrow-screen review,
+busy/unsaved/processing guards, exact request identity and uncertain responses.
