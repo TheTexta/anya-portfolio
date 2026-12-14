@@ -2,64 +2,56 @@
 import "./workspace.css";
 interface Props {
   title: string;
-  site?: string;
+  site?: string | null;
+  appearance?: boolean;
+  inline?: boolean;
 }
-const { title, site = "/" } = Astro.props;
+const { title, site = "/", appearance = true, inline } = Astro.props;
+const hasAccount = site || appearance || Astro.slots.has("account");
 const tray = `cms-account-${crypto.randomUUID()}`;
 ---
-<div class="cms cms-workspace" data-cms-workspace>
+<div class="cms cms-workspace" data-cms-workspace data-cms-inline={inline || undefined}>
   <header class="cms-masthead">
     <div class="cms-bar">
       <strong class="cms-brand">{title}</strong>
       {Astro.slots.has("navigation") && (
         <nav class="cms-nav" aria-label="Workspace"><slot name="navigation" /></nav>
       )}
-      <button type="button" class="cms-toggle" aria-controls={tray} aria-expanded="false">Account</button>
+      {hasAccount && <button type="button" class="cms-toggle" aria-controls={tray} aria-expanded="false">Account</button>}
       <span data-header-gutter-ticks aria-hidden="true"></span>
     </div>
-    <div class="cms-account" id={tray} hidden>
-      <a href={site} target="_blank" rel="noopener noreferrer">View site</a>
-      <select class="cms-theme" aria-label="Appearance" data-cms-theme-select>
+    {hasAccount && <div class="cms-account" id={tray} hidden>
+      {site && <a href={site} target="_blank" rel="noopener noreferrer">View site</a>}
+      {appearance && <select class="cms-theme" aria-label="Appearance" data-cms-theme-select>
         <option value="system">System</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
-      </select>
+      </select>}
       <slot name="account" />
-    </div>
+    </div>}
   </header>
   <slot />
   <footer class="cms-footer">
-    <div class="cms-footer-ticks" aria-hidden="true">
-      <span></span><span></span><span></span>
+    <div class="cms-footer-bar">
+      <div class="cms-footer-ticks" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <a href="https://dextery.dev/" target="_blank" rel="noopener noreferrer">© Dexter Young</a>
     </div>
-    <a href="https://dextery.dev/" target="_blank" rel="noopener noreferrer">© Dexter Young</a>
   </footer>
 </div>
 <script>
-  import { readTheme, setTheme } from "./core";
+  import { mountWorkspace } from "./core";
+  const cleanups = new Map<HTMLElement, () => void>();
   function mount() {
     document.querySelectorAll<HTMLElement>("[data-cms-workspace]").forEach(root => {
-      const input = root.querySelector<HTMLSelectElement>("[data-cms-theme-select]");
-      const header = root.querySelector("header");
-      const button = root.querySelector<HTMLButtonElement>(".cms-toggle");
-      const tray = root.querySelector<HTMLElement>(".cms-account");
-      if (!input || !header || !button || !tray) return;
-      const show = (open: boolean) => {
-        tray.hidden = !open;
-        button.setAttribute("aria-expanded", String(open));
-        button.textContent = open ? "Close" : "Account";
-      };
-      button.onclick = () => show(tray.hasAttribute("hidden"));
-      header.onkeydown = (event) => {
-        if (event.key === "Escape" && !event.defaultPrevented && !tray.hidden) {
-          show(false);
-          button.focus();
-        }
-      };
-      input.value = root.dataset.cmsTheme = readTheme();
-      input.onchange = () => setTheme(root, input.value);
+      if (!cleanups.has(root)) cleanups.set(root, mountWorkspace(root));
     });
   }
   mount();
+  document.addEventListener("astro:before-swap", () => {
+    cleanups.forEach((cleanup) => cleanup());
+    cleanups.clear();
+  });
   document.addEventListener("astro:page-load", mount);
 </script>

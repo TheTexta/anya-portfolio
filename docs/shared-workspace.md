@@ -1,6 +1,6 @@
 # Shared CMS workspace — local integration
 
-This checkout pins the shared CMS workspace at 1.3.0. Use the infrastructure
+This checkout pins the shared CMS workspace at 1.4.0. Use the infrastructure
 repository's `cms/sync.mjs` to update the vendored sources and fonts.
 
 ## Ownership and visual boundary
@@ -24,6 +24,9 @@ The host uses the Infrastructure CMS references `117:645`, `133:1005`,
 `133:1129` and `117:708` from `QccgILPVCw0Uofge2n2i3e`.
 The shared workspace owns the full-width rule, ticks, 16px masthead inset,
 32px desktop / 60px mobile bar, centered navigation and Account disclosure.
+With measurement and scroll timelines available, the masthead stays fixed on
+desktop and scrolls away on mobile. Scroll to the top or focus a masthead
+control with the keyboard to bring it back.
 **Account** reveals **View site**, **Appearance** and authenticated **Sign out**;
 Homepage / Blog posts / Media use `aria-current="page"` for the active underline.
 
