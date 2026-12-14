@@ -214,7 +214,9 @@ function initialize() {
     let validation = "";
     try { parseDocument(doc); } catch (error) { valid = false; validation = (error as Error).message; }
     publish.disabled = busy || uploading || !valid || !dirty();
-    publish.textContent = busy ? "Publishing…" : "Publish changes";
+    get("publish-label").setAttribute("aria-hidden", String(busy));
+    get("publish-pending").setAttribute("aria-hidden", String(!busy));
+    publish.setAttribute("aria-busy", String(busy));
     if (studyFields) get("case-study-status").textContent = validation || (dirty() ? "Unpublished changes." : "");
     status.textContent = busy ? "Publishing…" : uploading ? "Uploading image. Live portfolio unchanged."
       : !valid ? validation : dirty() ? "Unpublished changes." : lastMessage;

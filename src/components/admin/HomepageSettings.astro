@@ -11,7 +11,7 @@
       <input id="resume-file" name="file" type="file" accept="application/pdf,.pdf" required class="publishing-file mt-2" />
       <p class="mt-2 text-sm">PDF only, up to 4 MiB. Selecting a file does not publish it.</p>
       <a id="resume-selected-preview" hidden target="_blank" rel="noopener" class="mt-3 inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">Review selected PDF<span class="sr-only"> (opens a new tab)</span></a>
-      <button id="resume-upload" class="publishing-button mt-4" type="submit" disabled>Publish résumé</button>
+      <button id="resume-upload" class="cms-action mt-4" data-tone="secondary" type="submit" disabled>Publish résumé</button>
       <p id="resume-status" role="status" aria-live="polite" class="mt-3 text-sm leading-relaxed"></p>
     </form>
   </section>
@@ -22,9 +22,9 @@
       <div id="category-rows" class="space-y-3"></div>
       <div id="category-removals" class="mt-5 space-y-4" hidden></div>
       <div class="mt-4 flex flex-wrap gap-3">
-        <button id="category-add" type="button" class="publishing-button">Add category</button>
-        <button id="category-save" type="submit" class="publishing-button publishing-primary" disabled>Save categories</button>
-        <button id="category-reload" type="button" class="publishing-button" hidden>Reload latest categories</button>
+        <button id="category-add" type="button" class="cms-action" data-tone="secondary">Add category</button>
+        <button id="category-save" type="submit" class="cms-action" data-tone="primary" disabled>Save categories</button>
+        <button id="category-reload" type="button" class="cms-action" data-tone="secondary" hidden>Reload latest categories</button>
       </div>
       <p id="category-status" role="status" aria-live="polite" class="mt-3 text-sm leading-relaxed">Loading categories…</p>
     </form>

@@ -300,17 +300,17 @@ export class VideoUploads {
       progress.className = "mt-3"; row.append(progress);
       const canReselect = job.status === "uploading" && job.file.size > 0;
       if (job.retryable !== false && !this.active.has(job.id) && (canReselect || job.status === "failed" || job.error)) {
-        const retry = document.createElement("button"); retry.type = "button"; retry.className = "publishing-button mt-3";
+        const retry = document.createElement("button"); retry.type = "button"; retry.className = "cms-action mt-3"; retry.dataset.tone = "secondary";
         retry.textContent = canReselect ? "Reselect original to resume" : job.status === "failed" ? "Retry processing" : "Check status again";
         retry.addEventListener("click", () => canReselect ? this.onReselect(job.id)
           : job.status === "failed" ? void this.retryProcessing(job) : void this.refresh()); row.append(retry);
       }
       if (job.status === "uploading" && job.file.size > 0) {
-        const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "publishing-button ml-3 mt-3";
+        const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "cms-action ml-3 mt-3"; cancel.dataset.tone = "quiet";
         cancel.textContent = "Cancel upload"; cancel.addEventListener("click", () => void this.cancel(job)); row.append(cancel);
       }
       if (job.status === "failed") {
-        const replace = document.createElement("button"); replace.type = "button"; replace.className = "publishing-button ml-3 mt-3";
+        const replace = document.createElement("button"); replace.type = "button"; replace.className = "cms-action ml-3 mt-3"; replace.dataset.tone = "secondary";
         replace.textContent = "Upload another original"; replace.addEventListener("click", () => this.onReselect()); row.append(replace);
       }
       this.list.append(row); this.progressRows.set(job.id, row);

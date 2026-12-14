@@ -6,23 +6,21 @@
 .cms :is(h1, h2, h3) { font-family: var(--cms-display); }
 .cms h1:not(.cms-heading) { font-size: 1.75rem; line-height: 1.2; }
 .cms [class~="border-black"], .cms [class~="divide-black"] > * { border-color: var(--cms-rule); }
-.cms :is(input, textarea, select, dialog, .block-command-menu, .publishing-field, .publishing-editor.bn-editor, .publishing-editor .bn-editor),
+.cms :is(input, textarea, select, dialog, .block-command-menu, .publishing-editor.bn-editor, .publishing-editor .bn-editor),
 .cms [class~="bg-white"] { background-color: var(--cms-canvas); color: var(--cms-ink); }
 .cms [class~="text-black"] { color: var(--cms-ink); }
 .cms [class~="bg-black"] { background-color: var(--cms-ink); color: var(--cms-canvas); }
 .cms :is(input, textarea, select) { border-radius: 0; caret-color: var(--cms-ink); }
-.cms :is(input, textarea, select, .publishing-field) { border-color: var(--cms-ink); }
+.cms :is(input, textarea, select) { border-color: var(--cms-ink); }
 .cms :is(input, textarea)::placeholder { color: var(--cms-muted); opacity: 1; }
-.cms .publishing-button, .cms button[class~="border-black"] {
+.cms #link-list > button {
   min-height: 44px; border: 1px solid var(--cms-ink); border-radius: 0;
   background: var(--cms-canvas); color: var(--cms-ink); font-family: var(--cms-text);
 }
-.cms .publishing-primary, .cms button[class~="bg-black"]:not(:disabled) { background: var(--cms-ink); color: var(--cms-canvas); }
-.cms .publishing-button:hover:not(:disabled), .cms button[class~="border-black"]:hover:not(:disabled) {
+.cms #link-list > button:hover:not(:disabled) {
   background: var(--cms-surface); color: var(--cms-ink);
 }
-.cms .publishing-button:disabled { opacity: .55; }
-.cms :is(.publishing-field, .publishing-editor [contenteditable="true"], .publishing-button, .publishing-file, button, input, textarea, select):focus-visible {
+.cms :is(.publishing-editor [contenteditable="true"], .publishing-file, button, input, textarea, select):focus-visible {
   outline-color: var(--cms-ink);
 }
 .cms input::file-selector-button { border: 1px solid var(--cms-ink); background: var(--cms-canvas); color: var(--cms-ink); border-radius: 0; }
@@ -46,7 +44,8 @@
 .cms .history-comparison pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 1rem; }
 .cms .media-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 1rem; }
 .cms .media-results > li { border-bottom: 1px solid var(--cms-rule); padding-block: 1rem; }
-.cms #media-library:has(.cms-gallery) form label { flex-basis: 15rem; }
+.cms #media-library form > .cms-field { flex-basis: 15rem; }
+.cms .publishing-inline-field { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--cms-space-3); }
 .cms #media-library .cms-gallery-caption summary { min-height: 2.75rem; padding-block: 0.5rem; }
 .cms .cms-review { overflow-y: auto; }
 .cms #publish-review-summary { white-space: pre-line; }

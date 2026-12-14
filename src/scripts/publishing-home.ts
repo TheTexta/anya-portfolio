@@ -43,7 +43,7 @@ function initialize() {
   const update = () => { save.disabled = saving || conflicted || !dirty(); get("category-reload").hidden = !conflicted; };
   const button = (name: string, label: string, action: () => void, disabled = false) => {
     const element = document.createElement("button");
-    element.type = "button"; element.className = "publishing-button px-3";
+    element.type = "button"; element.className = "cms-action px-3"; element.dataset.tone = "secondary";
     element.textContent = name; element.setAttribute("aria-label", label);
     element.disabled = disabled || saving;
     element.addEventListener("click", action);
@@ -77,14 +77,15 @@ function initialize() {
       const dragLabel = document.createElement("span");
       dragLabel.className = "flex min-h-11 cursor-grab items-center px-2 text-sm";
       dragLabel.textContent = "Drag"; dragLabel.setAttribute("aria-hidden", "true");
-      const label = document.createElement("label");
-      label.className = "min-w-[10rem] flex-1 text-sm font-medium";
+      const field = document.createElement("div");
+      field.className = "cms-field min-w-[10rem] flex-1";
+      const label = document.createElement("label"); label.className = "cms-field-label";
       label.textContent = `Category ${index + 1}`;
       const input = document.createElement("input");
-      input.className = "publishing-field mt-2"; input.value = category.name;
+      input.id = `category-name-${index}`; label.htmlFor = input.id; input.value = category.name;
       input.required = true; input.maxLength = 80; input.disabled = saving;
       input.addEventListener("input", () => { category.name = input.value; update(); status.textContent = "Unsaved category changes."; });
-      label.append(input);
+      field.append(label, input);
       const controls = document.createElement("div");
       controls.className = "flex gap-2";
       controls.append(
@@ -96,7 +97,7 @@ function initialize() {
         }, index === categories.length - 1),
         button("Remove", `Remove category ${index + 1}`, () => { categories.splice(index, 1); render(Math.max(0, index - 1)); }),
       );
-      row.append(dragLabel, label, controls); rows.append(row);
+      row.append(dragLabel, field, controls); rows.append(row);
     });
     get<HTMLButtonElement>("category-add").disabled = !loaded || saving;
     if (!categories.length && loaded) {
@@ -108,9 +109,10 @@ function initialize() {
     removals.hidden = !removed.length; removals.replaceChildren();
     removed.forEach((previous) => {
       const row = document.createElement("div"); row.className = "border border-black p-4";
-      const label = document.createElement("label"); label.className = "block text-sm font-medium";
+      const field = document.createElement("div"); field.className = "cms-field";
+      const label = document.createElement("label"); label.className = "cms-field-label";
       label.textContent = `Move posts from “${previous.name}” to`;
-      const select = document.createElement("select"); select.className = "publishing-field mt-2"; select.disabled = saving;
+      const select = document.createElement("select"); select.disabled = saving;
       select.id = `category-replacement-${previous.id}`; label.htmlFor = select.id;
       select.append(new Option("No replacement (only if unused)", ""));
       categories.filter((item) => item.id).forEach((item) => select.append(new Option(item.name || "Unnamed category", item.id!)));
@@ -119,7 +121,7 @@ function initialize() {
         if (select.value) replacements[previous.id] = select.value; else delete replacements[previous.id];
         status.textContent = "Category removal will take effect when you save categories.";
       });
-      row.append(label, select);
+      field.append(label, select); row.append(field);
       const note = document.createElement("p"); note.className = "mt-2 text-sm leading-relaxed";
       note.textContent = "Saving moves all affected draft and published posts, then removes this category.";
       row.append(note, button("Keep category", `Keep ${previous.name}`, () => {

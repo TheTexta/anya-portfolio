@@ -53,7 +53,7 @@ export function installHistory(
         title.textContent = version.title;
         description.append(title, `Revision ${version.revision} · ${format.format(new Date(version.savedAt))}`);
         const button = document.createElement("button");
-        button.type = "button"; button.className = "publishing-button"; button.textContent = "Restore";
+        button.type = "button"; button.className = "cms-action"; button.dataset.tone = "secondary"; button.textContent = "Restore";
         button.setAttribute("aria-label", `Restore revision ${version.revision}`);
         button.onclick = async () => {
           if (restoring || !window.confirm(`Restore revision ${version.revision} as a new draft? Your current saved version will remain in history.`)) return;
@@ -62,7 +62,7 @@ export function installHistory(
           catch (error) { status.textContent = message(error); restoring = false; button.disabled = false; }
         };
         const compareButton = document.createElement("button");
-        compareButton.type = "button"; compareButton.className = "publishing-button"; compareButton.textContent = "Compare";
+        compareButton.type = "button"; compareButton.className = "cms-action"; compareButton.dataset.tone = "secondary"; compareButton.textContent = "Compare";
         compareButton.setAttribute("aria-label", `Compare revision ${version.revision}`);
         compareButton.onclick = () => void compare(version.revision);
         row.append(description, compareButton, button); list.append(row);

@@ -50,6 +50,32 @@ editors retain upload limits, private/published distinctions, recovery instructi
 and deletion warnings without repeating the workspace feature list. Shared
 workspace sources and public-page copy are unchanged.
 
+### Native control integration
+
+The host's login, homepage settings, post list/editor and media inspection use
+the pinned class-only `.cms-action`/`data-tone` and native `.cms-field` contracts.
+Anya remains native Astro; there is no React adapter or additional workspace
+mount. Existing IDs, field names/limits, native select options, disabled guards,
+private saves, explicit publishing and removal confirmations remain host-owned.
+Final permanent-delete actions use the danger tone. Native dialogs retain their
+busy/cancellation rules, and `method="dialog"` continues to close without writes.
+The homepage Publish changes/Publishing… action and the post publication action
+reserve both native `.cms-action-label` strings from initial markup; their
+existing busy flags update `aria-busy` and which label is exposed without moving
+the control or replacing its node.
+
+The scoped `.cms [hidden]` rule is intentional: shared actions have a display
+rule, but hidden retries, paging and confirmations must have neither a visible
+box nor a focus target. The old publishing-button/primary/field style clones are
+retired only after tracing their generated factories. File inputs, inline
+biography phrases, BlockNote commands and film controls retain their specialised
+native interactions rather than being forced into generic actions.
+
+`tests/e2e/cms-adoption.spec.ts` checks native control associations and destructive
+tones against the real workspace CSS. The opt-in isolated picker browser suite
+also checks simultaneous search IDs, pending duplicate guards, hidden retries,
+video selection, focus ownership, ancestor removal and Astro-swap teardown.
+
 1. Use **Add image/video → Choose from library** before uploading another copy.
    Search project names, descriptions or IDs; **Clear search** resets pagination.
    Select a thumbnail to choose an image, or expand its caption for the ID and

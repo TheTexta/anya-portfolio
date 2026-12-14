@@ -20,26 +20,26 @@ catch (error) {
           <section aria-labelledby="new-post-heading" class="border-b border-black pb-8">
             <h2 id="new-post-heading" class="text-lg font-medium">Create a post</h2>
             <form id="new-post-form" class="mt-5 flex flex-col items-start gap-4 sm:flex-row sm:items-end">
-              <label for="new-post-title" class="w-full min-w-0 flex-1 text-sm font-medium">Title
-                <input id="new-post-title" name="title" type="text" required maxlength="200" class="publishing-field mt-2" />
+              <label for="new-post-title" class="cms-field w-full min-w-0 flex-1"><span class="cms-field-label">Title</span>
+                <input id="new-post-title" name="title" type="text" required maxlength="200" />
               </label>
-              <label for="new-post-category" class="w-full min-w-0 text-sm font-medium sm:w-52">Category
-                <select id="new-post-category" name="categoryId" required class="publishing-field mt-2" disabled><option value="">Loading categories…</option></select>
-              </label>
-              <button id="new-post-submit" type="submit" class="publishing-button publishing-primary shrink-0" disabled>Create draft</button>
+              <div class="cms-field w-full min-w-0 sm:w-52"><label for="new-post-category" class="cms-field-label">Category</label>
+                <select id="new-post-category" name="categoryId" required disabled><option value="">Loading categories…</option></select>
+              </div>
+              <button id="new-post-submit" type="submit" class="cms-action shrink-0" data-tone="primary" disabled>Create draft</button>
             </form>
             <p id="new-post-status" role="status" aria-live="polite" class="mt-3 text-sm leading-relaxed"></p>
           </section>
           <section aria-labelledby="post-list-heading" class="pt-8">
             <div class="flex flex-wrap items-end justify-between gap-4">
               <h2 id="post-list-heading" class="text-lg font-medium">Your posts</h2>
-              <label for="post-filter" class="flex items-center gap-3 text-sm whitespace-nowrap">Show
-                <select id="post-filter" class="publishing-field w-auto"><option value="all">All posts</option><option value="draft">Drafts</option><option value="published">Published</option></select>
-              </label>
+              <div class="cms-field publishing-inline-field"><label for="post-filter" class="cms-field-label">Show</label>
+                <select id="post-filter"><option value="all">All posts</option><option value="draft">Drafts</option><option value="published">Published</option></select>
+              </div>
             </div>
             <p class="cms-note mt-4">To delete a published post, open it and choose Unpublish first.</p>
             <p id="posts-status" role="status" aria-live="polite" tabindex="-1" class="mt-5 text-sm">Loading posts…</p>
-            <button id="posts-retry" type="button" class="publishing-button mt-3" hidden>Try again</button>
+            <button id="posts-retry" type="button" class="cms-action mt-3" data-tone="secondary" hidden>Try again</button>
             <ul id="post-list" class="mt-5 divide-y divide-black border-y border-black" hidden></ul>
           </section>
           <dialog id="delete-post" class="cms-review" aria-labelledby="delete-heading" aria-describedby="delete-target delete-note">
@@ -48,8 +48,8 @@ catch (error) {
             <p id="delete-note" class="text-sm leading-relaxed">This removes the saved draft and all its revisions. You can’t undo this. Uploaded images and films stay in the library.</p>
             <p id="delete-status" role="status" class="text-sm leading-relaxed"></p>
             <div class="flex flex-wrap gap-3">
-              <button id="delete-cancel" type="button" class="publishing-button">Cancel</button>
-              <button id="delete-confirm" type="button" class="publishing-button publishing-primary">Delete permanently</button>
+              <button id="delete-cancel" type="button" class="cms-action" data-tone="quiet">Cancel</button>
+              <button id="delete-confirm" type="button" class="cms-action" data-tone="danger">Delete permanently</button>
             </div>
           </dialog>
         </div>

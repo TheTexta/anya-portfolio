@@ -13,17 +13,17 @@ const { contact = defaultContact } = Astro.props;
   </p>
   <fieldset id="contact-fields" class="mt-5 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] lg:gap-12">
     <legend class="sr-only">Homepage contact details</legend>
-    <label class="block min-w-0 text-sm font-medium">Contact paragraph
-      <textarea id="contact-message" aria-describedby="contact-help contact-status" class="publishing-field mt-2"
+    <div class="cms-field min-w-0"><label for="contact-message" class="cms-field-label">Contact paragraph</label>
+      <textarea id="contact-message" aria-describedby="contact-help contact-status"
         rows="5" maxlength="600" required>{contact.message}</textarea>
-    </label>
+    </div>
     <div class="min-w-0 space-y-4">
-      <label class="block text-sm font-medium">Contact email
-        <input id="contact-email" class="publishing-field mt-2" type="email" autocomplete="off"
+      <label for="contact-email" class="cms-field"><span class="cms-field-label">Contact email</span>
+        <input id="contact-email" type="email" autocomplete="off"
           aria-describedby="contact-status" maxlength="254" required value={contact.email} />
       </label>
-      <label class="block text-sm font-medium">LinkedIn URL
-        <input id="contact-linkedin" class="publishing-field mt-2" type="url" autocomplete="off"
+      <label for="contact-linkedin" class="cms-field"><span class="cms-field-label">LinkedIn URL</span>
+        <input id="contact-linkedin" type="url" autocomplete="off"
           aria-describedby="contact-status" maxlength="2048" required value={contact.linkedin} />
       </label>
     </div>

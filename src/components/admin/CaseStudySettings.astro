@@ -21,11 +21,11 @@ const published = new Set(groups?.flatMap(category => category.posts.map(post =>
         <legend class="sr-only">Homepage case studies</legend>
         {slots.map(({ label, slug }, i) => (
           <div class="min-w-0 space-y-4" data-study-slot>
-            <label class="block text-sm font-medium">Category label {i + 1}
-              <input class="publishing-field mt-2" value={label} type="text" maxlength="40" required />
+            <label for={`study-label-${i}`} class="cms-field"><span class="cms-field-label">Category label {i + 1}</span>
+              <input id={`study-label-${i}`} value={label} type="text" maxlength="40" required />
             </label>
-            <label class="block text-sm font-medium">Featured project {i + 1}
-              <select class="publishing-field mt-2 truncate">
+            <div class="cms-field"><label for={`study-project-${i}`} class="cms-field-label">Featured project {i + 1}</label>
+              <select id={`study-project-${i}`} class="truncate">
                 <option value="" selected={!slug}>Not featured</option>
                 {slug && !published.has(slug) && <option selected value={slug}>Unpublished: {slug}</option>}
                 {groups.map(group => (
@@ -34,7 +34,7 @@ const published = new Set(groups?.flatMap(category => category.posts.map(post =>
                   </optgroup>
                 ))}
               </select>
-            </label>
+            </div>
           </div>
         ))}
       </fieldset>

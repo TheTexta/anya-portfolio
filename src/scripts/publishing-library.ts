@@ -5,6 +5,7 @@ import type { MediaLibraryItem, MediaLibraryPage, MediaVisibility } from "../lib
 const visibilityLabels: Record<MediaVisibility, string> = {
   draft: "Current draft", published: "Published", history: "Retained history", pending: "Publication in progress",
 };
+let pickerSequence = 0;
 
 /** Inline, host-owned picker: no editor/document globals, URLs from response
  * metadata, playback requests, publication changes, or deletion controls. */
@@ -13,6 +14,8 @@ export function openLibrary(
 ): () => void {
   const doc = host.ownerDocument;
   let disposed = false;
+  let loading = false;
+  let focusAfterLoad = false;
   let generation = 0;
   let offset = 0;
   let query = "";
@@ -22,19 +25,24 @@ export function openLibrary(
     const node = doc.createElement(tag); node.className = className; node.textContent = text; return node;
   }
   function button(text: string) {
-    const node = element("button", "publishing-button", text); node.type = "button"; return node;
+    const node = element("button", "cms-action", text);
+    node.type = "button"; node.dataset.tone = "secondary"; return node;
   }
   const root = element("section", "min-w-0 space-y-4");
   root.setAttribute("aria-label", kind === "image" ? "Image library" : "Video library");
   const heading = element("h3", "text-base font-medium", kind === "image" ? "Choose an uploaded image" : "Choose an existing video");
   const form = element("form", "flex flex-wrap items-end gap-3");
-  const label = element("label", "block min-w-0 flex-1 text-sm", "Search project, description or ID");
-  const input = element("input", "publishing-field mt-2");
+  const field = element("div", "cms-field min-w-0 flex-1");
+  const labelText = element("span", "cms-field-label");
+  const label = element("label", "", "Search project, description or ID");
+  const input = element("input");
+  do { input.id = `publishing-library-search-${++pickerSequence}`; } while (doc.getElementById(input.id));
+  label.htmlFor = input.id;
   input.type = "search"; input.maxLength = 100; input.autocomplete = "off";
-  label.append(input);
+  labelText.append(label); field.append(labelText, input);
   const search = button("Search"); search.type = "submit";
   const clear = button("Clear search");
-  form.append(label, search, clear);
+  form.append(field, search, clear);
   const note = element("p", "text-sm leading-relaxed", kind === "image"
     ? "Select an image for this draft. Open its caption for saved placements."
     : "Select a video for this draft. Usage shows saved versions only.");
@@ -55,6 +63,30 @@ export function openLibrary(
   root.append(heading, form, note, status, retry, results, paging);
   host.append(root);
   const disposeGallery = kind === "image" ? mountGallery(results, frame) : undefined;
+  const movedFocus = (event: FocusEvent) => {
+    if (!root.contains(event.target as Node)) focusAfterLoad = false;
+  };
+  const blurredControl = (event: FocusEvent) => {
+    // Disabling the focused paging button naturally blurs it. An intentional
+    // blur of an enabled control, or focus outside this picker, releases ownership.
+    if (!root.contains(event.relatedTarget as Node | null) && !(event.target as HTMLElement).matches(":disabled")) {
+      focusAfterLoad = false;
+    }
+  };
+  doc.addEventListener("focusin", movedFocus);
+  root.addEventListener("focusout", blurredControl);
+  // The caller normally closes the picker. Also cover removed ancestors and
+  // Astro swaps so gallery observers/listeners never retain a detached picker.
+  const removal = new MutationObserver(() => { if (!root.isConnected) dispose(); });
+  removal.observe(doc.documentElement, { childList: true, subtree: true });
+  doc.addEventListener("astro:before-swap", dispose, { once: true });
+  function dispose() {
+    if (disposed) return;
+    disposed = true; generation++;
+    removal.disconnect(); doc.removeEventListener("astro:before-swap", dispose);
+    doc.removeEventListener("focusin", movedFocus); root.removeEventListener("focusout", blurredControl);
+    disposeGallery?.(); root.remove();
+  }
 
   function renderItem(item: MediaLibraryItem, single: boolean) {
     // Never use response-supplied URLs. Identifiers are validated before forming
@@ -105,9 +137,15 @@ export function openLibrary(
     return row;
   }
   async function load(focusResults = false) {
+    if (disposed || loading) return;
+    loading = true;
+    focusAfterLoad = focusResults && root.contains(doc.activeElement);
     const request = ++generation;
     root.setAttribute("aria-busy", "true"); status.textContent = "Loading library…";
-    retry.hidden = true; search.disabled = true; previous.disabled = true; next.disabled = true;
+    // Disable before hiding: the native blur is owned by this refresh, not an
+    // intentional departure (keyboard retry must retain its return target).
+    retry.disabled = true; retry.hidden = true;
+    search.disabled = true; clear.disabled = true; previous.disabled = true; next.disabled = true;
     results.querySelectorAll("button").forEach((node) => { node.disabled = true; });
     try {
       const params = new URLSearchParams({ kind, q: query, limit: "12", offset: String(offset) });
@@ -125,33 +163,37 @@ export function openLibrary(
       paging.hidden = !previousOffsets.length && nextOffset === null;
       previous.disabled = !previousOffsets.length; next.disabled = nextOffset === null;
       pageLabel.textContent = `Page ${previousOffsets.length + 1}`;
-      if (focusResults) results.querySelector("button")?.focus();
+      // Refreshes may finish after the author has deliberately moved elsewhere.
+      if (focusAfterLoad) (results.querySelector("button") || input).focus();
     } catch (error) {
       if (disposed || request !== generation) return;
       results.replaceChildren(); paging.hidden = true;
-      status.textContent = message(error); retry.hidden = false;
+      status.textContent = message(error); retry.disabled = false; retry.hidden = false;
+      if (focusAfterLoad) retry.focus();
     } finally {
-      if (!disposed && request === generation) { root.removeAttribute("aria-busy"); search.disabled = false; }
+      if (!disposed && request === generation) {
+        loading = false; root.removeAttribute("aria-busy"); search.disabled = clear.disabled = retry.disabled = false;
+      }
     }
   }
   form.addEventListener("submit", (event) => {
-    event.preventDefault(); if (disposed) return;
+    event.preventDefault(); if (disposed || loading) return;
     query = input.value.trim(); offset = 0; previousOffsets.length = 0; void load(true);
   });
   clear.addEventListener("click", () => {
-    if (disposed) return;
+    if (disposed || loading) return;
     input.value = ""; query = ""; offset = 0; previousOffsets.length = 0;
     input.focus(); void load();
   });
   previous.addEventListener("click", () => {
-    if (disposed || !previousOffsets.length) return;
+    if (disposed || loading || !previousOffsets.length) return;
     offset = previousOffsets.pop()!; void load(true);
   });
   next.addEventListener("click", () => {
-    if (disposed || nextOffset === null) return;
+    if (disposed || loading || nextOffset === null) return;
     previousOffsets.push(offset); offset = nextOffset; void load(true);
   });
-  retry.addEventListener("click", () => { if (!disposed) void load(true); });
+  retry.addEventListener("click", () => { if (!disposed && !retry.hidden) void load(true); });
   input.focus(); void load();
-  return () => { disposed = true; generation++; disposeGallery?.(); root.remove(); };
+  return dispose;
 }

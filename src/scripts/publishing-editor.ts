@@ -214,7 +214,10 @@ function initialize(root: HTMLElement) {
     get("post-delete-help").hidden = false;
     get("post-delete-help").textContent = deleteReason || "Delete post permanently removes this saved draft and its revisions, not uploaded files.";
     get("post-delete-recovery").hidden = !deletionNeedsRefresh;
-    publishButton.textContent = busy ? "Please wait…" : post.status === "published" ? "Update published post" : "Publish";
+    get("post-publish-label").textContent = post.status === "published" ? "Update published post" : "Publish";
+    get("post-publish-label").setAttribute("aria-hidden", String(busy));
+    get("post-publish-pending").setAttribute("aria-hidden", String(!busy));
+    publishButton.setAttribute("aria-busy", String(busy));
     previewButton.disabled = locked;
     title.disabled = locked; category.disabled = locked;
     editor.isEditable = !locked;
@@ -786,7 +789,7 @@ function initialize(root: HTMLElement) {
       availability.textContent = limited ? "Limited private preview available. Other qualities are still processing. Publishing is not available yet." : "";
     }
     showAvailability(videos.hasEarlyPreview(block.videoId));
-    const renew = document.createElement("button"); renew.type = "button"; renew.className = "publishing-button mt-3";
+    const renew = document.createElement("button"); renew.type = "button"; renew.className = "cms-action mt-3"; renew.dataset.tone = "secondary";
     renew.textContent = "Refresh private playback"; renew.setAttribute("aria-label", `Refresh private playback${block.caption ? `: ${block.caption}` : ""}`);
     figure.append(video);
     const player = createFilmPlayer(video, { controls: "below" });

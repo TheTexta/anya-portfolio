@@ -85,10 +85,17 @@ publish content. Apply after the existing Anya CMS/work-publishing migrations an
   placements, not a substitute for describing the new context. Reconstruct
   image previews using the existing authenticated image route; do not persist
   client URLs or copy historical captions to new placements automatically.
-- The inline picker inherits `publishing-button`, `publishing-field`, and current
-  monochrome Tailwind/admin styles. Native forms/buttons support Tab, Enter and
+- The inline picker uses class-only `.cms-action` secondary buttons and a native
+  `.cms-field` with an explicitly associated, mount-unique search ID. It keeps
+  the 100-character limit and disables duplicate reads before the first await.
+  Native forms/buttons support Tab, Enter and
   Space. A labelled search, live loading/error/empty status, retry, image fallback,
   and previous/next paging are included. It is not a modal or focus trap.
+- Picker disposal is idempotent on caller close, ancestor removal and
+  `astro:before-swap`. It disconnects the gallery, removal observer and focus
+  listeners; late responses cannot update a disposed picker. Refresh retains
+  keyboard focus ownership, but never takes it back after an intentional blur
+  or a move outside the picker.
 - The shared contact sheet shows uncropped images. Select a thumbnail to use it
   in the draft. Expand a caption to check its ID and saved placements without
   choosing the image; a single match shows these details immediately.

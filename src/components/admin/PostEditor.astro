@@ -9,10 +9,13 @@ const { id } = Astro.props;
     <div class="flex flex-wrap items-center gap-3">
       <button id="post-history-open" type="button" aria-haspopup="dialog" class="cms-link" disabled>History</button>
       <button id="post-preview-toggle" type="button" aria-pressed="false" class="cms-link" disabled>Preview</button>
-      <button id="post-save" type="button" class="publishing-button" disabled>Save draft</button>
-      <button id="post-publish" type="button" class="publishing-button publishing-primary" disabled>Publish</button>
-      <button id="post-unpublish" type="button" class="publishing-button" hidden disabled>Unpublish</button>
-      <button id="post-delete" type="button" aria-haspopup="dialog" aria-describedby="post-delete-help" class="publishing-button" hidden disabled>Delete post</button>
+      <button id="post-save" type="button" class="cms-action" data-tone="secondary" disabled>Save draft</button>
+      <button id="post-publish" type="button" class="cms-action" data-tone="primary" aria-busy="false" disabled>
+        <span id="post-publish-label" class="cms-action-label" aria-hidden="false">Publish</span>
+        <span id="post-publish-pending" class="cms-action-label" aria-hidden="true">Please wait…</span>
+      </button>
+      <button id="post-unpublish" type="button" class="cms-action" data-tone="secondary" hidden disabled>Unpublish</button>
+      <button id="post-delete" type="button" aria-haspopup="dialog" aria-describedby="post-delete-help" class="cms-action" data-tone="secondary" hidden disabled>Delete post</button>
     </div>
   </div>
   <p id="post-delete-help" class="cms-note mt-3" hidden></p>
@@ -22,8 +25,8 @@ const { id } = Astro.props;
     <h2 id="recovery-heading" class="font-medium">Keep your edits before checking the latest draft</h2>
     <p class="mt-2 max-w-prose text-sm">Autosave and publishing are paused. Do not reload this tab. Download a local copy, open the latest saved draft in another tab, then reconcile the changes. An unconfirmed save may already have succeeded; check before trying again.</p>
     <div class="mt-3 flex flex-wrap gap-3">
-      <button id="post-download" type="button" class="publishing-button">Download local draft</button>
-      <a href={`/admin/posts/${encodeURIComponent(id)}`} target="_blank" rel="noopener noreferrer" class="publishing-button">Open latest draft<span class="sr-only"> (new tab)</span></a>
+      <button id="post-download" type="button" class="cms-action" data-tone="secondary">Download local draft</button>
+      <a href={`/admin/posts/${encodeURIComponent(id)}`} target="_blank" rel="noopener noreferrer" class="cms-action" data-tone="secondary">Open latest draft<span class="sr-only"> (new tab)</span></a>
     </div>
   </section>
   <dialog id="post-publish-review" aria-labelledby="publish-review-heading" aria-describedby="publish-review-note" class="cms-review">
@@ -32,8 +35,8 @@ const { id } = Astro.props;
     <p id="publish-review-note" class="text-sm leading-relaxed">Publishing saves this draft and makes the post, images and films public.</p>
     <p id="publish-review-status" role="status" class="text-sm"></p>
     <div class="flex flex-wrap gap-3">
-      <button id="post-publish-confirm" type="button" class="publishing-button publishing-primary">Publish now</button>
-      <form method="dialog"><button type="submit" class="publishing-button">Keep editing</button></form>
+      <button id="post-publish-confirm" type="button" class="cms-action" data-tone="primary">Publish now</button>
+      <form method="dialog"><button type="submit" class="cms-action" data-tone="quiet">Keep editing</button></form>
     </div>
   </dialog>
   <dialog id="post-delete-review" aria-labelledby="post-delete-heading" aria-describedby="post-delete-target post-delete-note" class="cms-review">
@@ -42,14 +45,14 @@ const { id } = Astro.props;
     <p id="post-delete-note" class="text-sm leading-relaxed">This removes the saved draft and all its revisions. You can’t undo this. Uploaded images and films stay in the library.</p>
     <p id="post-delete-status" role="status" class="text-sm leading-relaxed"></p>
     <div class="flex flex-wrap gap-3">
-      <button id="post-delete-cancel" type="button" class="publishing-button">Cancel</button>
-      <button id="post-delete-confirm" type="button" class="publishing-button publishing-primary">Delete permanently</button>
+      <button id="post-delete-cancel" type="button" class="cms-action" data-tone="quiet">Cancel</button>
+      <button id="post-delete-confirm" type="button" class="cms-action" data-tone="danger">Delete permanently</button>
     </div>
   </dialog>
   <dialog id="post-history" aria-labelledby="history-title" class="m-auto w-[min(34rem,92vw)] max-h-[85dvh] overflow-y-auto border border-black bg-white p-5 text-black backdrop:bg-black/40 sm:p-7">
     <div class="flex items-center justify-between gap-3">
       <h2 id="history-title" class="text-lg font-medium">Draft history</h2>
-      <form method="dialog"><button class="publishing-button">Close</button></form>
+      <form method="dialog"><button type="submit" class="cms-action" data-tone="quiet">Close</button></form>
     </div>
     <p class="my-4 text-sm leading-relaxed">Restoring makes a new private draft. The live post stays as it is.</p>
     <ol id="history-list" class="text-sm"></ol>
@@ -58,48 +61,50 @@ const { id } = Astro.props;
       <section><h3 class="font-medium">Current editor (including unsaved edits)</h3><pre id="history-current"></pre></section>
     </div>
     <p id="history-status" role="status" class="mt-3 text-sm"></p>
-    <button type="button" class="publishing-button mt-3" id="history-more" hidden>Older versions</button>
+    <button type="button" class="cms-action mt-3" data-tone="secondary" id="history-more" hidden>Older versions</button>
   </dialog>
-  <button id="post-retry" type="button" class="publishing-button mt-3" hidden>Try loading again</button>
+  <button id="post-retry" type="button" class="cms-action mt-3" data-tone="secondary" hidden>Try loading again</button>
   <noscript><p class="mt-5 border border-black p-4">Enable JavaScript to write and publish posts.</p></noscript>
   <div id="post-writing" hidden>
     <div class="mt-7 grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)]">
-      <label for="post-title" class="min-w-0 text-sm font-medium">Title
-        <input id="post-title" type="text" required maxlength="200" class="publishing-field mt-2" />
+      <label for="post-title" class="cms-field min-w-0"><span class="cms-field-label">Title</span>
+        <input id="post-title" type="text" required maxlength="200" />
       </label>
-      <label for="post-category" class="min-w-0 text-sm font-medium">Category
-        <select id="post-category" required class="publishing-field mt-2"></select>
-      </label>
+      <div class="cms-field min-w-0"><label for="post-category" class="cms-field-label">Category</label>
+        <select id="post-category" required></select>
+      </div>
     </div>
     <section aria-labelledby="body-heading" class="mt-8">
       <h2 id="body-heading" class="text-lg font-medium">Post body</h2>
       <p id="body-help" class="mt-2 text-sm leading-relaxed">Type / for block commands. Use Move up or Move down to reorder the selected block; Undo reverses the move.</p>
       <div id="body-toolbar" role="toolbar" aria-label="Post writing tools" class="mt-5 flex flex-wrap gap-2 border border-b-0 border-black p-3">
-        <button id="block-paragraph" type="button" class="publishing-button">Add paragraph</button>
-        <button id="block-heading" type="button" class="publishing-button">Add heading</button>
-        <button id="block-image" type="button" class="publishing-button">Add image</button>
-        <button id="block-video" type="button" class="publishing-button">Add video</button>
-        <button id="block-link" type="button" class="publishing-button">Add or edit link</button>
-        <button id="block-undo" type="button" class="publishing-button">Undo</button>
-        <button id="block-redo" type="button" class="publishing-button">Redo</button>
+        <button id="block-paragraph" type="button" class="cms-action" data-tone="secondary">Add paragraph</button>
+        <button id="block-heading" type="button" class="cms-action" data-tone="secondary">Add heading</button>
+        <button id="block-image" type="button" class="cms-action" data-tone="secondary">Add image</button>
+        <button id="block-video" type="button" class="cms-action" data-tone="secondary">Add video</button>
+        <button id="block-link" type="button" class="cms-action" data-tone="secondary">Add or edit link</button>
+        <button id="block-undo" type="button" class="cms-action" data-tone="secondary">Undo</button>
+        <button id="block-redo" type="button" class="cms-action" data-tone="secondary">Redo</button>
       </div>
       <form id="post-link-form" hidden class="border-x border-t border-black p-4">
-        <label for="post-link-url" class="text-sm font-medium">Link destination
-          <input id="post-link-url" type="url" placeholder="https://" class="publishing-field mt-2" />
+        <label for="post-link-url" class="cms-field"><span class="cms-field-label">Link destination</span>
+          <input id="post-link-url" type="url" placeholder="https://" />
         </label>
         <div class="mt-3 flex flex-wrap gap-3">
-          <button type="submit" class="publishing-button">Apply link</button>
-          <button id="post-link-remove" type="button" class="publishing-button">Remove link</button>
-          <button id="post-link-cancel" type="button" class="publishing-button">Cancel</button>
+          <button type="submit" class="cms-action" data-tone="secondary">Apply link</button>
+          <button id="post-link-remove" type="button" class="cms-action" data-tone="secondary">Remove link</button>
+          <button id="post-link-cancel" type="button" class="cms-action" data-tone="quiet">Cancel</button>
         </div>
       </form>
       <div id="block-controls" class="block-order flex flex-wrap items-center gap-2 border border-b-0 border-black p-3">
-        <label for="block-jump" class="sr-only">Go to block</label>
-        <select id="block-jump" class="publishing-field max-w-xs" aria-label="Go to block"></select>
+        <div class="cms-field max-w-xs">
+          <label for="block-jump" class="sr-only">Go to block</label>
+          <select id="block-jump" aria-label="Go to block"></select>
+        </div>
         <p id="block-current" class="mr-2 text-sm">Selected block</p>
-        <button id="block-up" type="button" class="publishing-button">Move up</button>
-        <button id="block-down" type="button" class="publishing-button">Move down</button>
-        <button id="block-remove" type="button" class="publishing-button">Remove block</button>
+        <button id="block-up" type="button" class="cms-action" data-tone="secondary">Move up</button>
+        <button id="block-down" type="button" class="cms-action" data-tone="secondary">Move down</button>
+        <button id="block-remove" type="button" class="cms-action" data-tone="secondary">Remove block</button>
       </div>
       <div id="post-body" class="publishing-editor min-w-0 border border-black" aria-describedby="body-help"></div>
       <div id="block-command-menu" role="listbox" aria-label="Block commands" class="block-command-menu" hidden></div>
@@ -107,15 +112,15 @@ const { id } = Astro.props;
     <section id="media-details" hidden aria-labelledby="media-details-heading" class="mt-8 border-t border-black pt-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 id="media-details-heading" class="text-lg font-medium">Selected media</h2>
-        <button id="media-replace" type="button" class="publishing-button">Replace in this block</button>
+        <button id="media-replace" type="button" class="cms-action" data-tone="secondary">Replace in this block</button>
       </div>
       <div id="media-alt-row" class="mt-4">
-        <label for="media-alt" class="text-sm font-medium">Image description
-          <input id="media-alt" type="text" maxlength="500" class="publishing-field mt-2" />
+        <label for="media-alt" class="cms-field"><span class="cms-field-label">Image description</span>
+          <input id="media-alt" type="text" maxlength="500" />
         </label>
       </div>
-      <label for="media-caption" class="mt-4 block text-sm font-medium">Caption (optional)
-        <textarea id="media-caption" rows="2" maxlength="2000" class="publishing-field mt-2"></textarea>
+      <label for="media-caption" class="cms-field mt-4"><span class="cms-field-label">Caption (optional)</span>
+        <textarea id="media-caption" rows="2" maxlength="2000"></textarea>
       </label>
     </section>
   </div>
@@ -123,8 +128,8 @@ const { id } = Astro.props;
     <div class="preview-tools">
       <p class="text-sm">Private preview · includes unsaved edits</p>
       <div role="group" aria-label="Preview width" class="flex flex-wrap gap-2">
-        <button id="preview-desktop" type="button" class="publishing-button" aria-pressed="true">Desktop</button>
-        <button id="preview-mobile" type="button" class="publishing-button" aria-pressed="false">Mobile</button>
+        <button id="preview-desktop" type="button" class="cms-action" data-tone="secondary" aria-pressed="true">Desktop</button>
+        <button id="preview-mobile" type="button" class="cms-action" data-tone="secondary" aria-pressed="false">Mobile</button>
       </div>
     </div>
     <p class="cms-note my-4">Check content and reading order. The public page layout may differ.</p>
@@ -137,15 +142,15 @@ const { id } = Astro.props;
   <section id="media-upload-panel" hidden aria-labelledby="media-upload-heading" class="mt-8 border border-black p-5 sm:p-6">
     <h2 id="media-upload-heading" class="text-lg font-medium">Add media</h2>
     <p class="cms-note mt-2">Reuse a library upload or choose a new file. Only this draft changes.</p>
-    <button id="media-browse" type="button" aria-controls="media-library" aria-expanded="false" class="publishing-button mt-4">Choose from library</button>
+    <button id="media-browse" type="button" aria-controls="media-library" aria-expanded="false" class="cms-action mt-4" data-tone="secondary">Choose from library</button>
     <div id="media-library" class="mt-5 border-t border-black pt-5" hidden></div>
     <p id="media-upload-help" class="mt-2 max-w-prose text-sm leading-relaxed" hidden></p>
     <label for="post-media-file" class="mt-5 block text-sm font-medium">Choose a file</label>
     <input id="post-media-file" type="file" class="publishing-file mt-2" />
     <p id="media-file-summary" class="cms-note mt-2" role="status"></p>
     <div class="mt-4 flex flex-wrap gap-3">
-      <button id="media-upload-start" type="button" class="publishing-button">Upload</button>
-      <button id="media-upload-cancel" type="button" class="publishing-button">Close</button>
+      <button id="media-upload-start" type="button" class="cms-action" data-tone="secondary">Upload</button>
+      <button id="media-upload-cancel" type="button" class="cms-action" data-tone="quiet">Close</button>
     </div>
     <p id="media-upload-status" role="status" aria-live="polite" class="mt-4 text-sm leading-relaxed" hidden></p>
     <progress id="media-upload-progress" aria-label="Image upload progress" class="cms-progress mt-3" max="100" hidden></progress>

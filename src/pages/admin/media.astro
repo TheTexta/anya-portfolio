@@ -22,21 +22,21 @@ try {
         <section id="uploads" aria-labelledby="uploads-heading">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <h2 id="uploads-heading" class="text-lg font-medium">Your uploads</h2>
-            <label class="flex items-center gap-3 text-sm whitespace-nowrap">Show
-              <select class="publishing-field w-auto" id="upload-kind">
+            <div class="cms-field publishing-inline-field"><label for="upload-kind" class="cms-field-label">Show</label>
+              <select id="upload-kind">
                 <option value="all">All media</option>
                 <option value="image">Blog images</option>
                 <option value="video">Films</option>
                 <option value="homepage">Homepage images</option>
                 <option value="pdf">Résumés</option>
               </select>
-            </label>
+            </div>
           </div>
           <p id="upload-status" role="status" tabindex="-1" class="my-4 text-sm">Loading uploads…</p>
           <ul id="upload-list" class="divide-y divide-black border-y border-black"></ul>
           <div class="mt-5 flex flex-wrap gap-3">
-            <button id="upload-prev" class="publishing-button" hidden>Previous</button>
-            <button id="upload-next" class="publishing-button" hidden>Next</button>
+            <button id="upload-prev" type="button" class="cms-action" data-tone="secondary" hidden>Previous</button>
+            <button id="upload-next" type="button" class="cms-action" data-tone="secondary" hidden>Next</button>
             <button id="upload-refresh" class="cms-link min-h-11">Refresh</button>
           </div>
           <dialog id="inspect-upload" class="cms-review" aria-labelledby="upload-title" aria-describedby="upload-info upload-note">
@@ -45,9 +45,9 @@ try {
             <div id="upload-info" class="space-y-2 text-sm [overflow-wrap:anywhere]"></div>
             <p id="upload-note" role="status" class="text-sm leading-relaxed"></p>
             <div class="flex flex-wrap gap-3">
-              <button id="upload-close" class="publishing-button">Close</button>
-              <button id="upload-remove" class="publishing-button" hidden>Delete file</button>
-              <button id="upload-confirm" class="publishing-button publishing-primary" hidden>Delete permanently</button>
+              <button id="upload-close" type="button" class="cms-action" data-tone="quiet">Close</button>
+              <button id="upload-remove" type="button" class="cms-action" data-tone="secondary" hidden>Delete file</button>
+              <button id="upload-confirm" type="button" class="cms-action" data-tone="danger" hidden>Delete permanently</button>
             </div>
           </dialog>
         </section>
