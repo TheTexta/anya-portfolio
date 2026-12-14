@@ -13,7 +13,9 @@ function sourceIdentity(url: string, video: HTMLVideoElement) {
 }
 
 /** Prefer MSE for seamless quality switches; retain native-only Safari playback. */
-export function attachVideoPlayback(video: HTMLVideoElement, url: string, quality?: VideoQualityHost): () => void {
+export function attachVideoPlayback(
+  video: HTMLVideoElement, url: string, quality?: VideoQualityHost, mode: "film" | "preview" = "film",
+): () => void {
   let disposed = false;
   let player: import("hls.js").default | undefined;
   let usingNative = false;
@@ -171,9 +173,19 @@ export function attachVideoPlayback(video: HTMLVideoElement, url: string, qualit
   void import("hls.js").then(({ default: Hls }) => {
     if (disposed) return;
     if (!Hls.isSupported()) return nativeSupported ? startNative() : unavailable();
-    // Auto is real bandwidth ABR, with no element-size ceiling on upgrades.
-    player = new Hls({ capLevelToPlayerSize: false, autoStartLoad: false, startLevel: -1 });
+    const preview = mode === "preview";
+    player = new Hls({
+      autoStartLoad: false, startLevel: -1, capLevelToPlayerSize: preview,
+      // Skip the throwaway bandwidth probe. A one-second target pulls the
+      // complete fragment containing the intended start, even after a black leader.
+      ...(preview && { testBandwidth: false, abrEwmaDefaultEstimate: 2_000_000, maxMaxBufferLength: 1 }),
+    });
     const hls = player;
+    if (preview) {
+      const updateBuffer = () => { hls.config.maxMaxBufferLength = video.paused ? 1 : 10; };
+      video.addEventListener("play", updateBuffer, { signal: controller.signal });
+      video.addEventListener("pause", updateBuffer, { signal: controller.signal });
+    }
     hls.on(Hls.Events.ERROR, (_event, details) => {
       if (disposed || player !== hls || !details.fatal) return;
       if (nativeSupported) startNative(video.readyState >= 1 ? snapshot() : pending);

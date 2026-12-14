@@ -17,6 +17,53 @@ async function useHlsJs(page: Page) {
   });
 }
 
+test("Selected work buffers one opening segment per film and transfers real playback on hover", async ({ page }) => {
+  await useHlsJs(page);
+  await page.goto("/");
+  await page.evaluate(async url => {
+    const path = "/src/scripts/study-transition.ts";
+    const { studyPreview } = await import(path);
+    const section = document.createElement("section");
+    section.id = "selected-works";
+    section.style.cssText = "display:flex;gap:24px;padding:100px 0 120vh";
+    document.body.replaceChildren(section);
+    for (const start of [0, 6.15, 0]) {
+      const article = document.createElement("article");
+      const media = document.createElement("div");
+      media.style.cssText = "position:relative;width:320px;height:180px";
+      media.dataset.stream = url;
+      media.dataset.start = String(start);
+      const poster = new Image();
+      poster.src = "/favicon.ico";
+      media.append(poster);
+      article.append(media);
+      section.append(article);
+      studyPreview(media);
+    }
+  }, stream);
+  const videos = page.locator("#selected-works video");
+  const playing = () => videos.evaluateAll(els => els.map(el => !(el as HTMLVideoElement).paused));
+  await expect.poll(playing).toEqual([true, false, false]);
+  await expect(videos.first()).toHaveCSS("opacity", "1");
+  await expect(videos.first()).toHaveJSProperty("muted", true);
+  // The synthetic stream has two-second segments. Wait for active buffering
+  // to advance before checking that the idle players both stopped at one.
+  await expect.poll(() => videos.evaluateAll(els => els.map((el, i) => {
+    const { buffered } = el as HTMLVideoElement;
+    const end = buffered.length ? Math.round(buffered.end(0)) : 0;
+    return i === 0 ? end > 2 : end;
+  }))).toEqual([true, 8, 2]);
+  await page.locator("article").nth(1).hover();
+  await page.mouse.move(330, 180);
+  await expect.poll(playing).toEqual([false, true, false]);
+  await expect.poll(() => videos.nth(1).evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(6.3);
+  await page.locator("article").last().hover();
+  await expect.poll(playing).toEqual([false, false, true]);
+  await page.evaluate(() => window.scrollTo({top: document.body.scrollHeight, behavior: "instant"}));
+  await expect(videos.last()).not.toBeInViewport();
+  await expect.poll(playing).toEqual([false, false, false]);
+});
+
 test("public HLS films use below controls with real playback, audio, seeking, and scoped errors", async ({ page }) => {
   await useHlsJs(page);
   await openPublic(page);

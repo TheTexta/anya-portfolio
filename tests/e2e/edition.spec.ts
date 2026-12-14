@@ -125,29 +125,40 @@ test("the archive survives empty slots, omitted groups, long names and a failed 
   await expect(page.locator("#project-list")).toHaveText("The project index is temporarily unavailable.");
 });
 
-test("a departed preview cannot replace its poster when a late frame arrives", async ({ page }) => {
+test("previews warm before hover, and a late frame cannot take over from the selected film", async ({ page, request }) => {
+  await request.post(`${backend}/__state`, { data: { landscape: true } });
   let finish!: () => void;
   const delayed = new Promise<void>(resolve => { finish = resolve; });
+  let requests = 0;
   await page.route("**/*.m3u8", async route => {
+    requests++;
     await delayed;
     await route.fulfill({ status:503 });
   });
-  await page.goto("/#selected-works");
-  const film = page.locator("#study-1");
-  await film.hover();
-  const video = await film.locator("video").elementHandle();
-  await page.mouse.move(4, 200);
-  await expect(film.locator("video")).toHaveCount(0);
-  finish();
-  expect(await video!.evaluate(el => {
-    el.dispatchEvent(new Event("loadeddata"));
-    el.dispatchEvent(new Event("playing"));
-    return el instanceof HTMLVideoElement && el.paused && !el.isConnected;
-  })).toBe(true);
-  await expect(film.locator("img")).toBeVisible();
-  await page.emulateMedia({reducedMotion:"reduce"});
-  await film.hover();
-  await expect(film.locator("video")).toHaveCount(0);
+  try {
+    await page.goto("/#selected-works", { waitUntil:"domcontentloaded" });
+    const films = page.locator("#selected-works video");
+    await expect.poll(() => requests).toBe(3);
+    await expect(films).toHaveCount(3);
+    await page.locator("#study-2").hover();
+    await page.locator("#study-3").hover();
+    await page.mouse.move(4, 200);
+    // Simulate first frames arriving out of order while the network is held.
+    for (const i of [2, 0, 1]) {
+      await films.nth(i).evaluate(video => video.dispatchEvent(new Event("playing")));
+    }
+    await expect(films.nth(2)).toHaveCSS("opacity", "1");
+    for (const i of [0, 1]) {
+      await expect(films.nth(i)).toHaveCSS("opacity", "0");
+      await expect(films.nth(i)).toHaveJSProperty("paused", true);
+    }
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.locator("#study-1").hover();
+    await expect(films).toHaveCount(0);
+    await expect(page.locator("#study-1 img")).toBeVisible();
+  } finally {
+    finish();
+  }
 });
 
 test("touch opens the sheet locally, releases it on close and follows a still in one tap", async ({browser, baseURL}) => {

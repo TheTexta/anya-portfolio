@@ -86,7 +86,9 @@ up to two more appear as supporting stories. Each title and preview links to
 The index below lists all published projects by their actual categories, even
 when no projects are featured. The stacked variants (A, C, D) retain **Read more**
 links and show the current study’s label in the desktop Projects button.
-On desktop, hover a film story or focus its link to start a muted preview.
+On the default homepage, desktops with a hovering pointer preload the film
+openings. The lead film plays muted when it comes into view. Hover a film
+story or focus its link to switch playback.
 It keeps playing after the pointer leaves. When another film starts, the previous
 one pauses on its last frame. Hover or focus it again to resume from there.
 Scrolling out of view pauses playback. Small screens and reduced motion use stills.

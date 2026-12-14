@@ -91,16 +91,17 @@ export function typeStudy(panel: HTMLElement) {
   return stop;
 }
 
-// Transfer ownership before starting a new load, even if the previous player
-// hasn't resolved its dynamic import or received a first frame yet.
+// Several previews can be buffered, but only the selected one may play.
 let releasePreview: (() => void) | undefined;
 
 export function studyPreview(media: HTMLElement) {
   const image = media.querySelector("img")!;
   const panel = media.closest("article")!;
   const stream = media.dataset.stream;
-  const enabled = matchMedia("(min-width: 64rem) and (prefers-reduced-motion: no-preference)");
+  const edition = !!panel.closest("#selected-works");
   const fine = matchMedia("(any-hover: hover) and (any-pointer: fine)");
+  const enabled = matchMedia("(min-width: 64rem) and (prefers-reduced-motion: no-preference)" +
+    (edition ? ` and ${fine.media}` : ""));
   let visible = false;
   let pointed = false;
   let pending: number | undefined;
@@ -118,8 +119,8 @@ export function studyPreview(media: HTMLElement) {
   function suspend() {
     clearTimeout(pending);
     pending = undefined;
-    // Keep a usable frame, but dispose an unfinished stream.
-    if (player?.classList.contains("opacity-0")) stop();
+    // Supporting stories keep their opening segment even during a fast switch.
+    if (!edition && player?.classList.contains("opacity-0")) stop();
     else player?.pause();
   }
 
@@ -142,14 +143,16 @@ export function studyPreview(media: HTMLElement) {
   if (!stream) return;
 
   const cropped = !!image.style.aspectRatio;
-  const edition = !!panel.closest("#selected-works");
-  const ownsPreview = () => releasePreview === release && enabled.matches && visible &&
-    !media.hidden && !document.hidden && (pointed || panel.contains(document.activeElement));
+  if (edition && panel.matches(":first-child")) releasePreview = release;
+  const eligible = () => enabled.matches && !media.hidden && !document.hidden;
+  const ownsPreview = () => releasePreview === release && visible && eligible() &&
+    (edition || pointed || panel.contains(document.activeElement));
+  const canLoad = () => edition ? eligible() : ownsPreview();
 
   const sync = async () => {
-    if (!ownsPreview() || pending !== undefined) return;
+    if (!canLoad() || pending !== undefined) return;
     if (player) {
-      if (player.paused && player.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      if (ownsPreview() && player.paused && player.readyState >= HTMLMediaElement.HAVE_METADATA) {
         // A blocked or interrupted play can be retried on the next hover.
         void player.play().catch(() => {});
       }
@@ -160,7 +163,8 @@ export function studyPreview(media: HTMLElement) {
     video.muted = true;
     video.loop = true;
     video.playsInline = true;
-    video.preload = "auto";
+    // Native HLS controls its own preload budget. The MSE adapter buffers a segment.
+    video.preload = edition ? "metadata" : "auto";
     if (media.dataset.start) video.dataset.start = media.dataset.start;
     if (media.dataset.cropUntil) video.dataset.cropUntil = media.dataset.cropUntil;
     video.style.objectPosition = image.style.objectPosition;
@@ -174,7 +178,9 @@ export function studyPreview(media: HTMLElement) {
       }
     });
     media.append(video);
-    video.addEventListener("loadeddata", () => { if (player === video) void sync(); }, {once:true});
+    video.addEventListener(edition ? "loadedmetadata" : "loadeddata", () => {
+      if (player === video) void sync();
+    }, {once:true});
     video.addEventListener("playing", () => {
       if (player !== video || !ownsPreview()) return video.pause();
       // Never cover a paused frame with the poster again.
@@ -184,23 +190,25 @@ export function studyPreview(media: HTMLElement) {
     video.addEventListener("playback-unavailable", fallback);
     try {
       const { attachVideoPlayback } = await import("../lib/video-playback");
-      if (player !== video || !ownsPreview()) return;
-      detach = attachVideoPlayback(video, stream);
+      if (player !== video) return;
+      if (!canLoad()) return stop();
+      detach = attachVideoPlayback(video, stream, undefined, edition ? "preview" : "film");
     } catch { fallback(); }
   };
 
   function select() {
-    if (media.hidden || document.hidden) return;
+    if (!eligible()) return;
     if (releasePreview !== release) releasePreview?.();
     releasePreview = release;
-    if (!enabled.matches || pending !== undefined) return;
+    if (pending !== undefined) return;
+    if (edition) return void sync();
     pending = window.setTimeout(() => {
       pending = undefined;
       void sync();
     }, 150);
   }
   function leave() {
-    if (!pointed && !panel.contains(document.activeElement)) release();
+    if (!edition && !pointed && !panel.contains(document.activeElement)) release();
   }
   panel.addEventListener("pointerenter", event => {
     if (event.pointerType === "touch" || !fine.matches) return;
@@ -221,9 +229,16 @@ export function studyPreview(media: HTMLElement) {
     if (document.hidden) suspend();
     else void sync();
   });
-  window.addEventListener("pagehide", release);
+  window.addEventListener("pagehide", () => {
+    if (edition) stop();
+    else release();
+  });
   enabled.addEventListener("change", () => {
     if (enabled.matches) void sync();
     else { suspend(); stop(); }
   });
+  if (edition) {
+    window.addEventListener("pageshow", event => { if (event.persisted) void sync(); });
+    void sync();
+  }
 }
