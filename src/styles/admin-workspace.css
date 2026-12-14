@@ -1,4 +1,16 @@
 /* Host adapter only. The shared release and all public styles stay unchanged. */
+/* Elastic overscroll exposes the document behind a full-page workspace. */
+:is(html, body):has(.cms-workspace:not([data-cms-inline])) {
+  color-scheme: light dark;
+  background-color: light-dark(#fff, #000);
+}
+:is(html, body):has(.cms-workspace[data-cms-theme="light"]:not([data-cms-inline])) {
+  color-scheme: light;
+}
+:is(html, body):has(.cms-workspace[data-cms-theme="dark"]:not([data-cms-inline])) {
+  color-scheme: dark;
+}
+
 .cms [hidden] { display: none !important; }
 .anya-admin > .admin-skip { position: fixed; top: .5rem; left: 1rem; z-index: 100; transform: translateY(-200%); padding: .75rem; background: #fff; color: #000; font: 500 1rem/1.5 "CMS Text", sans-serif; }
 .anya-admin > .admin-skip:focus { transform: none; outline: 2px solid #000; outline-offset: 3px; }
