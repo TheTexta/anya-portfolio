@@ -2,7 +2,6 @@
 import type { WorkIndex } from "../lib/publishing/public.server";
 import ProjectDirectory from "./ProjectDirectory.astro";
 import WorkCategories from "./WorkCategories.astro";
-import menuBars from "../assets/menu-bars.svg?url";
 import menuClose from "../assets/menu-close.svg?url";
 
 interface Props extends WorkIndex {
@@ -12,28 +11,28 @@ interface Props extends WorkIndex {
 }
 const { categories, unavailable, currentSlug, contactHref } = Astro.props;
 ---
-<details id="mobile-work" class="relative z-40 size-(--header-height) lg:hidden">
-  <summary aria-controls="mobile-projects" class="work-toggle relative z-10 grid size-(--header-height) cursor-pointer place-items-center focus-visible:-outline-offset-2">
-    <span class="sr-only">Work index</span>
-    <img src={menuBars} width="32" height="32" alt="" class="menu-bars" />
+<details id="mobile-work" class="w-fit lg:hidden">
+  <summary aria-controls="mobile-projects" class="nav-action z-10 cursor-pointer">
+    <span>Projects</span>
+    <img src={menuClose} width="32" height="32" alt="" class="menu-close" />
   </summary>
   <div class="sheet fixed inset-0 flex flex-col bg-white text-ink">
-    <img src={menuClose} width="32" height="32" alt="" class="menu-close size-(--header-height) shrink-0 p-4" />
     <div class="overflow-y-auto overscroll-contain px-4">
       <ProjectDirectory categories={categories} mobileMenu currentSlug={currentSlug} unavailable={unavailable} />
     </div>
-    <a href={contactHref} class="mt-auto flex min-h-(--header-height) shrink-0 items-center self-start px-4 text-lg font-semibold underline-offset-2 hover:underline focus-visible:-outline-offset-2">Contact</a>
+    <a href={contactHref} class="mt-auto flex min-h-(--header-height) shrink-0 items-center self-start px-4 text-lg font-semibold focus-visible:-outline-offset-2"><span class="link-ink">Contact</span></a>
   </div>
 </details>
-<nav id="work-index" aria-label="Projects" class="-ml-4 hidden w-fit lg:col-span-5 lg:block">
+<nav id="work-index" aria-label="Projects" class="hidden w-fit lg:block">
   <details data-work-category>
-    <summary aria-controls="project-list" class="relative cursor-pointer list-none px-4 text-2xl leading-none font-bold focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
+    <summary aria-controls="project-list" class="nav-action cursor-pointer">
       <span>Projects</span>
     </summary>
     <div data-fold-panel class="absolute inset-x-0 top-full bg-white">
-      <div id="project-list" class="grid max-h-[calc(100dvh-var(--header-height))] grid-cols-3 gap-7 overflow-y-auto overscroll-contain border-y-2 border-t-ink border-b-transparent p-8 text-sm text-ink">
-        {unavailable && <p class="col-span-full">The project index is temporarily unavailable.</p>}
-        <WorkCategories categories={categories} currentSlug={currentSlug} />
+      <div id="project-list" class="max-h-[calc(100dvh-var(--header-height))] overflow-y-auto overscroll-contain border-t border-[#e3e1e5] px-4 pt-7 pb-8 text-ink">
+        <div class="work-width">
+          <WorkCategories categories={categories} currentSlug={currentSlug} unavailable={unavailable} />
+        </div>
       </div>
     </div>
   </details>
@@ -49,11 +48,48 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
     position: absolute;
     inset-inline: 0;
     bottom: var(--fold-inset, 0px);
-    border-bottom: 2px solid currentColor;
+    border-bottom: 1px solid #b9b6bf;
     pointer-events: none;
   }
+  @property --chevron-flip {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 0;
+  }
+  summary { list-style: none; padding-right: 1.25rem; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    --chevron-flip: 0;
+    --arm: .4375rem;
+    --stroke: .1rem;
+    --turn: calc(45deg - 180deg * var(--chevron-flip));
+    /* Centre the visible corner, rather than the square it is cut from. */
+    --centre: calc(var(--baseline) - .5cap + (var(--chevron-flip) - .5) * var(--arm) / 2);
+    content: "";
+    position: absolute;
+    right: .1rem;
+    top: calc(var(--centre) - var(--arm) / 2);
+    width: var(--arm);
+    height: var(--arm);
+    rotate: var(--turn);
+    transition: none;
+    background: currentColor;
+    clip-path: polygon(0 100%, 100% 100%, 100% 0, calc(100% - var(--stroke)) 0,
+      calc(100% - var(--stroke)) calc(100% - var(--stroke)), 0 calc(100% - var(--stroke)));
+  }
+  details[open] summary:not([aria-expanded="false"])::after {
+    --chevron-flip: 1;
+  }
+  @media (width >= 42rem) {
+    summary::after { --arm: .5rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #mobile-work summary::after { transition: --chevron-flip 320ms cubic-bezier(.45, 0, .55, 1); }
+    #work-index summary::after { transition: --chevron-flip 160ms cubic-bezier(.25, .55, .4, 1); }
+    #work-index details[open] summary:not([aria-expanded="false"])::after { transition-duration: 220ms; }
+  }
   #work-index summary span {
-    max-width: calc(41.6667vw - 3rem);
+    max-width: calc(50vw - 7rem);
     white-space: nowrap;
   }
   #work-index summary span[data-category] {
@@ -61,31 +97,34 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
     text-overflow: ellipsis;
   }
   /* Clip the turn vertically, leaving room for a longer outgoing label. */
-  #work-index summary:has([aria-hidden]) {
+  #work-index summary:has(span[aria-hidden]) {
     clip-path: inset(0 -45vw 0 0);
   }
-  #work-index summary:has([aria-hidden]) span, #work-index summary span[data-category] {
+  #work-index summary:has(span[aria-hidden]) span, #work-index summary span[data-category] {
     /* Leave room for descenders inside the clipped, cap-trimmed line. */
     padding-block: .4375rem;
+    margin-bottom: -.4375rem;
   }
   #work-index summary span[aria-hidden] {
     position: absolute;
-    left: 1rem;
+    left: 0;
     pointer-events: none;
   }
-  #mobile-work {
-    margin-top: env(safe-area-inset-top);
-    margin-left: env(safe-area-inset-left);
-  }
-  #mobile-work[open] .work-toggle {
+  .menu-close { display: none; }
+  #mobile-work[open] .menu-close {
+    display: block;
     position: fixed;
     top: env(safe-area-inset-top);
-    left: env(safe-area-inset-left);
+    right: env(safe-area-inset-right);
+    width: var(--action-height, var(--header-height));
+    height: var(--action-height, var(--header-height));
+    padding: min(.875rem, 14px);
+    clip-path: inset(0 0 max(0px, 100% - var(--project-edge)) 0);
   }
-  #mobile-work[open] .menu-bars { display: none; }
   .sheet {
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    clip-path: inset(0);
+    z-index: 1;
+    padding: calc(var(--header-height) + env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    clip-path: inset(0 0 max(0px, 100% - var(--project-edge)) 0);
   }
   /* The header anchors both the full-width panel and this diagonal hover path.
      The positioned links and trigger remain above it. */
@@ -99,8 +138,6 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
     :global(html:has(#mobile-work[open])) { overflow: hidden; }
     :global(body:has(#mobile-work[open]) :is(main, [data-work-background])) { interactivity: inert; }
   }
-  .work-toggle { list-style: none; }
-  .work-toggle::-webkit-details-marker { display: none; }
   @media (forced-colors: active) {
     #mobile-work .sheet { background: Canvas; color: CanvasText; }
     #mobile-work img { background: white; forced-color-adjust: none; }
@@ -108,27 +145,26 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
 </style>
 
 <script>
-  import { animate } from "motion/mini";
   import { initWorkRail } from "../scripts/work-index-rail";
 
   const menu = document.querySelector<HTMLDetailsElement>("#mobile-work")!;
   const toggle = menu.querySelector("summary")!;
   const sheet = menu.querySelector<HTMLElement>(".sheet")!;
+  const header = menu.closest("header")!;
   const main = document.querySelector("main")!;
-  const background = [main, ...document.querySelectorAll<HTMLElement>("[data-work-background]")];
+  const background = [main, ...document.querySelectorAll<HTMLElement>("[data-work-background], footer")];
   const desktop = matchMedia("(min-width: 64rem)");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const rail = document.getElementById("work-index")!;
   const revealRailLink = initWorkRail(rail, reduce);
   let expanded = menu.open;
-  let transition: ReturnType<typeof animate> | undefined;
+  let transition: Animation | undefined;
 
   function settle() {
     transition?.cancel();
     transition = undefined;
     menu.open = expanded;
     for (const element of background) element.inert = expanded;
-    sheet.style.removeProperty("clip-path");
     menu.removeAttribute("data-transitioning");
   }
 
@@ -137,13 +173,13 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
     expanded = open;
     toggle.setAttribute("aria-expanded", String(open));
     sheet.inert = !open;
-    if (instant || reduce.matches || !sheet.animate) {
+    if (instant || reduce.matches || !header.animate || !CSS.registerProperty) {
       settle();
       return;
     }
     if (open === wasOpen) return;
     if (transition) {
-      transition.speed *= -1;
+      transition.playbackRate *= -1;
       return;
     }
     // Keep native details open until the exit finishes. Without JS it remains
@@ -151,13 +187,14 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
     menu.open = true;
     for (const element of background) element.inert = true;
     menu.setAttribute("data-transitioning", "");
-    const clipPath = ["inset(0 0 100% 0)", "inset(0 0 0% 0)"];
-    const animation = animate(sheet, { clipPath: open ? clipPath : clipPath.reverse() },
-      { duration: 0.32, ease: [0.45, 0, 0.55, 1] });
+    // Move the sheet, close icon and inverse header ink along a single edge.
+    const edge = ["0px", "100dvh"];
+    const animation = header.animate({ "--project-edge": open ? edge : edge.reverse() },
+      { duration: 320, easing: "cubic-bezier(.45,0,.55,1)", fill: "both" });
     transition = animation;
     void animation.finished.then(() => {
       if (transition === animation) settle();
-    });
+    }, () => { /* A breakpoint, jump or motion preference settled the sheet. */ });
   }
 
   toggle.addEventListener("click", (event) => {
@@ -181,6 +218,13 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
       if (link) history.replaceState({ ...history.state, workLink: link.id.replace(/^mobile-/, "") }, "");
     });
   }
+  // A previously restored menu selection must not override a later in-page visit.
+  document.addEventListener("click", event => {
+    const link = event.target instanceof Element && event.target.closest("a");
+    if (!link || !history.state?.workLink || link.closest("#work-index, #mobile-projects")) return;
+    const { workLink, ...state } = history.state;
+    history.replaceState(state, "");
+  });
   function restore() {
     const id = history.state?.workLink || location.hash.slice(1);
     if (typeof id !== "string" || !id.startsWith("work-")) return;

@@ -49,7 +49,7 @@ function runs(text: string, links: { start: number; end: number; href: string }[
             if (block.type === "paragraph" || block.type === "heading") {
               const Tag = block.type === "heading" ? "h2" : "p";
               return <Tag class={block.type === "heading" ? "mt-12 first:mt-0 max-w-[40ch] text-2xl font-medium text-balance [overflow-wrap:anywhere]" : "max-w-[68ch] text-lg leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]"}>
-                {runs(block.text, block.links).map((run) => run.href ? <a href={run.href} class="underline decoration-dotted underline-offset-4">{run.text}</a> : run.text)}
+                {runs(block.text, block.links).map((run) => run.href ? <a href={run.href} class="link-ink underline decoration-dotted underline-offset-4">{run.text}</a> : run.text)}
               </Tag>;
             }
             if (block.type === "image") return <figure><img src={block.url} alt={block.alt} loading="lazy" class="max-h-[85dvh] max-w-full object-contain" />{block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}</figure>;
@@ -60,7 +60,7 @@ function runs(text: string, links: { start: number; end: number; href: string }[
                   data-crop-until={film?.cropUntil}
                   poster={film?.poster ?? block.posterUrl} data-stream={block.playbackUrl} data-start={film?.start}
                   aria-label={block.caption || post.title} class="aspect-video max-h-[85dvh] w-full bg-black object-contain"></video>
-                <p hidden data-playback-error role="status" class="mt-2 text-sm">This browser could not play the film. <a href={block.playbackUrl} class="underline">Open the video stream</a>.</p>
+                <p hidden data-playback-error role="status" class="mt-2 text-sm">This browser could not play the film. <a href={block.playbackUrl} class="link-ink underline decoration-dotted">Open the video stream</a>.</p>
                 {block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}
               </figure>;
             }

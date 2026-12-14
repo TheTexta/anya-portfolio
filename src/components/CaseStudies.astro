@@ -18,7 +18,7 @@ const { studies } = Astro.props;
         <p class="summary relative flex min-h-16 flex-1 flex-col text-justify font-editorial text-xl leading-5">
           <span class="min-h-0 flex-1 overflow-hidden">{excerpt}</span>
           <a href={`/work/${slug}`} aria-label={`Read more about ${title}`}
-            class="relative mt-auto self-end font-sans text-base leading-5 font-medium whitespace-nowrap underline hover:decoration-2 focus-visible:outline-offset-4">Read more</a>
+            class="link-ink relative mt-auto self-end font-sans text-base leading-5 font-medium whitespace-nowrap underline decoration-dotted focus-visible:outline-offset-4">Read more</a>
         </p>
       </div>
     </article>;

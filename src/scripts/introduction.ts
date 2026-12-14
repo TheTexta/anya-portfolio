@@ -56,7 +56,6 @@ export function initIntroduction() {
     const {width, height, left} = intro.getBoundingClientRect();
     gutter = left;
     headerHeight = header.offsetHeight;
-    header.style.setProperty("--line-top", `${header.querySelector<HTMLElement>(".nav-underline")!.offsetTop}px`);
     // Hiding a phone's address bar mid-scroll must not recenter the text.
     const viewport = parseFloat(getComputedStyle(print).minHeight) || window.innerHeight;
     const textTop = Math.max(headerHeight + 32, (viewport + headerHeight - bio.offsetHeight) / 2);
@@ -91,6 +90,7 @@ export function initIntroduction() {
   }
 
   const observer = new ResizeObserver(measure);
+  observer.observe(header);
   observer.observe(intro);
   observer.observe(bio);
   window.addEventListener("resize", measure);

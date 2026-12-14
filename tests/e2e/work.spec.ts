@@ -37,14 +37,15 @@ test("the mobile work index reveals every category and returns to the selected p
   await page.goto("/");
   const toggle = page.locator("#mobile-work summary");
   const menu = page.getByRole("navigation", {name:"Projects", exact:true});
-  const contact = page.getByRole("link", {name:"Contact", exact:true});
+  const contact = page.locator("#mobile-work").getByRole("link", {name:"Contact", exact:true});
+  await expect(page.locator("header .contact")).toBeVisible();
   await expect(menu).toBeHidden();
   await expect(contact).toBeHidden();
   const closedToggle = await toggle.boundingBox();
   const archive = page.getByRole("navigation", {name:"All projects"});
   const directoryLayout = (nav: Element) => {
-    const top = nav.getBoundingClientRect().top;
-    return [...nav.querySelectorAll("h2, a")].map(item => {
+    const top = nav.querySelector("section")!.getBoundingClientRect().top;
+    return [...nav.querySelectorAll("section :is(h2, h3, a)")].map(item => {
       const {x, y, width, height} = item.getBoundingClientRect();
       return {x, y:y - top, width, height, font:getComputedStyle(item).font};
     });
@@ -57,7 +58,8 @@ test("the mobile work index reveals every category and returns to the selected p
   }
   const title = menu.getByRole("link", {name:"Screen test"});
   expect(await toggle.boundingBox()).toEqual(closedToggle);
-  expect(await page.locator(".menu-close").boundingBox()).toEqual(closedToggle);
+  expect(await page.locator(".menu-close").boundingBox()).toEqual({x:334,y:0,width:56,height:56});
+  await expect(page.locator("header .contact")).toHaveJSProperty("inert", true);
   expect(await menu.evaluate(directoryLayout)).toEqual(archiveLayout);
   await title.click();
   await expect(page.getByRole("main").getByRole("heading", {level: 1})).toHaveText("Screen test");
@@ -84,7 +86,7 @@ test("the mobile sheet reverses mid-flight and switches instantly with reduced m
   // Pause in the opening click itself: a slow runner can otherwise finish the
   // 320 ms wipe before the next Playwright command gets a chance to inspect it.
   await toggle.evaluate(summary => summary.addEventListener("click", () => {
-    for (const track of summary.parentElement!.getAnimations({subtree:true})) {
+    for (const track of summary.closest("header")!.getAnimations()) {
       track.pause();
     }
   }, { once: true }));
@@ -92,7 +94,7 @@ test("the mobile sheet reverses mid-flight and switches instantly with reduced m
   // Freeze the sheet partway through the wipe before reversing it.
   const halfway = await toggle.evaluate((summary) => {
     const menu = summary.parentElement!;
-    const tracks = menu.getAnimations({subtree:true});
+    const tracks = menu.closest("header")!.getAnimations();
     for (const track of tracks) track.currentTime = 160;
     const heading = menu.querySelector("h2")!;
     const contact = menu.querySelector('a[href="/#contact"]')!;
@@ -122,10 +124,10 @@ test("the mobile sheet reverses mid-flight and switches instantly with reduced m
   await expect(sheet).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("main")).toHaveJSProperty("inert", true);
   await expect(heading).toHaveCSS("color", "rgb(4, 0, 15)");
-  await expect(sheet.locator(".menu-close")).toBeVisible();
-  await expect(toggle.locator(".menu-bars")).toBeHidden();
+  await expect(toggle.locator(".menu-close")).toBeVisible();
+  await expect(toggle).toHaveAccessibleName("Projects");
   expect((await heading.boundingBox())!.y).toBeCloseTo(halfway.headingY);
-  expect(await sheet.evaluate(el => el.getAnimations().length)).toBe(0);
+  expect(await sheet.evaluate(el => el.closest("header")!.getAnimations({subtree:true}).length)).toBe(0);
   await page.setViewportSize({width: 1440, height: 1000});
   await expect(page.locator("main")).toHaveJSProperty("inert", false);
   await expect(page.locator("#work-index")).toBeVisible();
@@ -154,18 +156,31 @@ test("the desktop dropdown honors reduced motion, keyboard focus and pointer exi
   await page.goto("/");
   const label = page.locator("#work-index summary");
   await expect(label).toHaveAttribute("aria-expanded", "false");
-  expect(await label.evaluate((summary) => {
+  const turn = await label.evaluate((summary) => {
+    const angle = () => parseFloat(getComputedStyle(summary, "::after").rotate);
+    const closed = angle();
     (summary as HTMLElement).click();
-    return { marker: getComputedStyle(summary).listStyleType, animating: !!summary.closest("header")!.getAnimations().length };
-  })).toEqual({marker:"none", animating:true});
+    const flip = summary.getAnimations({subtree:true}).find(animation =>
+      animation instanceof CSSTransition && animation.transitionProperty === "--chevron-flip")!;
+    flip.pause();
+    flip.currentTime = Number(flip.effect!.getTiming().duration) / 2;
+    return { closed, midway: angle(), marker: getComputedStyle(summary).listStyleType,
+      animating: !!summary.closest("header")!.getAnimations().length };
+  });
+  expect(turn).toMatchObject({marker:"none", animating:true});
+  expect(turn.midway).toBeLessThan(turn.closed);
+  expect(turn.midway).toBeGreaterThan(turn.closed - 180);
   // Switch preference mid-transition; the panel must end at its natural size.
   await page.emulateMedia({reducedMotion:"reduce"});
   await expect.poll(() => label.evaluate((summary) => summary.closest("header")!.getAnimations().length)).toBe(0);
+  const angle = () => label.evaluate(el => parseFloat(getComputedStyle(el, "::after").rotate));
+  expect(await angle()).toBe(turn.closed - 180);
   await label.focus();
   await page.keyboard.press("Tab");
   await expect(page.locator("#work-index").getByRole("link", {name:"Screen test", exact:true})).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(label).toBeFocused();
+  expect(await angle()).toBe(turn.closed);
   await page.keyboard.press("Enter");
   await expect(label).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");

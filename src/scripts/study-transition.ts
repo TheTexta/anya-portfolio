@@ -91,25 +91,41 @@ export function typeStudy(panel: HTMLElement) {
   return stop;
 }
 
-// Keep the current film running until the newly selected stream actually plays.
-let selectedPreview: HTMLElement | undefined;
-let playingPreview: HTMLVideoElement | undefined;
+// Transfer ownership before starting a new load, even if the previous player
+// hasn't resolved its dynamic import or received a first frame yet.
+let releasePreview: (() => void) | undefined;
 
 export function studyPreview(media: HTMLElement) {
   const image = media.querySelector("img")!;
   const panel = media.closest("article")!;
   const stream = media.dataset.stream;
   const enabled = matchMedia("(min-width: 64rem) and (prefers-reduced-motion: no-preference)");
+  const fine = matchMedia("(any-hover: hover) and (any-pointer: fine)");
   let visible = false;
+  let pointed = false;
+  let pending: number | undefined;
   let player: HTMLVideoElement | undefined;
   let detach: (() => void) | undefined;
 
   function stop() {
-    if (playingPreview === player) playingPreview = undefined;
+    player?.pause();
     detach?.();
     detach = undefined;
     player?.remove();
     player = undefined;
+  }
+
+  function suspend() {
+    clearTimeout(pending);
+    pending = undefined;
+    // Keep a usable frame, but dispose an unfinished stream.
+    if (player?.classList.contains("opacity-0")) stop();
+    else player?.pause();
+  }
+
+  function release() {
+    if (releasePreview === release) releasePreview = undefined;
+    suspend();
   }
 
   function unavailable() {
@@ -118,6 +134,7 @@ export function studyPreview(media: HTMLElement) {
       panel.classList.add("max-w-prose");
     }
     media.hidden = true;
+    release();
     stop();
   }
   image.addEventListener("error", unavailable);
@@ -125,11 +142,12 @@ export function studyPreview(media: HTMLElement) {
   if (!stream) return;
 
   const cropped = !!image.style.aspectRatio;
+  const edition = !!panel.closest("#selected-works");
+  const ownsPreview = () => releasePreview === release && enabled.matches && visible &&
+    !media.hidden && !document.hidden && (pointed || panel.contains(document.activeElement));
 
   const sync = async () => {
-    if (!enabled.matches || media.hidden) return stop();
-    if (!visible || document.hidden) return player?.pause();
-    if (selectedPreview !== media) return;
+    if (!ownsPreview() || pending !== undefined) return;
     if (player) {
       if (player.paused && player.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
         // A blocked or interrupted play can be retried on the next hover.
@@ -149,17 +167,16 @@ export function studyPreview(media: HTMLElement) {
     video.setAttribute("aria-hidden", "true");
     video.className = "absolute inset-0 size-full bg-black object-cover opacity-0";
     // A stream can differ from its poster. Respect an explicit letterbox crop.
-    if (!cropped) video.addEventListener("resize", () => {
+    if (edition && !cropped) video.style.objectFit = "contain";
+    if (!edition && !cropped) video.addEventListener("resize", () => {
       if (player === video && video.videoWidth && video.videoHeight) {
         image.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
       }
     });
     media.append(video);
-    video.addEventListener("loadeddata", sync, {once:true});
+    video.addEventListener("loadeddata", () => { if (player === video) void sync(); }, {once:true});
     video.addEventListener("playing", () => {
-      if (player !== video || selectedPreview !== media || !visible || document.hidden) return video.pause();
-      if (playingPreview !== video) playingPreview?.pause();
-      playingPreview = video;
+      if (player !== video || !ownsPreview()) return video.pause();
       // Never cover a paused frame with the poster again.
       video.classList.remove("opacity-0");
     });
@@ -167,24 +184,46 @@ export function studyPreview(media: HTMLElement) {
     video.addEventListener("playback-unavailable", fallback);
     try {
       const { attachVideoPlayback } = await import("../lib/video-playback");
-      if (player !== video) return;
+      if (player !== video || !ownsPreview()) return;
       detach = attachVideoPlayback(video, stream);
     } catch { fallback(); }
   };
 
   function select() {
-    if (!enabled.matches || media.hidden) return;
-    selectedPreview = media;
-    void sync();
+    if (media.hidden || document.hidden) return;
+    if (releasePreview !== release) releasePreview?.();
+    releasePreview = release;
+    if (!enabled.matches || pending !== undefined) return;
+    pending = window.setTimeout(() => {
+      pending = undefined;
+      void sync();
+    }, 150);
+  }
+  function leave() {
+    if (!pointed && !panel.contains(document.activeElement)) release();
   }
   panel.addEventListener("pointerenter", event => {
-    if (event.pointerType !== "touch") select();
+    if (event.pointerType === "touch" || !fine.matches) return;
+    pointed = true;
+    select();
   });
-  panel.addEventListener("focusin", select);
+  panel.addEventListener("pointerleave", () => { pointed = false; leave(); });
+  panel.addEventListener("focusin", () => {
+    if (panel.querySelector(":focus-visible")) select();
+  });
+  panel.addEventListener("focusout", () => queueMicrotask(leave));
   new IntersectionObserver(([entry]) => {
     visible = !!entry?.isIntersecting;
-    void sync();
+    if (visible) void sync();
+    else suspend();
   }).observe(media);
-  document.addEventListener("visibilitychange", sync);
-  enabled.addEventListener("change", sync);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) suspend();
+    else void sync();
+  });
+  window.addEventListener("pagehide", release);
+  enabled.addEventListener("change", () => {
+    if (enabled.matches) void sync();
+    else { suspend(); stop(); }
+  });
 }

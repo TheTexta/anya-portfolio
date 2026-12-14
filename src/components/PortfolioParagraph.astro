@@ -10,6 +10,6 @@ const links = new Map(document.links.map(link => [link.id, biographyHref(link, i
 <EditorialParagraph class="biography relative">
   {document.segments.map(({text, linkId}) => {
     const href = linkId && links.get(linkId);
-    return href ? <a href={href}>{text}</a> : text;
+    return href ? <a href={href} class="link-ink decoration-dotted">{text}</a> : text;
   })}
 </EditorialParagraph>

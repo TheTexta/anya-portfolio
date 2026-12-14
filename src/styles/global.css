@@ -8,13 +8,79 @@
 }
 
 :root {
-  --header-height: 4rem;
+  --header-height: 3.5rem;
   --footer-height: 0px;
 }
 
+.work-width { margin-inline: auto; }
+@media (width < 19.75rem) {
+  :root { --header-height: max(88px, 3.5rem); }
+}
+@media (width >= 42rem) {
+  :root { --header-height: 3rem; }
+  .work-width { width: calc(100% - 2rem); }
+}
 @media (width >= 64rem) {
-  :root {
-    --header-height: 2.25rem;
-    --footer-height: 1rem;
+  :root { --footer-height: 1rem; }
+  .work-width { width: calc((100% + 1rem) * 5 / 6 - 1rem); }
+}
+
+/* Plain links draw from the left, then retract towards the right. */
+.link-ink {
+  --stroke: 1.5px;
+  --stroke-y: calc(50% + .5em + var(--stroke) / 2);
+  --active: 0;
+  --draw: 140ms;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: calc(100% - 100% * var(--active)) var(--stroke-y);
+  background-size: calc(100% * var(--active)) var(--stroke);
+  transition: background-size var(--draw) cubic-bezier(.23, 1, .32, 1);
+}
+footer .link-ink { --stroke: 1px; --stroke-y: 100%; }
+
+/* Each tile has a fixed centre. Close half the gap on each side of every
+   dot, then hand the line back to the native decoration after it reopens. */
+@property --dot-gap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (width: round(nearest, 2px, 1px)) {
+  .link-ink.decoration-dotted {
+    --dot: round(nearest, var(--stroke), 1px);
+    --dot-gap: calc(var(--dot) / 2 - (var(--dot) / 2 + .5px) * var(--active));
+    --handoff: calc(140ms * (1 - var(--active)));
+    box-decoration-break: clone;
+    background-image: linear-gradient(to right,
+      transparent calc(var(--dot-gap) - .5px),
+      currentColor calc(var(--dot-gap) + .5px) calc(100% - var(--dot-gap) - .5px),
+      transparent calc(100% - var(--dot-gap) + .5px));
+    background-repeat: repeat-x;
+    background-position: calc(var(--dot) / -2) var(--stroke-y);
+    background-size: calc(2 * var(--dot)) calc(var(--dot) * var(--active));
+    transition: --dot-gap var(--draw) ease-in-out,
+      background-size 0s var(--handoff), text-decoration-color 0s var(--handoff);
+    text-decoration-color: var(--dot-color, currentColor);
+  }
+}
+a:focus-visible.link-ink, a:focus-visible > .link-ink {
+  --active: 1;
+  --draw: 380ms;
+  --dot-color: transparent;
+}
+@media (hover: hover) {
+  a:hover.link-ink, a:hover > .link-ink {
+    --active: 1;
+    --draw: 380ms;
+    --dot-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .link-ink, .link-ink.decoration-dotted { transition: none; }
+}
+@media (forced-colors: active) {
+  a:is(:hover, :focus-visible).link-ink, a:is(:hover, :focus-visible) > .link-ink {
+    text-decoration: underline solid currentColor;
   }
 }

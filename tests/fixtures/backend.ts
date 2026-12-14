@@ -39,6 +39,18 @@ const broadcast = {
   ],
 };
 const publishedPosts = [sample, secondSample, broadcast];
+let landscape = false;
+let extraCategory = false;
+const fourth = { id: "00000000-0000-4000-8000-000000000104", name: "Field notes" };
+function catalogue() {
+  const posts = landscape ? [
+    // Exercise the existing presentation crop and poster override by upload ID.
+    { ...sample, blocks: [{ ...broadcast.blocks[0], videoId: "992d9444-d7ca-46c8-8469-2fe2d863c161" }, ...sample.blocks] },
+    { ...secondSample, blocks: [{ ...secondSample.blocks[0], posterUrl: "http://127.0.0.1:54329/poster.png?wide" }, ...secondSample.blocks.slice(1)] },
+    broadcast,
+  ] : publishedPosts;
+  return extraCategory ? [...posts, { ...sample, slug: "extra", category_id: fourth.id, title: "Unbroken".repeat(18) }] : posts;
+}
 const editor = "00000000-0000-4000-8000-000000000001";
 const outsider = "00000000-0000-4000-8000-000000000002";
 const token = (id: string) => [
@@ -72,6 +84,7 @@ createServer(async (request, response) => {
     hasResume = false;
     publishedAssets = [];
     withdrawn = [];
+    landscape = extraCategory = false;
     sharedMembership = false; sharedChecks = 0;
     sample.title = "Screen test";
     return send(200, {});
@@ -84,6 +97,11 @@ createServer(async (request, response) => {
     if (Array.isArray(body.publishedAssets)) publishedAssets = body.publishedAssets;
     if (Array.isArray(body.withdrawn)) withdrawn = body.withdrawn;
     if (typeof body.publishedTitle === "string") sample.title = body.publishedTitle;
+    if (typeof body.landscape === "boolean") landscape = body.landscape;
+    if (typeof body.extraCategory === "boolean") extraCategory = body.extraCategory;
+    if (Array.isArray(body.selections)) {
+      document = parseDocument({ ...document, caseStudies: caseStudyLabels.map((label, i) => ({ label, slug: body.selections[i] ?? null })) });
+    }
     if (body.sharedMembership === null || typeof body.sharedMembership === "boolean") sharedMembership = body.sharedMembership;
     return send(200, { document, revision, sharedChecks });
   }
@@ -108,7 +126,8 @@ createServer(async (request, response) => {
   }
   if (url.pathname === "/rest/v1/anya_work_categories") {
     const id = url.searchParams.get("id");
-    return send(200, id ? DEFAULT_CATEGORIES.find((category) => `eq.${category.id}` === id) : DEFAULT_CATEGORIES);
+    const categories = extraCategory ? [...DEFAULT_CATEGORIES, fourth] : DEFAULT_CATEGORIES;
+    return send(200, id ? categories.find((category) => `eq.${category.id}` === id) : categories);
   }
   if (url.pathname === "/rest/v1/rpc/anya_work_has_resume") return send(200, hasResume);
   if (url.pathname === "/rest/v1/rpc/anya_work_get_categories") return send(200, {categories:DEFAULT_CATEGORIES, revision:0});
@@ -120,7 +139,7 @@ createServer(async (request, response) => {
     const slug = url.searchParams.get("slug");
     if (!slug && failWorkIndex) return send(503, {code:"fixture_unavailable"});
     const selected = slug?.startsWith("in.(") ? slug.slice(4, -1).split(",") : [];
-    return send(200, publishedPosts.filter(post => !withdrawn.includes(post.slug) &&
+    return send(200, catalogue().filter(post => !withdrawn.includes(post.slug) &&
       (!slug || slug === `eq.${post.slug}` || selected.includes(post.slug))));
   }
   if (url.pathname === "/rest/v1/rpc/anya_publish_portfolio") {

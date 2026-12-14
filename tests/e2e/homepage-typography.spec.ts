@@ -4,12 +4,13 @@ import { test, expect, type Locator } from "@playwright/test";
 async function expectMarker(target: Locator, marker: string) {
   await expect.poll(() => target.evaluate((node, selector) => {
     const bar = document.querySelector<HTMLElement>(selector)!;
+    if (getComputedStyle(bar).opacity !== "1") return [];
     const { left, right } = node.getBoundingClientRect();
     const { top, height } = bar.getBoundingClientRect();
     // Descenders paint above the underline, so hit-test the clipped layer itself.
     const contains = (x: number) => document.elementsFromPoint(x, top + height / 2).includes(bar);
     bar.style.pointerEvents = "auto";
-    const hits = [left - 2, left + 2, right - 2, right + 2].map(contains);
+    const hits = [left - 1, left + 1, right - 1, right + 1].map(contains);
     bar.style.removeProperty("pointer-events");
     return hits;
   }, marker)).toEqual([false, true, true, false]);
@@ -29,7 +30,7 @@ for (const viewport of [{width: 1440, height: 1000}, {width: 390, height: 844}])
       const bioBox = (await paragraph.boundingBox())!;
       await expect(page.getByRole("heading", {level: 1})).toHaveText("Anya Kasuri");
       if (viewport.width >= 1024) {
-        expect(artwork).toEqual({x:16, y:52, width:1408, height:868});
+        expect(artwork).toEqual({x:16, y:64, width:1408, height:868});
         expect(bioBox.width).toBeCloseTo(1170.67, 0);
         expect(await wordmark.boundingBox()).toMatchObject({x:148, width:1144});
         const footer = (await page.locator("footer").boundingBox())!;
@@ -42,7 +43,7 @@ for (const viewport of [{width: 1440, height: 1000}, {width: 390, height: 844}])
         await expect(wordmark).toHaveCSS("mask-image", /portfolio-wordmark/);
         await expect(wordmark).toBeVisible();
       } else {
-        expect(artwork).toEqual({x:16, y:80, width:358, height:630});
+        expect(artwork).toEqual({x:16, y:72, width:358, height:630});
         expect(bioBox.y - artwork.y).toBe(32);
         expect(bioBox.width).toBeCloseTo(298, 0);
         await expect(wordmark).toBeHidden();
@@ -68,12 +69,72 @@ for (const viewport of [{width: 1440, height: 1000}, {width: 390, height: 844}])
   });
 }
 
-test("the 2px underline follows the open menu, returns to the name and follows keyboard focus", async ({ page }) => {
+test("dotted links fill each gap without shifting wrapped text; plain links sweep across", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
-  const name = page.getByRole("heading", {level: 1});
+  const link = page.locator(".biography a").first();
+  const lines = () => link.evaluate(el => Array.from(el.getClientRects(), rect => rect.toJSON()));
+  const initial = await lines();
+  expect(initial.length).toBeGreaterThan(1);
+  await expect(link).toHaveCSS("text-decoration-style", "dotted");
+  await expect(link).toHaveCSS("text-decoration-thickness", "2.56px");
+  await link.evaluate(el => el.addEventListener("transitionrun", () => {
+    for (const animation of el.getAnimations()) animation.pause();
+  }, { once: true }));
+  await link.hover();
+  const gaps = await link.evaluate(el => {
+    const animation = el.getAnimations()[0]!;
+    const duration = Number(animation.effect!.getTiming().duration);
+    const samples = [0, .5, 1].map(t => {
+      animation.currentTime = t * duration;
+      return parseFloat(getComputedStyle(el).getPropertyValue("--dot-gap"));
+    });
+    animation.finish();
+    return samples;
+  });
+  expect(gaps[0]!).toBeGreaterThan(gaps[1]!);
+  expect(gaps[1]!).toBeGreaterThan(0);
+  expect(gaps[2]!).toBeLessThanOrEqual(0);
+  await expect(link).toHaveCSS("background-repeat", "repeat-x");
+  await expect(link).toHaveCSS("text-decoration-color", "rgba(0, 0, 0, 0)");
+  expect(await lines()).toEqual(initial);
+  await page.mouse.move(8, 95);
+  await expect(link).toHaveCSS("text-decoration-color", "rgb(255, 255, 255)");
+  expect(await lines()).toEqual(initial);
+  const jump = page.locator(".edition-heading .link-ink");
+  await jump.hover();
+  await expect(jump).toHaveCSS("background-position-x", "0%");
+  await expect(jump).toHaveCSS("background-size", "100% 1.5px");
+  await page.mouse.move(8, 95);
+  await expect(jump).toHaveCSS("background-position-x", "100%");
+  await expect(jump).toHaveCSS("background-size", "0% 1.5px");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator("#study-1 a").focus();
+  await page.keyboard.press("Tab");
+  const next = page.locator("#study-2 a");
+  await expect(next).toBeFocused();
+  await expect(next).toHaveCSS("background-size", "4px 2px");
+  await expect(next).toHaveCSS("text-decoration-color", "rgba(0, 0, 0, 0)");
+  expect(await next.evaluate(el => el.getAnimations().length)).toBe(0);
+  await expect(page.locator(".nav-underline")).toHaveCSS("opacity", "0");
+});
+
+test("the travelling underline follows engagement and collapses only after fading in place", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const home = page.getByRole("heading", {level: 1}).getByRole("link");
+  await expect(home).toHaveAttribute("href", "#top");
+  const name = home.locator("span");
   const projects = page.locator("#work-index summary span");
-  const contact = page.getByRole("link", {name: "Contact"});
+  const contact = page.getByRole("link", {name: "Contact"}).locator("span");
+  const marker = page.locator(".nav-underline");
+  const idle = async () => {
+    await expect(marker).toHaveCSS("opacity", "0");
+    await expect(marker).toHaveCSS("clip-path", "inset(0px 100% 0px 0px)");
+    for (const label of await page.locator(".nav-action:visible, .nav-action:visible span").all()) {
+      await expect(label).toHaveCSS("text-decoration-line", "none");
+    }
+  };
   const labels = page.locator("#work-index summary span, .site-name span, .contact span");
   const positions = () => labels.evaluateAll(nodes => nodes.map(node => {
     const {x, y, bottom} = node.getBoundingClientRect();
@@ -83,12 +144,14 @@ test("the 2px underline follows the open menu, returns to the name and follows k
   const expectAligned = async () => {
     expect(await positions()).toEqual(initial);
     const underline = (await page.locator(".nav-underline").boundingBox())!;
-    expect(underline).toMatchObject({y:29, height:2});
+    expect(underline).toMatchObject({y:34, height:1});
     expect(initial.map(({baseline}) => underline.y - baseline)).toEqual([2, 2, 2]);
   };
   await expectAligned();
   expect(await projects.boundingBox()).toMatchObject({x:16});
-  await expectMarker(name, ".nav-underline");
+  await idle();
+  await page.mouse.wheel(0, 120);
+  await idle();
   await projects.hover();
   await page.locator("#work-index a").last().hover();
   await expectMarker(projects, ".nav-underline");
@@ -98,14 +161,38 @@ test("the 2px underline follows the open menu, returns to the name and follows k
   await expectMarker(name, ".nav-underline");
   await contact.hover();
   await expectMarker(contact, ".nav-underline");
+  await page.mouse.move(1090, 24);
+  await expect(marker).toHaveCSS("opacity", "1");
+  await page.mouse.move(720, 24);
+  await page.mouse.move(1400, 24);
+  await page.mouse.move(720, 24);
+  await expectMarker(name, ".nav-underline");
   await expectAligned();
   await page.mouse.move(400, 85);
+  await idle();
+  await projects.click();
+  await page.mouse.move(900, 500);
+  await expectMarker(projects, ".nav-underline");
+  await page.mouse.click(900, 500);
+  await idle();
+  await page.reload();
   await page.keyboard.press("Tab");
   await expectMarker(projects, ".nav-underline");
   await page.keyboard.press("Tab");
-  await expect(contact).toBeFocused();
+  await expect(home).toBeFocused();
+  await expectMarker(name, ".nav-underline");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".contact")).toBeFocused();
   await expectMarker(contact, ".nav-underline");
   await expectAligned();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.keyboard.press("Tab");
+  await idle();
+  await home.hover();
+  await expectMarker(name, ".nav-underline");
+  expect(await marker.evaluate(el => el.getAnimations().length)).toBe(0);
+  await home.click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 });
 
 test("the category turns up inside the Projects trigger and still opens the dropdown", async ({ page }) => {
@@ -288,7 +375,7 @@ test("reduced motion switches categories immediately and preserves phone reading
   await page.setViewportSize({width: 390, height: 844});
   await expect(trigger).toBeHidden();
   await expect(trigger).toHaveText("Projects");
-  await expect(page.locator("#mobile-work summary")).toHaveAccessibleName("Work index");
+  await expect(page.locator("#mobile-work summary")).toHaveAccessibleName("Projects");
   await expect(page.getByRole("article")).toHaveCount(3);
   await expect(page.locator("#case-studies h2")).toHaveText(["Campus broadcast", "Screen test", /^Audience stories/]);
   await expect(page.getByRole("contentinfo")).toBeHidden();
@@ -299,11 +386,15 @@ test("reduced motion switches categories immediately and preserves phone reading
 for (const width of [1440, 390]) {
   test(`Contact reaches the final section from the homepage and a project at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height:900});
-    for (const path of ["/", "/work/screen-test"]) {
+    for (const path of ["/", "/?variant=e", "/work/screen-test"]) {
       await page.goto(path);
-      if (width < 1024) await page.locator("#mobile-work summary").click();
-      await page.getByRole("link", {name:"Contact", exact:true}).click();
-      await expect(page).toHaveURL(/\/#contact$/);
+      const sheet = width < 1024 && path === "/?variant=e";
+      if (sheet) {
+        await page.locator("#mobile-work summary").click();
+        await expect(page.locator("header .contact")).toHaveJSProperty("inert", true);
+      }
+      await page.locator(sheet ? "#mobile-work .sheet" : "header").getByRole("link", {name:"Contact", exact:true}).click();
+      await expect(page).toHaveURL(path === "/?variant=e" ? "/?variant=e#contact" : "/#contact");
       const contact = page.getByRole("region", {name:"Contact"});
       await expect(contact.getByRole("paragraph")).toBeInViewport({ratio:1});
       if (width >= 1024) await expect(page.getByRole("contentinfo")).toBeInViewport({ratio:.97});
@@ -340,9 +431,12 @@ test("the default homepage exposes every category and its links without JavaScri
   try {
     await page.goto("/");
     const archive = page.getByRole("navigation", {name:"All projects"});
-    const groups = archive.getByRole("heading");
+    const groups = archive.getByRole("heading", {level:3});
+    await expect(archive.getByRole("heading", {level:2})).toHaveText("All projects (3)");
     await expect(groups).toHaveText(["Film projects", "Social media", "TVM Productions"]);
-    await expect(page.getByRole("heading", {name:"Selected Works"})).toHaveCSS("background-image", "none");
+    await expect(page.getByRole("heading", {name:"Selected work"})).toHaveCSS("background-image", "none");
+    await expect(page.locator(".nav-underline")).toHaveCSS("opacity", "0");
+    await expect(page.locator(".site-name")).toHaveCSS("text-decoration-line", "none");
     for (const width of [1440, 390]) {
       await page.setViewportSize({width, height:900});
       const tops = await groups.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));

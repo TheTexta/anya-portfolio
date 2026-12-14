@@ -50,7 +50,7 @@ const edition = variant === "e";
     <link rel="icon" href="/favicon.ico" />
     <title>Anya Kasuri</title>
   </head>
-  <body data-variant={variant} class="bg-white font-sans text-ink antialiased selection:bg-ink selection:text-white">
+  <body id="top" data-variant={variant} class="bg-white font-sans text-ink antialiased selection:bg-ink selection:text-white">
     <SiteHeader index={index} contactHref={requested === "e" ? "#contact" : "/#contact"} />
     <main class="px-4 text-black">
       <div class="intro-track pt-4">
@@ -67,7 +67,7 @@ const edition = variant === "e";
       <Contact contact={portfolio.document.contact} hasResume={hasResume} />
     </main>
     <footer class="hidden h-(--footer-height) items-center justify-center bg-white px-4 text-center text-xs font-bold lg:flex">
-      <a href="https://dextery.dev/" class="flex h-full items-center underline-offset-2 hover:underline"><span>designed by: dexter.dev</span></a>
+      <a href="https://dextery.dev/" class="link-ink flex h-full items-center"><span>designed by: dexter.dev</span></a>
     </footer>
   </body>
 </html>
@@ -124,7 +124,7 @@ const edition = variant === "e";
   }
   html { scroll-padding-top: var(--header-height); }
   @media (prefers-reduced-motion: no-preference) {
-    html:has(#contact:target) { scroll-behavior: smooth; }
+    html:has(:is(#contact, #all-projects):target) { scroll-behavior: smooth; }
   }
   body :global(header) { position: sticky; top: 0; }
   /* One edge, painted in header space. Neither glyphs nor icon switch
@@ -134,32 +134,28 @@ const edition = variant === "e";
     background: linear-gradient(white var(--paper), transparent var(--paper));
   }
   /* During a turn, paint each moving text mask on its own layer. */
-  body[data-opening] :global(header :is(.site-name, .contact, #work-index summary:not(:has([aria-hidden])), #work-index summary:has([aria-hidden]) span, .nav-underline)),
-  body[data-opening] :global(#mobile-work)::before {
+  body[data-opening] :global(header :is(.nav-action:not(:has(span[aria-hidden])), summary:has(span[aria-hidden]) span, .nav-underline)),
+  body[data-opening] :global(header summary)::after {
     --cut: calc(var(--paper) - var(--ink-top, 0px));
-    background: linear-gradient(currentColor var(--cut), rgb(255 255 255 / 82%) var(--cut)),
+    background: linear-gradient(var(--ink-angle, 180deg), currentColor var(--cut), rgb(255 255 255 / 82%) var(--cut)),
       var(--inverse) var(--ink-x, center) var(--ink-y, center) / 12rem auto;
   }
-  body[data-opening] :global(header :is(.site-name, .contact, #work-index summary:not(:has([aria-hidden])), #work-index summary:has([aria-hidden]) span)) {
+  body[data-opening] :global(header :is(.nav-action:not(:has(span[aria-hidden])), summary:has(span[aria-hidden]) span)) {
     background-clip: text;
     -webkit-text-fill-color: transparent;
+  }
+  body[data-opening] :global(header summary)::after {
+    /* Keep the paper boundary horizontal as the chevron turns. */
+    --ink-angle: calc(180deg - var(--turn));
+    --cut: calc(50% + var(--paper) - var(--centre) - var(--header-height) + var(--action-height, var(--header-height)));
+  }
+  body[data-opening] :global(header summary:has(span[aria-hidden]) span) {
+    --ink-top: calc(var(--baseline) - 1cap - .4375rem);
   }
   body[data-opening] :global(header .nav-underline) {
     /* Sample the same part of the negative as the label above the line. */
     --ink-top: var(--line-top);
     --ink-x: calc((var(--start, 0px) + var(--end, 0px)) / 2 - 6rem);
-    --ink-y: calc(50% + var(--header-height) / 2 - var(--line-top) - 1px);
-  }
-  /* Keep the bars on the print and the close icon on the moving sheet. */
-  body[data-opening] :global(#mobile-work .menu-bars) { visibility: hidden; }
-  body[data-opening] :global(#mobile-work)::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    mask: url("../assets/menu-bars.svg") center / 32px 32px no-repeat;
-  }
-  @media (width < 64rem) {
-    body[data-opening] :global(.site-name) { height: 4rem; display: grid; align-items: center; }
+    --ink-y: calc(50% + var(--header-height) / 2 - var(--line-top) - var(--nav-stroke) / 2);
   }
 </style>

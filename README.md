@@ -93,8 +93,8 @@ and required test ports. These local tests do not replace approved backend accep
   artwork and a desktop-only SVG wordmark. E is the default (including unknown or
   retired `?variant=b` values) and uses D’s pearlescent print. `?variant=a` is a
   fixed original-print backup and `?variant=c` keeps the alternate marbling.
-- `src/components/WorksEdition.astro` renders [Selected Works](http://localhost:4321/#selected-works)
-  and the category index on `/` and `/?variant=e`. Use the published Works
+- `src/components/WorksEdition.astro` renders [Selected work](http://localhost:4321/#selected-works)
+  and the [All projects index](http://localhost:4321/#all-projects) on `/` and `/?variant=e`. Use the published Works
   development option above to see them locally.
 - A, C and `?variant=d` use `src/components/CaseStudies.astro` for the stacked [Figma layout](https://www.figma.com/design/P5gauYoTKwX8KMVYytOVHu/Anyas-site?node-id=1-96)
   with fitted excerpts, images and aspect-ratio-aware video previews from the selected published projects. Configure them in

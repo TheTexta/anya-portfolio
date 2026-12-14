@@ -1,67 +1,35 @@
 ---
 import "@fontsource-variable/source-serif-4/opsz.css";
 import type { WorkIndex } from "../lib/publishing/public.server";
+import WorkCategories from "./WorkCategories.astro";
 
 interface Props extends WorkIndex {
+  count?: number;
   mobileMenu?: boolean;
   currentSlug?: string;
   unavailable?: boolean;
 }
-const { categories, mobileMenu, currentSlug, unavailable } = Astro.props;
+const { categories, count, mobileMenu, currentSlug, unavailable } = Astro.props;
 ---
 
-<nav id={mobileMenu ? "mobile-projects" : undefined} aria-label={mobileMenu ? "Projects" : "All projects"} class="text-ink">
-  {unavailable && <p class="col-span-full">The project index is temporarily unavailable.</p>}
-  {categories.map(({ name, posts }) => (
-    <div>
-      <h2>{name}</h2>
-      {posts.map(({ title, slug }) => (
-        <a
-          id={mobileMenu ? `mobile-work-${slug}` : undefined}
-          href={`/work/${encodeURIComponent(slug)}`}
-          aria-current={slug === currentSlug ? "page" : undefined}
-        >{title}</a>
-      ))}
-      {!posts.length && <p>No published projects yet.</p>}
-    </div>
-  ))}
+<nav id={mobileMenu ? "mobile-projects" : "all-projects"} tabindex={mobileMenu ? undefined : -1}
+  aria-label={mobileMenu ? "Projects" : "All projects"} class="work-width text-ink">
+  {!mobileMenu && <h2>All projects <span class="font-normal">({count})</span></h2>}
+  <WorkCategories categories={categories} currentSlug={currentSlug} unavailable={unavailable}
+    location={mobileMenu ? "mobile" : "archive"} />
 </nav>
 
 <style>
-  nav {
-    --space: clamp(1rem, min(1.5vw, 2svh), 2rem);
-    --rule: 1px solid currentColor;
-    display: grid;
-    padding-block: var(--space);
-    border-bottom: var(--rule);
-    overflow-wrap: anywhere;
+  #all-projects {
+    margin-top: 3.5rem;
+    border-top: 1px solid #b9b6bf;
+    padding-top: 1.25rem;
+    scroll-margin-top: .5rem;
   }
-  h2 {
-    margin-bottom: .5rem;
-    font-size: clamp(1.125rem, 1.65vw, 1.5rem);
-    font-weight: 600;
-  }
-  a {
-    display: block;
-    padding-block: .5rem;
-    font: 400 1.5rem/1.2 var(--font-editorial);
-  }
-  a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-  a:hover {
-    text-decoration: underline;
-    text-decoration-thickness: .045em;
-    text-underline-offset: .12em;
-  }
+  h2 { margin-bottom: 2.25rem; font: 500 .875rem/1.25 var(--font-sans); }
+  #mobile-projects { padding-block: 1rem; }
   @media (width >= 42rem) {
-    nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    div:not(:last-child) { border-right: var(--rule); padding-right: var(--space); }
-    div:not(:first-child) { padding-left: var(--space); }
-  }
-  @media (width < 42rem) {
-    div + div {
-      margin-top: var(--space);
-      border-top: var(--rule);
-      padding-top: var(--space);
-    }
+    #all-projects { margin-top: 5.5rem; }
+    h2 { font-size: .9375rem; }
   }
 </style>

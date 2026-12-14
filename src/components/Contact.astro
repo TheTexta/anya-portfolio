@@ -12,7 +12,7 @@ const parts = contact ? contactParts(contact, hasResume) : [{ text: "Contact det
 <section id="contact" aria-label="Contact" tabindex="-1"
   class="relative isolate flex min-h-[calc(100svh-var(--header-height)-var(--footer-height))] items-center justify-center overflow-clip py-20 focus:outline-none">
   <EditorialParagraph class="relative text-pretty">
-    {parts.map(({text, href}) => href ? <a href={href}>{text}</a> : text)}
+    {parts.map(({text, href}) => href ? <a href={href} class="link-ink decoration-dotted">{text}</a> : text)}
   </EditorialParagraph>
 </section>
 

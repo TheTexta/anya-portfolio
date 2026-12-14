@@ -12,19 +12,22 @@ test.beforeEach(async ({ context, request }) => {
 async function checkHeader(page: Page, title: string) {
   const header = page.getByRole("banner");
   const {width} = page.viewportSize()!;
-  const desktop = width >= 1024;
+  const phone = width < 672;
   await expect(page.getByRole("main").getByRole("heading", {level:1})).toHaveText(title);
   await expect(header.getByRole("heading", {level:1})).toHaveCount(0);
-  await expect(header).toHaveCSS("height", desktop ? "36px" : "64px");
-  await expect(header.locator(".nav-underline")).toHaveCSS("height", "2px");
-  await expect(header.locator(".nav-underline")).toHaveCSS("top", desktop ? "29px" : "44px");
-  await expect(header.getByRole("link", {name:"Contact"})).toHaveCount(desktop ? 1 : 0);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(header).toHaveCSS("height", phone ? "56px" : "48px");
+  await expect(header.locator(".nav-underline")).toHaveCSS("height", "1px");
+  await expect(header.locator(".nav-underline")).toHaveCSS("top", width === 320 ? "36px" : phone ? "37px" : "34px");
+  await expect(header.getByRole("link", {name:"Contact"})).toHaveAttribute("href", "/#contact");
+  await expect(header.locator("summary:visible")).toHaveAccessibleName("Projects");
   const name = header.getByRole("link", {name:"Anya Kasuri", exact:true});
   await expect(name).toHaveAttribute("href", "/");
-  await expect(name).toHaveCSS("font-weight", "700");
+  await expect(name).toHaveCSS("font-weight", "400");
+  await expect(name).toHaveCSS("font-family", /Source Serif 4/);
+  await expect(name).toHaveCSS("font-size", width === 320 ? "19px" : phone ? "21px" : "25px");
   const box = (await name.boundingBox())!;
-  if (desktop) expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
-  else expect(box.x + box.width).toBeCloseTo(width - 16, 0);
+  expect(box.x + box.width / 2).toBeCloseTo(width / 2, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
@@ -49,11 +52,13 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}, {wid
     await expect(next).not.toHaveAttribute("aria-current", "page");
     await expect(page.locator("#mobile-work")).not.toHaveAttribute("data-transitioning", "");
     if (desktop) {
-      expect(await menu.boundingBox()).toMatchObject({x:0, y:36, width:viewport.width});
-      expect(await menu.getByRole("heading").last().boundingBox()).toMatchObject({x:968, y:70});
+      expect(await menu.boundingBox()).toMatchObject({x:0, y:48, width:viewport.width});
+      const last = (await menu.getByRole("heading").last().boundingBox())!;
+      expect(last.y).toBe(77);
+      expect(last.x + last.width).toBeCloseTo(1305.33, 0);
     } else {
-      expect(await toggle.boundingBox()).toMatchObject({x:0, y:0, width:64, height:64});
-      expect(await menu.getByRole("heading").first().boundingBox()).toMatchObject({x:16, y:80});
+      expect(await toggle.boundingBox()).toMatchObject({x:viewport.width === 320 ? 12 : 16, y:0, height:56});
+      expect(await menu.getByRole("heading").first().boundingBox()).toMatchObject({x:16, y:72});
       expect(await current.boundingBox()).toMatchObject({x:16, width:viewport.width - 32});
       await expect(current).toHaveCSS("font-family", /Source Serif 4/);
     }
@@ -91,7 +96,7 @@ test("project pages switch between the shared mobile sheet and desktop dropdown 
   await page.goto("/work/screen-test");
   const toggle = page.locator("#mobile-work summary");
   await toggle.click();
-  await expect(page.locator("#mobile-work .sheet .menu-close")).toBeVisible();
+  await expect(toggle.locator(".menu-close")).toBeVisible();
   await expect(page.locator("main")).toHaveJSProperty("inert", true);
   await page.setViewportSize({width:1440, height:1000});
   await expect(page.locator("#mobile-work")).not.toHaveAttribute("open", "");
@@ -100,7 +105,8 @@ test("project pages switch between the shared mobile sheet and desktop dropdown 
   await expect(page.locator('#project-list [aria-current="page"]')).toHaveText("Screen test");
   await page.setViewportSize({width:390, height:844});
   await expect(page.locator("#work-index summary")).toHaveAttribute("aria-expanded", "false");
-  await expect(toggle.locator(".menu-bars")).toBeVisible();
+  await expect(toggle).toHaveAccessibleName("Projects");
+  await expect(toggle.locator(".menu-close")).toBeHidden();
 });
 
 test("a broken project index does not take down a published entry or change a 404", async ({page, request}) => {

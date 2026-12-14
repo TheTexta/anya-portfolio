@@ -1,41 +1,63 @@
 import { frame, springValue } from "motion";
 
-// The underline follows its target's edges. Moving the same springs again
-// preserves momentum when a pointer or a keyboard changes direction mid-flight.
-export function selectionMotion(track: HTMLElement, marker: HTMLElement, initial: HTMLElement) {
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+// Retarget both edges without resetting their velocity during a reversal.
+export function selectionMotion(track: HTMLElement, marker: HTMLElement, name: HTMLElement) {
   const spring = { stiffness: 490, damping: 39, restDelta: 0.1, restSpeed: 1 };
   const left = springValue<number>(0, spring);
   const right = springValue<number>(0, spring);
-  let target = initial;
+  let state: "idle" | "active" | "exiting" = "idle";
+  let collapse: number | undefined;
+  let width = 0;
 
   function paint() {
-    // Stretch only while travelling, without overshooting the outside edges.
+    if (state !== "active") return;
     const stretch = Math.min(Math.abs(left.getVelocity()) * 0.009, 38);
     marker.style.setProperty("--start", `${Math.max(0, left.get() - stretch)}px`);
-    marker.style.setProperty("--end", `${right.get() + stretch}px`);
+    marker.style.setProperty("--end", `${Math.min(width, right.get() + stretch)}px`);
   }
   function schedule() { frame.render(paint); }
   left.on("change", schedule);
   right.on("change", schedule);
 
-  function move(next: HTMLElement, instant = false) {
-    target = next;
-    const box = next.getBoundingClientRect();
-    const origin = track.getBoundingClientRect().left;
-    if (instant || reduced.matches) {
-      left.jump(box.left - origin);
-      right.jump(box.right - origin);
-      paint();
-    } else {
-      left.set(box.left - origin);
-      right.set(box.right - origin);
-    }
+  function hide() {
+    state = "idle";
+    marker.style.removeProperty("--start");
+    marker.style.removeProperty("--end");
   }
-  const align = () => move(target, true);
-  new ResizeObserver(align).observe(track);
-  reduced.addEventListener("change", align);
-  document.fonts.ready.then(align);
-  align();
-  return move;
+  return function move(next?: HTMLElement, instant = false) {
+    if (!next) {
+      if (state === "idle" || (state === "exiting" && !instant)) return;
+      state = "exiting";
+      left.stop();
+      right.stop();
+      marker.style.transition = instant ? "none" : "opacity 140ms";
+      marker.style.opacity = "0";
+      clearTimeout(collapse);
+      if (instant) hide();
+      else collapse = window.setTimeout(hide, 150);
+      return;
+    }
+
+    clearTimeout(collapse);
+    const box = next.getBoundingClientRect();
+    const origin = track.getBoundingClientRect();
+    width = origin.width;
+    if (state === "idle" && !instant) {
+      const home = name.getBoundingClientRect();
+      const centre = (home.left + home.right) / 2 - origin.left;
+      left.jump(centre);
+      right.jump(centre);
+    }
+    state = "active";
+    marker.style.transition = instant ? "none" : "opacity 60ms";
+    marker.style.opacity = "1";
+    if (instant) {
+      left.jump(box.left - origin.left);
+      right.jump(box.right - origin.left);
+    } else {
+      left.set(box.left - origin.left);
+      right.set(box.right - origin.left);
+    }
+    paint();
+  };
 }

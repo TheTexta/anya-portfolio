@@ -15,7 +15,7 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
       const name = rect("#portfolio-name");
       const header = document.querySelector("header")!;
       return {
-        header: rect("header").top, text: rect(".biography").top, studies: rect("#selected-works").top,
+        header: rect("header").top, bar: rect("header").height, text: rect(".biography").top, studies: rect("#selected-works").top,
         name: {centre: name.top + name.height / 2, width: name.width},
         sweep: Number(getComputedStyle(document.querySelector("#portfolio-name")!).getPropertyValue("--name-sweep")),
         panel: rect(".print").top,
@@ -28,6 +28,7 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
       };
     }, y);
     const start = await measure(0);
+    expect(start.bar).toBe(viewport.width >= 672 ? 48 : 56);
     expect(start.width).toBeGreaterThan(viewport.width);
     expect(start.sweep).toBe(0);
     expect(start.overflow).toBe(false);
@@ -41,16 +42,16 @@ for (const viewport of [{width:1440, height:1000}, {width:390, height:844}]) {
     if (viewport.width >= 1024) {
       const midpoint = Math.ceil(start.bioBottom);
       const overlap = await measure(midpoint - viewport.height * 0.13);
-      expect(overlap.bioBottom).toBeGreaterThan(36);
+      expect(overlap.bioBottom).toBeGreaterThan(start.bar);
       expect(overlap.sweep).toBeCloseTo(0.25, 1);
       const halfway = await measure(midpoint);
       expect(halfway.sweep).toBeCloseTo(0.5, 1);
-      expect(halfway.name.centre).toBeCloseTo((viewport.height + 36) / 2, 1);
+      expect(halfway.name.centre).toBeCloseTo((viewport.height + start.bar) / 2, 1);
       const release = Math.round(start.studies - viewport.height);
       expect((release - midpoint) / viewport.height).toBeCloseTo(0.30, 2);
       const held = await measure(release - 20);
       expect(held).toMatchObject({sweep:1, panel:0, name:halfway.name});
-      expect(halfway.clip).toBe("inset(36px 16px 16px round 8px)");
+      expect(halfway.clip).toBe(`inset(${start.bar}px 16px 16px round 8px)`);
       expect(held.clip).toBe(halfway.clip);
       const exit = await measure(release + 250);
       expect(Math.abs(exit.panel + 250)).toBeLessThanOrEqual(1);
@@ -108,7 +109,7 @@ test("the homepage defaults to E with D's artwork and explicit A/C/D backups, ev
     for (const url of ["/?variant=unknown", "/?variant=b", "/?variant=e", "/"]) {
       await page.goto(url);
       await expect(page.locator("body")).toHaveAttribute("data-variant", "e");
-      await expect(page.getByRole("heading", {name:"Selected Works"})).toBeVisible();
+      await expect(page.getByRole("heading", {name:"Selected work", exact:true})).toBeVisible();
       await expect(artwork).toHaveAttribute("data-fold-variant", "d");
       await expect(artwork).not.toHaveAttribute("data-comparison", "");
       expect(await artwork.evaluate(canvas => getComputedStyle(canvas.previousElementSibling!).backgroundImage)).toContain("marbled-disc.");

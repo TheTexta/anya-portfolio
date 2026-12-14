@@ -8,8 +8,10 @@ interface Props { class?: string }
     font-size: clamp(1.75rem, 9.23vw, 2.25rem);
   }
   p :global(a) {
-    text-decoration: underline dotted;
-    text-decoration-thickness: max(2px, 0.04em);
+    --stroke: max(2px, .04em);
+    --stroke-y: calc(50% + .43em + var(--stroke) / 2);
+    text-decoration-line: underline;
+    text-decoration-thickness: var(--stroke);
     text-underline-offset: 0.08em;
     text-decoration-skip-ink: none;
   }
