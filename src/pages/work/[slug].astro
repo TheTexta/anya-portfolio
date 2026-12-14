@@ -1,6 +1,7 @@
 ---
 import "@fontsource-variable/inter/wght.css";
 import "../../styles/global.css";
+import Analytics from "@vercel/analytics/astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import { loadPublishedPost, loadWorkIndex } from "../../lib/publishing/public.server";
 import { filmPresentation } from "../../lib/publishing/film-presentation.server";
@@ -84,6 +85,7 @@ function runs(text: string, links: { start: number; end: number; href: string }[
       // A bfcache page retains the live player; a discarded document releases streaming work.
       window.addEventListener("pagehide", (event) => { if (!event.persisted) cleanups.forEach((cleanup) => cleanup()); });
     </script>
+    {import.meta.env.PROD && <Analytics />}
   </body>
 </html>
 

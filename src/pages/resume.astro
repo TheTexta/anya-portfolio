@@ -2,6 +2,7 @@
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "../styles/global.css";
+import Analytics from "@vercel/analytics/astro";
 import { hasPublishedResume } from "../lib/publishing/public.server";
 
 Astro.response.headers.set("Cache-Control", "no-store");
@@ -29,5 +30,6 @@ try {
       <p>{message}</p>
       <a href="/" class="py-2 text-sm"><span class="link-ink underline decoration-dotted underline-offset-4">Back to Anya’s portfolio</span></a>
     </main>
+    {import.meta.env.PROD && <Analytics />}
   </body>
 </html>

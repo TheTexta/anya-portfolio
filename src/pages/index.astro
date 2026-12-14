@@ -4,6 +4,7 @@ import "@fontsource-variable/source-serif-4/opsz.css";
 import serifFont from "@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2?url";
 import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import "../styles/global.css";
+import Analytics from "@vercel/analytics/astro";
 import FoldedStripes from "../components/FoldedStripes.astro";
 import PortfolioParagraph from "../components/PortfolioParagraph.astro";
 import SiteHeader from "../components/SiteHeader.astro";
@@ -69,6 +70,7 @@ const edition = variant === "e";
     <footer class="hidden h-(--footer-height) items-center justify-center bg-white px-4 text-center text-xs font-bold lg:flex">
       <a href="https://dextery.dev/" class="link-ink flex h-full items-center"><span>designed by: dexter.dev</span></a>
     </footer>
+    {import.meta.env.PROD && <Analytics />}
   </body>
 </html>
 

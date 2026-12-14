@@ -89,6 +89,8 @@ and required test ports. These local tests do not replace approved backend accep
 
 - Astro server rendering on Vercel, using TypeScript and vanilla JavaScript
   rather than a frontend framework.
+- Production builds use Vercel Web Analytics on public HTML pages. The admin
+  workspace and direct résumé PDF redirects don’t send page views.
 - The homepage layers a white Source Serif 4 biography over procedural Three.js
   artwork and a desktop-only SVG wordmark. E is the default (including unknown or
   retired `?variant=b` values) and uses D’s pearlescent print. `?variant=a` is a
