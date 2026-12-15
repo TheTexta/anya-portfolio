@@ -11,13 +11,15 @@ export function selectionMotion(track: HTMLElement, marker: HTMLElement, name: H
 
   function paint() {
     if (state !== "active") return;
-    const stretch = Math.min(Math.abs(left.getVelocity()) * 0.009, 38);
+    const stretch = left.isAnimating() ? Math.min(Math.abs(left.getVelocity()) * 0.009, 38) : 0;
     marker.style.setProperty("--start", `${Math.max(0, left.get() - stretch)}px`);
     marker.style.setProperty("--end", `${Math.min(width, right.get() + stretch)}px`);
   }
   function schedule() { frame.render(paint); }
   left.on("change", schedule);
   right.on("change", schedule);
+  // Velocity can still reflect the last movement when the spring settles.
+  left.on("animationComplete", schedule);
 
   function hide() {
     state = "idle";

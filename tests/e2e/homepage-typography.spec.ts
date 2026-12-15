@@ -120,6 +120,15 @@ test("dotted links fill each gap without shifting wrapped text; plain links swee
 });
 
 test("the travelling underline follows engagement and collapses only after fading in place", async ({ page }) => {
+  // Exercise the header's motion without the independent WebGL artwork's
+  // software rendering competing for frames on CI.
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof getContext>) {
+      if (this.id === "folded-stripes" && args[0] === "webgl2") return null;
+      return Reflect.apply(getContext, this, args);
+    } as typeof getContext;
+  });
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
   const home = page.getByRole("heading", {level: 1}).getByRole("link");
