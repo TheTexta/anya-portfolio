@@ -37,6 +37,19 @@ jobs:
       - run: npx --no-install playwright install --with-deps chromium
       - name: Browser acceptance against loopback fixtures
         run: npm run test:e2e -- --reporter=line
+      - name: Check player cleanup on failed encoding, interruption and two normal teardowns
+        run: |
+          node --import tsx --test tests/player/cleanup.test.ts
+          command -v ffmpeg || sudo apt-get install -y ffmpeg
+          TMPDIR="$(mktemp -d "$RUNNER_TEMP/player.XXXXXXXX")"
+          export TMPDIR
+          for pass in 1 2; do
+            npx --no-install playwright test -c tests/player/playwright.config.ts \
+              --grep 'without JavaScript the public film' --reporter=line
+            remaining="$(find "$TMPDIR" -name 'anya-player-media-*' -print -quit)"
+            test -z "$remaining"
+            echo "Player pass $pass: no abandoned media"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
