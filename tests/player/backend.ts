@@ -1,13 +1,13 @@
 // Player-only loopback fixture; no live service, credentials, uploads, or database writes.
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
-import { spawnSync } from "node:child_process";
+import { createMediaLifecycle } from "./media-lifecycle";
 import { DEFAULT_CATEGORIES } from "../../src/lib/publishing/content";
 import { defaultDocument } from "../../src/lib/cms/default-content";
 
-const media = mkdtempSync(join(tmpdir(), "opencode/anya-player-media-"));
+const fixture = createMediaLifecycle();
+const { media } = fixture;
 const videoArgs = ["-f", "lavfi", "-i", "testsrc2=size=480x270:rate=24", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100",
   "-t", "60", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac"];
 for (const [name, extra] of [
@@ -15,8 +15,7 @@ for (const [name, extra] of [
   ...[144, 270].map(height => [`${height}p.m3u8`, ["-vf", `scale=-2:${height}`, "-f", "hls", "-hls_time", "2",
     "-hls_playlist_type", "vod", "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", `${height}p-init.mp4`]] as const),
 ] as const) {
-  const result = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", ...videoArgs, ...extra, join(media, name)]);
-  if (result.status !== 0) throw new Error(`Synthetic player fixture needs ffmpeg: ${result.stderr}`);
+  await fixture.generate(["-hide_banner", "-loglevel", "error", ...videoArgs, ...extra, join(media, name)]);
 }
 writeFileSync(join(media, "master.m3u8"), [
   "#EXTM3U", "#EXT-X-INDEPENDENT-SEGMENTS",
@@ -33,7 +32,7 @@ const sample = {
     caption, playbackUrl: "http://127.0.0.1:54338/media/master.m3u8" })),
 };
 
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   const url = new URL(request.url || "/", "http://127.0.0.1:54338");
   response.setHeader("Access-Control-Allow-Origin", "*");
   if (url.pathname.startsWith("/media/")) {
@@ -69,4 +68,6 @@ createServer(async (request, response) => {
   if (url.pathname === "/rest/v1/anya_work_categories") return send(url.searchParams.has("id") ? DEFAULT_CATEGORIES[0] : DEFAULT_CATEGORIES);
   if (url.pathname === "/rest/v1/anya_work_published_posts") return send(url.searchParams.get("slug") === "eq.player-fixture" ? [sample] : []);
   response.writeHead(404); send({ error: "Unknown player fixture route" });
-}).listen(54338, "127.0.0.1");
+});
+fixture.attach(server);
+server.listen(54338, "127.0.0.1");

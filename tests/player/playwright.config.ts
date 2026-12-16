@@ -13,7 +13,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: [
-    { command: "node_modules/.bin/tsx tests/player/backend.ts", cwd: "../..", url: "http://127.0.0.1:54338/health", reuseExistingServer: false },
+    { command: "node --import tsx tests/player/backend.ts", cwd: "../..", url: "http://127.0.0.1:54338/health", reuseExistingServer: false,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 5000 } },
     {
       command: "npm run dev -- --host 127.0.0.1 --port 4338 --ignore-lock",
       cwd: "../..", url: "http://127.0.0.1:4338/work/player-fixture", reuseExistingServer: false,
