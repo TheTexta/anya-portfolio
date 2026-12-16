@@ -38,6 +38,7 @@ function runs(text: string, links: { start: number; end: number; href: string }[
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="icon" href="/favicon.ico" />
+    {post && <link rel="canonical" href={`https://anya-portfolio-liard.vercel.app/work/${post.slug}`} />}
     <title>{post?.title ?? "Project not found"} — Anya Kasuri</title>
   </head>
   <body class="bg-white font-sans text-[#280a20] antialiased selection:bg-[#280a20] selection:text-white">
