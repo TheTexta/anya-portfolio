@@ -73,14 +73,20 @@ stronger browser acceptance in CI. See [local operations and outage fallback](do
 The isolated private-host retirement requester tests also require Python 3
 (standard library only; no Python packages).
 
-Pull requests and `main` pushes run `.github/workflows/checks.yml`: locked-install
-diagnostics/unit tests, a disabled-CMS build, and browser acceptance against the
-loopback fixtures. CI uses the pinned Node 22 release and Playwright Chromium
-(`PLAYWRIGHT_CHANNEL=chromium`); local tests still default to Chrome. Browser
-requests outside loopback are blocked unless a test explicitly intercepts them.
-No production credentials or deployment actions are used. The `check` job is the
-candidate required check; enabling a repository ruleset is a separate action.
-Only fixture-backed failure diagnostics are retained for seven days.
+[Checks](.github/workflows/checks.yml) runs on pull requests and pushes to `main`
+or `fix/ci-*` branches. The `check` job uses the lockfile and covers diagnostics,
+tests, a disabled-CMS build and loopback browser acceptance, including player
+cleanup. It uses no production credentials. CI uses the pinned Node 22 release
+and Playwright Chromium (`PLAYWRIGHT_CHANNEL=chromium`); local tests still default
+to Chrome. Browser requests outside loopback are blocked unless explicitly
+intercepted. Fixture-backed failure diagnostics are retained for seven days.
+Pull requests require `check` and the separate `Vercel` check.
+
+If an expected push run is missing, GMK Reviews can dispatch `Checks` on `main`
+with the full 40-character commit SHA as `revision`. In `Recovery Anya check`,
+match the `Checked out recovery revision` log to the missed commit; the dispatch
+itself is attached to `main`. Leaving `revision` blank runs normal manual CI on
+the selected ref.
 
 See [local verification](docs/admin-cms.md#local-verification) for browser alternatives
 and required test ports. These local tests do not replace approved backend acceptance.
