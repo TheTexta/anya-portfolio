@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+
+type FixtureMode = "normal" | "fail" | "hang" | "forced-timeout" | "encoder-timeout" | "early-exit";
+const encoderTimeoutMs = 120_000;
 
 // Run only on the hosted Linux runner. Uses the real backend entry point with
 // a deterministic ffmpeg stand-in; real encoding remains covered by player runs.
-test("backend cleans only owned media after shutdown, failure and interruption", { timeout: 120_000 }, async (t) => {
+async function checkCleanup(t: TestContext, modes: FixtureMode[]) {
   assert.equal(process.platform, "linux", "hosted Linux only");
   const root = mkdtempSync(join(tmpdir(), "anya-cleanup-regression-"));
   try {
@@ -25,7 +28,7 @@ const output = process.argv.at(-1);
 fs.writeFileSync(output, 'partial media');
 fs.writeFileSync(process.env.FIXTURE_MARKER + '.tmp', JSON.stringify({ pid: process.pid, output }));
 fs.renameSync(process.env.FIXTURE_MARKER + '.tmp', process.env.FIXTURE_MARKER);
-if (['hang', 'forced-timeout', 'early-exit'].includes(process.env.FIXTURE_MODE)) setInterval(() => {}, 1000);
+if (['hang', 'forced-timeout', 'encoder-timeout', 'early-exit'].includes(process.env.FIXTURE_MODE)) setInterval(() => {}, 1000);
 else if (process.env.FIXTURE_MODE === 'fail' && path.basename(output) !== 'film.mp4') process.exit(7);
 `);
     chmodSync(ffmpeg, 0o755);
@@ -51,8 +54,9 @@ else if (process.env.FIXTURE_MODE === 'fail' && path.basename(output) !== 'film.
     mkdirSync(siblings); writeFileSync(join(siblings, "keep"), "other run");
     const traces = join(temp, "trace.zip"); writeFileSync(traces, "trace evidence");
     const before = readdirSync(temp).sort();
-    for (const mode of ["normal", "normal", "fail", "hang", "forced-timeout", "early-exit"] as const) {
+    for (const mode of modes) {
       rmSync(marker, { force: true });
+      const startedAt = performance.now();
       const child = spawn(process.execPath, ["--import", "tsx", resolve("tests/player/backend.ts")], {
         env: { ...process.env, TMPDIR: temp, TSX_DISABLE_CACHE: "1", PATH: `${bin}:${process.env.PATH}`, FIXTURE_MODE: mode, FIXTURE_MARKER: marker },
         detached: true, // Linux setsid: the backend and its encoder have their own group.
@@ -67,11 +71,13 @@ else if (process.env.FIXTURE_MODE === 'fail' && path.basename(output) !== 'film.
         try { process.kill(-group, "SIGKILL"); }
         catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error; }
       };
-      const exited = once(child, "exit");
-      const waitForExit = () => Promise.race([exited, delay(5000, undefined, { ref: false }).then(() => {
-        throw new Error(`shutdown timed out: ${output}`);
+      // Wait for stderr to drain when asserting on the encoder failure.
+      const exited = once(child, mode === "encoder-timeout" ? "close" : "exit");
+      const waitForExit = (timeout = 5000) => Promise.race([exited, delay(timeout, undefined, { ref: false }).then(() => {
+        throw new Error(`${mode} backend did not exit within ${timeout} ms: ${output}`);
       })]);
       let encoder: number | undefined;
+      let partialMedia: string | undefined;
       t.signal.addEventListener("abort", stopGroup, { once: true });
       try {
         t.signal.throwIfAborted();
@@ -87,7 +93,8 @@ else if (process.env.FIXTURE_MODE === 'fail' && path.basename(output) !== 'film.
           child.kill("SIGTERM");
         } else if (mode !== "fail") {
           await waitFor(() => { try { return !!readFileSync(marker, "utf8"); } catch { return false; } });
-          encoder = Number(JSON.parse(readFileSync(marker, "utf8")).pid);
+          const generated = JSON.parse(readFileSync(marker, "utf8")) as { pid: number; output: string };
+          encoder = generated.pid;
           assert.ok(encoderLive(encoder, group));
           if (mode === "early-exit") {
             child.kill("SIGKILL");
@@ -98,13 +105,24 @@ else if (process.env.FIXTURE_MODE === 'fail' && path.basename(output) !== 'film.
           if (mode === "forced-timeout") {
             await delay(100);
             assert.ok(encoderLive(encoder, group));
-            continue;
+            continue; // Exercise the harness's process-group failsafe while the encoder is alive.
           }
-          child.kill("SIGINT");
+          if (mode === "encoder-timeout") {
+            // Leave the backend running so execFile's own deadline terminates ffmpeg.
+            partialMedia = generated.output;
+            assert.equal(readFileSync(partialMedia, "utf8"), "partial media");
+          } else {
+            child.kill("SIGINT");
+          }
         }
-        const result = await waitForExit();
+        const result = mode === "encoder-timeout" ? await waitForExit(encoderTimeoutMs + 10_000) : await waitForExit();
         assert.deepEqual(result, [mode === "normal" ? 143 : mode === "hang" ? 130 : 1, null], output);
         if (mode === "fail") assert.match(JSON.parse(readFileSync(marker, "utf8")).output, /144p\.m3u8$/);
+        if (partialMedia !== undefined) {
+          assert.ok(performance.now() - startedAt >= encoderTimeoutMs, "backend exited before the encoder deadline");
+          assert.match(output, /signal: 'SIGKILL'/);
+          assert.equal(existsSync(dirname(partialMedia)), false, "backend left its partial media directory");
+        }
         if (encoder) assert.equal(encoderLive(encoder, group), false, "backend left encoder running");
         assert.deepEqual(readdirSync(temp).sort(), before);
         assert.equal(readFileSync(join(siblings, "keep"), "utf8"), "other run");
@@ -121,4 +139,10 @@ else if (process.env.FIXTURE_MODE === 'fail' && path.basename(output) !== 'film.
       }
     }
   } finally { rmSync(root, { recursive: true, force: true }); }
-});
+}
+
+test("backend cleans only owned media after shutdown, failure and interruption", { timeout: 120_000 }, (t) =>
+  checkCleanup(t, ["normal", "normal", "fail", "hang", "forced-timeout", "early-exit"]));
+
+test("backend kills a timed-out encoder and cleans only owned media", { timeout: encoderTimeoutMs + 25_000 }, (t) =>
+  checkCleanup(t, ["encoder-timeout"]));
