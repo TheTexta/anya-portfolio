@@ -3,18 +3,27 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "fix/ci-*"]
   workflow_dispatch:
+    inputs:
+      revision:
+        description: Full commit SHA for missed push recovery (leave blank for a normal manual run)
+        required: false
+        type: string
+
+run-name: ${{ inputs.revision && format('Recovery {0}', inputs.revision) || '' }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.workflow }}-${{ github.ref }}
+  group: checks-${{ github.workflow }}-${{ inputs.revision && format('recovery-{0}', github.run_id) || github.ref }}
   cancel-in-progress: true
 
 jobs:
   check:
+    # The dispatch check is attached to main, while the job tests the missed SHA.
+    name: ${{ inputs.revision && 'Recovery Anya check' || 'check' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -22,9 +31,27 @@ jobs:
       CMS_ENABLED: "false"
       PLAYWRIGHT_CHANNEL: chromium
     steps:
+      - name: Validate recovery request
+        if: github.event_name == 'workflow_dispatch' && inputs.revision != ''
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$GITHUB_ACTOR_ID" = "368699156" # GMK Reviews
+          test "$GITHUB_RUN_ATTEMPT" = "1"
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.revision }}
           persist-credentials: false
+      - name: Verify exact recovery checkout
+        if: github.event_name == 'workflow_dispatch' && inputs.revision != ''
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          checked_out=$(git rev-parse --verify HEAD)
+          test "$checked_out" = "$REVISION"
+          printf 'Checked out recovery revision %s\n' "$checked_out"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
