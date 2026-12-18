@@ -76,11 +76,12 @@ The isolated private-host retirement requester tests also require Python 3
 [Checks](.github/workflows/checks.yml) runs on pull requests and pushes to `main`
 or `fix/ci-*` branches. The `check` job uses the lockfile and covers diagnostics,
 tests, a disabled-CMS build and loopback browser acceptance, including player
-cleanup. It uses no production credentials. CI uses the pinned Node 22 release
-and Playwright Chromium (`PLAYWRIGHT_CHANNEL=chromium`); local tests still default
-to Chrome. Browser requests outside loopback are blocked unless explicitly
+cleanup. It uses no production credentials. CI uses Node 22 and Playwright
+Chromium (`PLAYWRIGHT_CHANNEL=chromium`); local tests still default to Chrome.
+Fixtures with a request guard block requests outside loopback unless explicitly
 intercepted. Fixture-backed failure diagnostics are retained for seven days.
-Pull requests require `check` and the separate `Vercel` check.
+Pull requests to `main` require `check`, `Vercel`, `Repair policy` and
+`Repair release`.
 
 If an expected push run is missing, GMK Reviews can dispatch `Checks` on `main`
 with the full 40-character commit SHA as `revision`. In `Recovery Anya check`,
