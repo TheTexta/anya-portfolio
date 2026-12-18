@@ -19,12 +19,12 @@ function published(revision = 1): PortfolioRecord {
 
 test("public copy always revalidates; outage snapshot retains prose only, not references", async () => {
   let calls = 0;
-  let failure: Error | undefined;
+  let outage = false;
   const record = published();
-  const loader = createPublicCopyLoader(async () => { calls++; if (failure) throw failure; return record; });
+  const loader = createPublicCopyLoader(async () => { calls++; if (outage) throw new PortfolioOutage(); return record; });
   assert.equal(await loader.load("public-backend"), record);
   assert.equal(await loader.load("public-backend"), record);
-  failure = new PortfolioOutage();
+  outage = true;
   const stale = await loader.load("public-backend");
   assert.equal(calls, 3);
   assert.deepEqual(stale.document, {

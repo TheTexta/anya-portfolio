@@ -57,13 +57,23 @@ server-only; never expose them through `PUBLIC_*` variables or commit them.
 ## Checks
 
 ```sh
-npm run doctor  # Read-only local Node/dependency diagnostic
-npm run verify  # Diagnostics + unit/isolated integration tests + safe offline build
-npm run check   # Astro and TypeScript diagnostics
-npm test        # Unit and isolated database tests
-npm run test:e2e # Local browser fixtures; Chrome by default
-npm run build   # Production build
+npm run doctor        # Read-only local Node/dependency diagnostic
+npm run verify        # Lint and diagnostics + unit/isolated integration tests + safe offline build
+npm run check         # ESLint, then Astro and TypeScript diagnostics
+npm run lint          # Correctness checks for JavaScript, TypeScript and Astro
+npm run lint:fix      # Apply ESLint's automatic fixes
+npm test              # Unit and isolated integration tests
+npm run test:unit     # Same suite as npm test
+npm run test:coverage # Same suite, with a Node coverage report for loaded src/**/*.ts files
+npm run test:e2e      # Local browser fixtures; Chrome by default
+npm run build         # Production build
 ```
+
+ESLint checks Astro templates and scripts as well as standalone source, scripts
+and tests. Type-aware promise checks run for the library, API routes and
+middleware. Coverage is informational and does not include Astro templates or
+browser-only execution. The [isolated film-player suite](docs/film-player.md)
+has its own Playwright configuration.
 
 `verify` builds with CMS/publishing disabled, no inherited backend credentials or
 local environment files, and fetch/TCP access blocked. It writes local build output;
@@ -74,9 +84,9 @@ The isolated private-host retirement requester tests also require Python 3
 (standard library only; no Python packages).
 
 [Checks](.github/workflows/checks.yml) runs on pull requests and pushes to `main`
-or `fix/ci-*` branches. The `check` job uses the lockfile and covers diagnostics,
-tests, a disabled-CMS build and loopback browser acceptance, including player
-cleanup. It uses no production credentials. CI uses Node 22 and Playwright
+or `fix/ci-*` branches. The `check` job uses the lockfile and covers lint,
+diagnostics, tests, a disabled-CMS build and loopback browser acceptance,
+including player cleanup. It uses no production credentials. CI uses Node 22 and Playwright
 Chromium (`PLAYWRIGHT_CHANNEL=chromium`); local tests still default to Chrome.
 Fixtures with a request guard block requests outside loopback unless explicitly
 intercepted. Fixture-backed failure diagnostics are retained for seven days.

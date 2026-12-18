@@ -51,3 +51,21 @@ silent-video.m3u8
   assert.deepEqual(parseVideoMaster("<html>upstream error</html>", "https://example.test/master.m3u8"), []);
   assert.deepEqual(parseVideoMaster("x".repeat(1_000_001), "https://example.test/master.m3u8"), []);
 });
+
+test("a rejected URI consumes its rendition metadata so an unpaired URI cannot appear as a quality choice", () => {
+  const manifest = `#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+low.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=1280x720
+invalid\\path.m3u8
+unpaired.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=3600000,RESOLUTION=1920x1080
+high.m3u8
+`;
+  const variants = parseVideoMaster(manifest, "https://example.test/film/master.m3u8");
+  assert.deepEqual(variants.map(({ url }) => url), [
+    "https://example.test/film/low.m3u8",
+    "https://example.test/film/high.m3u8",
+  ]);
+  assert.deepEqual(videoResolutionChoices(variants).map(({ label }) => label), ["1080p", "360p"]);
+});
