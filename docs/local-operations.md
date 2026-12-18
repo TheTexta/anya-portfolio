@@ -7,8 +7,9 @@
   `package-lock.json`. It does not load environment files, execute dependency code,
   access credentials, install packages, probe a backend or change files. A failure
   exits nonzero; it is not evidence that a production service is unhealthy.
-- `npm run verify` runs `check`, the existing unit/isolated integration suite, then
-  `build:offline`. Browser tests remain a separate acceptance step.
+- `npm run verify` runs `check` (ESLint and Astro diagnostics), the unit/isolated
+  integration suite, then `build:offline`. Browser tests remain a separate
+  acceptance step.
 - `npm run build:offline` builds locally with CMS, publishing and published-Works
   development reads disabled. Its child process receives a small OS-environment
   allowlist, not inherited credentials, feature flags or `NODE_OPTIONS`. Astro/Vite
