@@ -56,10 +56,6 @@ server-only; never expose them through `PUBLIC_*` variables or commit them.
 
 ## Checks
 
-Each push to `main` also runs lint and unit tests on the repository’s MSI
-runner. Required checks stay on GitHub-hosted runners. Review fork workflow
-changes before approving a run, especially changes to `runs-on`.
-
 ```sh
 npm run doctor        # Read-only local Node/dependency diagnostic
 npm run verify        # Lint and diagnostics + unit/isolated integration tests + safe offline build
