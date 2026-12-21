@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { defaultDocument } from "../../src/lib/cms/default-content";
 import { caseStudyLabels, parseDocument } from "../../src/lib/cms/content";
 import { DEFAULT_CATEGORIES } from "../../src/lib/publishing/content";
+import type { Asset } from "../../src/lib/dextery-media/dextery-media";
 
 const seeded = parseDocument({
   ...defaultDocument,
@@ -53,6 +54,12 @@ function catalogue() {
 }
 const editor = "00000000-0000-4000-8000-000000000001";
 const outsider = "00000000-0000-4000-8000-000000000002";
+const sharedFilm: Asset = {
+  id: "00000000-0000-4000-8000-000000000480", project: "anya", kind: "video",
+  filename: "Existing film.mov", contentType: "video/quicktime", size: 25, partSize: 100, status: "ready",
+};
+let sharedImage: Asset | undefined;
+let sharedCreations = 0, sharedRetries = 0;
 const token = (id: string) => [
   Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url"),
   Buffer.from(JSON.stringify({ sub: id, role: "authenticated", aud: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url"),
@@ -86,6 +93,7 @@ createServer(async (request, response) => {
     withdrawn = [];
     landscape = extraCategory = false;
     sharedMembership = false; sharedChecks = 0;
+    sharedImage = undefined; sharedCreations = sharedRetries = 0;
     sample.title = "Screen test";
     return send(200, {});
   }
@@ -103,7 +111,7 @@ createServer(async (request, response) => {
       document = parseDocument({ ...document, caseStudies: caseStudyLabels.map((label, i) => ({ label, slug: body.selections[i] ?? null })) });
     }
     if (body.sharedMembership === null || typeof body.sharedMembership === "boolean") sharedMembership = body.sharedMembership;
-    return send(200, { document, revision, sharedChecks });
+    return send(200, { document, revision, sharedChecks, sharedCreations, sharedRetries });
   }
   if (url.pathname === "/auth/v1/token") {
     if (body.password !== "test-password") return send(400, { error_code: "invalid_credentials", msg: "Invalid credentials" });
@@ -131,6 +139,39 @@ createServer(async (request, response) => {
   }
   if (url.pathname === "/rest/v1/rpc/anya_work_has_resume") return send(200, hasResume);
   if (url.pathname === "/rest/v1/rpc/anya_work_get_categories") return send(200, {categories:DEFAULT_CATEGORIES, revision:0});
+  if (url.pathname.startsWith("/assets")) {
+    if (authorization !== "Bearer local-test-media" || request.headers.cookie) return send(403, { error: "Invalid media authorization" });
+    if (url.pathname === "/assets" && request.method === "GET") {
+      const items = [sharedFilm, ...(sharedImage ? [sharedImage] : [])].filter(item => item.kind === url.searchParams.get("kind"));
+      return send(200, { items, total: items.length });
+    }
+    if (url.pathname === "/assets" && request.method === "POST") {
+      if (!request.headers["idempotency-key"] || body.contentType !== "image/png" ||
+          body.project || body.kind || body.origin) return send(400, { error: "Invalid media upload" });
+      sharedCreations++;
+      sharedImage = {
+        id: "00000000-0000-4000-8000-000000000481", project: "anya", kind: "image",
+        filename: body.filename, contentType: body.contentType, size: body.size, partSize: 100, status: "uploading",
+        fingerprint: body.fingerprint, parts: [],
+      };
+      return send(201, sharedImage);
+    }
+    const [, , id, action] = url.pathname.split("/");
+    const asset = id === sharedFilm.id ? sharedFilm : id === sharedImage?.id ? sharedImage : undefined;
+    if (!asset) return send(404, { error: "No fixture file" });
+    if (!action && request.method === "GET") return send(200, asset);
+    if (asset !== sharedImage) return send(500, { error: "Existing film operation escaped the legacy API" });
+    if (action === "parts") {
+      const { partNumber } = body;
+      return send(200, { url: "https://shared-files.example.test/upload", partNumber, size: asset.size, expiresAt: "2026-12-31T00:00:00Z" });
+    }
+    if (action === "complete") { asset.status = "failed"; return send(202, asset); }
+    if (action === "retry") { sharedRetries++; asset.status = "ready"; return send(202, asset); }
+    if (action === "preview" && asset.status === "ready") {
+      return send(200, { id, status: asset.status, playbackUrl: "http://127.0.0.1:54329/poster.png?shared-preview",
+        expiresAt: "2026-12-31T00:00:00Z" });
+    }
+  }
   if (["/rest/v1/rpc/anya_work_claim_video_retirements", "/rest/v1/rpc/anya_work_video_retirement_pending"].includes(url.pathname)) {
     if (authorization !== "Bearer local-test-service") return send(403, { error: "Fixture service access required" });
     return send(200, url.pathname.endsWith("anya_work_video_retirement_pending") ? false : []);

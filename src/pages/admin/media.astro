@@ -2,8 +2,10 @@
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import AdminHeader from "../../components/admin/AdminHeader.astro";
 import { requireEditor } from "../../lib/cms/backend.server";
+import { env } from "../../lib/cms/config.server";
 import { HttpError } from "../../lib/cms/http.server";
 import { requirePublishing } from "../../lib/publishing/config.server";
+import { sharedMediaKinds, sharedMediaTypes } from "../../lib/shared-media";
 let errorMessage = "";
 try {
   await requireEditor(Astro.cookies, Astro.request);
@@ -13,6 +15,7 @@ try {
   Astro.response.status = error instanceof HttpError ? error.status : 503;
   errorMessage = error instanceof HttpError ? error.message : "Media is temporarily unavailable. Try again shortly.";
 }
+const sharedMedia = env("DEXTERY_MEDIA_ENABLED") === "true";
 ---
 <AdminLayout title="Media" authenticated={!errorMessage}>
   <div class="cms-body">
@@ -20,15 +23,34 @@ try {
     <main id="admin-main" class="pt-8">
       {errorMessage ? <p role="alert">{errorMessage}</p> : (
         <section id="uploads" aria-labelledby="uploads-heading">
+          {sharedMedia && (
+            <form id="shared-media-upload" class="mb-8 space-y-3 border-b border-black pb-6">
+              <h2 class="text-lg font-medium">Upload to the shared library</h2>
+              <p id="shared-media-hint" class="text-sm">Add a private JPEG, PNG, WebP, AVIF, GIF, MP3, WAV, Ogg, M4A or PDF. Use the post editor to upload films.</p>
+              <div class="flex flex-wrap items-end gap-3">
+                <div class="cms-field min-w-0">
+                  <label for="shared-media-file" class="cms-field-label">Choose a file</label>
+                  <input id="shared-media-file" type="file" class="publishing-file max-w-full" required
+                    accept={sharedMediaTypes.join(",")} aria-describedby="shared-media-hint shared-media-status" disabled />
+                </div>
+                <button id="shared-media-start" type="submit" class="cms-action" data-tone="secondary" disabled>Upload file</button>
+                <button id="shared-media-reset" type="button" class="cms-link min-h-11" hidden>Choose a new upload</button>
+              </div>
+              <p id="shared-media-status" class="text-sm [overflow-wrap:anywhere]" role="status"></p>
+            </form>
+          )}
           <div class="flex flex-wrap items-center justify-between gap-4">
             <h2 id="uploads-heading" class="text-lg font-medium">Your uploads</h2>
             <div class="cms-field publishing-inline-field"><label for="upload-kind" class="cms-field-label">Show</label>
               <select id="upload-kind">
-                <option value="all">All media</option>
+                <option value="all">{sharedMedia ? "All site uploads" : "All media"}</option>
                 <option value="image">Blog images</option>
                 <option value="video">Films</option>
                 <option value="homepage">Homepage images</option>
                 <option value="pdf">Résumés</option>
+                {sharedMedia && Object.entries(sharedMediaKinds).map(([kind, { label }]) => (
+                  <option value={`shared-${kind}`}>{label}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -46,6 +68,7 @@ try {
             <p id="upload-note" role="status" class="text-sm leading-relaxed"></p>
             <div class="flex flex-wrap gap-3">
               <button id="upload-close" type="button" class="cms-action" data-tone="quiet">Close</button>
+              {sharedMedia && <button id="upload-retry" type="button" class="cms-action" data-tone="secondary" hidden>Retry processing</button>}
               <button id="upload-remove" type="button" class="cms-action" data-tone="secondary" hidden>Delete file</button>
               <button id="upload-confirm" type="button" class="cms-action" data-tone="danger" hidden>Delete permanently</button>
             </div>
