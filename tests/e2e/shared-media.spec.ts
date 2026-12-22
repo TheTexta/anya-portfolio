@@ -104,14 +104,18 @@ test("a private shared upload resumes without duplicating the file, retries proc
   await expect(preview).toBeVisible();
   await expect.poll(() => preview.evaluate(node => node instanceof HTMLImageElement ? node.naturalWidth : 0)).toBeGreaterThan(0);
   await expect(dialog.getByRole("button", { name: "Delete file" })).toBeHidden();
-  // Linux Chromium reserves space for the scrollbar inside the 320px viewport.
-  const widths = await page.evaluate(() => ({
-    viewport: window.innerWidth,
-    available: document.documentElement.clientWidth,
-    content: document.documentElement.scrollWidth,
-  }));
-  expect(widths.viewport).toBe(320);
-  expect(widths.content).toBe(widths.available);
+  // Classic scrollbars can reserve space inside the viewport. Check actual
+  // horizontal travel and the preview's own scroll area at exactly 320px.
+  expect(await dialog.evaluate(node => {
+    const root = document.documentElement;
+    root.scrollLeft = 320;
+    return {
+      viewport: window.innerWidth,
+      horizontalScroll: root.scrollLeft,
+      dialogOverflow: node.scrollWidth - node.clientWidth,
+      documentOverflow: Math.max(0, root.scrollWidth - root.clientWidth),
+    };
+  })).toEqual({ viewport: 320, horizontalScroll: 0, dialogOverflow: 0, documentOverflow: 0 });
   if (process.env.ANYA_SHARED_MEDIA_EVIDENCE) {
     await page.screenshot({ path: `${process.env.ANYA_SHARED_MEDIA_EVIDENCE}/preview-320.png`, style: "astro-dev-toolbar {display:none!important}" });
   }
