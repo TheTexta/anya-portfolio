@@ -61,6 +61,51 @@ DeleteObject behavior against dedicated fixtures before setting the server-only
 both schemas, receipts and service retry support until all jobs resolve.
 Production storage and video deletion are not exercised by local tests.
 
+### Opt-in shared catalogue
+
+With the CMS and work publishing enabled, set the server-only
+`DEXTERY_MEDIA_ENABLED=true`, `DEXTERY_MEDIA_ORIGIN` to the canonical HTTPS
+origin of the shared service, and `DEXTERY_MEDIA_TOKEN` to an `anya`-scoped
+bearer. The service must already enable `/assets` for Anya. The opt-in defaults
+off. The [shared media API contract](../../dextery-infrastructure/docs/media-api.md)
+and deployment prerequisites live in the infrastructure repository.
+
+In **Media**, choose a shared type under **Show** to browse images, GIFs, audio,
+or PDF documents. **Upload file** adds a private original to that catalogue;
+uploads go directly to storage over the service's multipart protocol. **Inspect**
+shows the latest processing state and opens a private preview or PDF download.
+If a transfer is interrupted, inspect the uploading item and use **Resume upload**
+with the same original. If processing fails after the transfer, use **Retry
+processing** on the existing item. Reopen a file to refresh an expired preview.
+Neither signed upload URLs nor signed previews are saved. **Choose a new upload**
+clears the local resume selection and leaves the existing remote upload intact.
+
+Shared non-film files are managed here for upload and private inspection only.
+The homepage, résumé and post image pickers still use Anya's existing uploads.
+Films appear once, in the site's existing upload list. Continue to upload or use
+films in the post editor; Anya's registered `/videos` workflow still owns
+placement, publication, retirement and removal. The new editor-only proxy
+requires same-origin POSTs, rejects film operations, and has no publish,
+unpublish or delete route. The shared workspace distribution, public rendering
+and database schema are unchanged. Turning the opt-in off hides the shared
+controls and closes the proxy; the remote uploads remain available to the
+service.
+
+The three files under `src/lib/dextery-media/` are copied from
+`dextery-infrastructure/video/client/`. The existing `src/lib/shared-video/`
+copy remains the film integration's independent compatibility dependency.
+
+Local browser coverage uses synthetic Anya membership and media fixtures:
+
+```sh
+PLAYWRIGHT_CHANNEL=chromium npm run test:e2e -- shared-media.spec.ts
+ANYA_E2E_SHARED_MEDIA=false PLAYWRIGHT_CHANNEL=chromium npm run test:e2e -- shared-media.spec.ts
+```
+
+Before any approved rollout, verify real scoped credentials, storage CORS,
+preview delivery and the existing film lifecycle in the intended environment.
+The local fixture does not run the shared service or reach storage.
+
 ## In-post picker
 
 Local source only; this change does not deploy a migration, alter storage, or
