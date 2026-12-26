@@ -27,11 +27,12 @@ marks the current project. Browser Back restores the selected project link.
 
 ## Shared source
 
-`src/lib/shared-video/player.ts` and `player.css` are vendored byte-identically
-from `dextery-infrastructure/video/client/`. Edit the canonical files, then copy
-and verify both together. Anya's `src/lib/video-playback.ts` is the thin HLS
-adapter and CSS import, not a fork of the UI. The canonical `PLAYER.md` documents
-the API and cleanup contract.
+`src/lib/shared-video/player.ts` and `player.css` retain Anya's larger icons,
+button sizes and narrow layouts. Review changes to both files against
+`dextery-infrastructure/video/client/` before updating the paired hashes in
+`fleet/engineering/pins.mjs` there. Keep `upload.ts` identical to the shared
+uploader. `src/lib/video-playback.ts` connects the controls to HLS and imports
+the CSS. The canonical `PLAYER.md` documents the API and cleanup contract.
 
 `createFilmPlayer(video, { controls })` accepts `"overlay"` (default), `"below"`,
 or `"none"`. Both visible layouts use an on-screen overlay in fullscreen. On

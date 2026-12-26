@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "work.navigation",
+      "name": "Open a project and return",
+      "journey": "Open a published project from the desktop and mobile indexes and return to the selected entry.",
+      "scripts": ["test:e2e"],
+      "files": ["tests/e2e/work.spec.ts", "tests/e2e/entry-nav.spec.ts"],
+      "covers": ["public", "cms"]
+    },
+    {
+      "id": "editor.publication",
+      "name": "Review a draft",
+      "journey": "Preview the draft, resolve a save conflict and keep the draft private after closing review.",
+      "scripts": ["test:e2e"],
+      "files": ["tests/e2e/workspace.spec.ts"],
+      "covers": ["cms"]
+    },
+    {
+      "id": "media.resume",
+      "name": "Resume an interrupted upload",
+      "journey": "Resume a private image upload, retry processing and preview the result.",
+      "scripts": ["test:e2e"],
+      "files": [
+        "playwright.config.ts",
+        "tests/fixtures/backend.ts",
+        "tests/fixtures/shared-media-fetch.mjs",
+        "tests/e2e/shared-media.spec.ts"
+      ],
+      "covers": ["cms", "media"]
+    },
+    {
+      "id": "film.playback",
+      "name": "Play a film and renew a private preview",
+      "journey": "Play synthetic HLS, seek, switch quality, enter and exit fullscreen, and check narrow controls and private preview renewal.",
+      "scripts": ["test:e2e"],
+      "files": [
+        "tests/player/playwright.config.ts",
+        "tests/player/backend.ts",
+        "tests/player/player.spec.ts",
+        "tests/player/early-preview.spec.ts",
+        "tests/player/quality-adapter.spec.ts",
+        "tests/player/quality-real.spec.ts"
+      ],
+      "covers": ["public", "media"]
+    }
+  ]
+}

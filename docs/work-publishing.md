@@ -152,13 +152,15 @@ never has to load the entire file into memory. The editor reads the current
 limit from the authenticated film service when its upload picker opens.
 
 The browser transfer code is vendored so this site can build from a standalone
-checkout. When adopting an SDK change, copy the reviewed browser files together
-into `src/lib/shared-video/`, compare the files and rerun browser tests:
+checkout. When adopting an SDK change, preserve the [player differences](film-player.md#shared-source)
+in `src/lib/shared-video/`. Check the uploader here and run the fleet commands
+from the sibling infrastructure checkout:
 
 ```sh
-for file in upload.ts player.ts player.css; do
-  cmp "../dextery-infrastructure/video/client/$file" "src/lib/shared-video/$file" || exit 1
-done
+cmp ../dextery-infrastructure/video/client/upload.ts src/lib/shared-video/upload.ts
+cd ../dextery-infrastructure
+node scripts/dex.mjs audit anya
+node scripts/dex.mjs verify anya --feature film.playback
 ```
 
 The recovery row shows byte-based transfer progress (including confirmed parts
