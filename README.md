@@ -56,10 +56,17 @@ server-only; never expose them through `PUBLIC_*` variables or commit them.
 
 ## Checks
 
+`npm run check:features` validates the [feature map](verification/features.json),
+native Astro CMS hashes and browser imports. Update `verification/check.mjs`
+and `verification/imports.mjs` together from the infrastructure toolkit.
+The [film player suite](docs/film-player.md#focused-local-checks) uses a
+separate Playwright config. Run `node scripts/dex.mjs verify anya --feature film.playback`
+from the sibling infrastructure checkout to check the player pins and playback.
+
 ```sh
 npm run doctor        # Read-only local Node/dependency diagnostic
 npm run verify        # Lint and diagnostics + unit/isolated integration tests + safe offline build
-npm run check         # ESLint, then Astro and TypeScript diagnostics
+npm run check         # Feature checks, ESLint, Astro and TypeScript diagnostics
 npm run lint          # Correctness checks for JavaScript, TypeScript and Astro
 npm run lint:fix      # Apply ESLint's automatic fixes
 npm test              # Unit and isolated integration tests
