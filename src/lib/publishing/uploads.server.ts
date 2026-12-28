@@ -31,8 +31,6 @@ export async function inspectUploads(client: SupabaseClient, params: URLSearchPa
   const kind = filter === "all" ? filter : mediaKind(filter);
   let cursor = Number(offset);
   const items: Upload[] = [];
-  // The existing read RPC pages the private catalogue. Bound each search request
-  // and return a continuation when the remaining uploads haven't been searched.
   for (let page = 0; page < 8; page++) {
     const rows = await rpc<Upload[]>(client, "anya_inspect_uploads", { p_kind: kind, p_offset: cursor });
     for (const item of rows.slice(0, 12)) {
@@ -66,8 +64,6 @@ export async function inspectUpload(client: SupabaseClient, kind: Kind, id: stri
     if (state.status !== "ready" || !Array.isArray(details.references) || details.references.length !== 0) {
       item.blocked ??= "Only finished, private films without public links can be removed.";
     } else if (!item.blocked && env("CMS_MEDIA_DELETE_ENABLED") === "true") {
-      // A legacy or remotely processed upload may look ready without having
-      // verifiable ownership of every output. Do not reserve it on this site.
       item.blocked = "The video service couldn’t verify every file for removal.";
       const review = await videoRequest(`/videos/${id}/delete-unused`);
       if (review.id === id && review.eligible === true && Object.keys(review).length === 2) item.blocked = null;

@@ -222,7 +222,6 @@ test("previews warm before hover, and a late frame cannot take over from the sel
     await page.locator("#study-2").hover();
     await page.locator("#study-3").hover();
     await page.mouse.move(4, 200);
-    // Simulate first frames arriving out of order while the network is held.
     for (const i of [2, 0, 1]) {
       await films.nth(i).evaluate(video => video.dispatchEvent(new Event("playing")));
     }

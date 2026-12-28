@@ -177,7 +177,6 @@ test("ACCESS-018: registered dimensions survive draft, history, publication and 
     await assert.rejects(register(image, 1025, 100), { code: "23514" });
     await register(image, dimensions.width, dimensions.height);
     await register(legacyId, null, null);
-    // A legacy writer can omit dimensions; a supplied pair cannot override verified data.
     const submitted = [{ ...placed, dimensions: untrusted }, { ...legacy, dimensions: untrusted }];
     const saved = await s.call<{ blocks: unknown }>("anya_work_save_post", [
       post, 0, "With images", film.id, JSON.stringify(submitted),
@@ -220,7 +219,6 @@ test("history pages use bounded exclusive revision keysets, not timestamps, and 
     assert.equal(new Set(first.versions.map(({ savedAt }) => savedAt)).size, 1);
     assert.deepEqual(Object.keys(first.versions[0]!).sort(), ["revision", "savedAt", "title"]);
     assert.ok(!JSON.stringify(first).includes("blocks"));
-    // A newer save between requests cannot shift or duplicate the next page.
     await savePost(s.client, post, { revision: 40, title: "Newer save", categoryId: film.id, blocks: [] });
     const second = await listHistory(s.client, post, String(first.nextBefore));
     assert.deepEqual(second.versions.map(({ revision }) => revision), Array.from({ length: 20 }, (_, index) => 20 - index));
@@ -303,18 +301,13 @@ test("restore rejects missing/cross-post versions, invalid revisions, removed ca
       await assert.rejects(restoreDraft(s.client, post, { revision: value, sourceRevision: 1 }), isStatus(400));
       await assert.rejects(restoreDraft(s.client, post, { revision: 2, sourceRevision: value }), isStatus(400));
     }
-    // Category retirement does not rewrite history; the historical ID is now
-    // invalid and restore must fail rather than silently recategorise content.
     await s.call("anya_work_set_categories", [JSON.stringify([social, tvm]), 0, JSON.stringify({ [film.id]: social.id })]);
     await assert.rejects(restoreDraft(s.client, post, { revision: 2, sourceRevision: 1 }), isStatus(400));
     assert.equal((await listHistory(s.client, post)).versions[0]!.revision, 2);
     assert.equal((await s.db.query<{ category_id: string }>(
       "select category_id from public.anya_work_post_history where post_id = $1 and revision = 1", [post],
     )).rows[0]!.category_id, film.id);
-    // Put the category back to isolate reference validation failures.
     await s.call("anya_work_set_categories", [JSON.stringify(DEFAULT_CATEGORIES), 1]);
-    // Simulate inconsistent legacy data as the fixture owner; the service
-    // cannot bypass the new usage-checked removal RPC.
     await assert.rejects(s.db.exec("delete from public.anya_work_assets"), /permission denied/);
     await s.db.exec("reset role; delete from public.anya_work_assets; set role service_role");
     await assert.rejects(restoreDraft(s.client, post, { revision: 2, sourceRevision: 1 }), isStatus(400));
@@ -322,8 +315,6 @@ test("restore rejects missing/cross-post versions, invalid revisions, removed ca
       values ('${image}', 'image', 'work/images/${image}.webp', '${"a".repeat(64)}', 100, 'image/webp', '${editor}');
       reset role; delete from public.anya_work_videos; set role service_role;`);
     await assert.rejects(restoreDraft(s.client, post, { revision: 2, sourceRevision: 1 }), isStatus(400));
-    // Owner-only corruption simulates data that no longer meets the current
-    // validation contract; the service's normal save path must still reject it.
     await s.db.exec("reset role");
     await s.db.exec("alter table public.anya_work_post_history drop constraint anya_work_post_history_blocks_check");
     await s.db.query("update public.anya_work_post_history set blocks = $1 where post_id = $2 and revision = 1",

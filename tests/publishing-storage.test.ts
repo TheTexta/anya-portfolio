@@ -130,6 +130,6 @@ test("corrupt storage read-back and invalid PDF never register a usable work ass
     const pdf = Buffer.from("%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n");
     await assert.rejects(uploadAsset(f.client, "editor", new File([pdf], "resume.pdf", { type: "application/pdf" }), "pdf"));
     assert.equal(f.rows.length, 0);
-    assert.equal(f.objects.size, 1); // retained recovery object; not public or registered
+    assert.equal(f.objects.size, 1);
   } finally { mock.restoreAll(); }
 });

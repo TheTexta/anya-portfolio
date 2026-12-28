@@ -1,8 +1,6 @@
 begin;
 set local lock_timeout = '3s';
 
--- Reads the same UTF-16 and whitespace rules as the CMS without granting
--- callers access to the underlying validation functions.
 create function private.anya_project_details_valid(details jsonb)
 returns boolean language plpgsql immutable security definer set search_path = '' as $$
 declare field text; value_text text;

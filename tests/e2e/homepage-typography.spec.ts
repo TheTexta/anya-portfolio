@@ -1,14 +1,12 @@
 import { test, expect, type Locator } from "@playwright/test";
 import { resumePdf } from "../fixtures/resume";
 
-// Hit-test the visible edges, since a clipped marker's layout box spans the row.
 async function expectMarker(target: Locator, marker: string) {
   await expect.poll(() => target.evaluate((node, selector) => {
     const bar = document.querySelector<HTMLElement>(selector)!;
     if (getComputedStyle(bar).opacity !== "1") return [];
     const { left, right } = node.getBoundingClientRect();
     const { top, height } = bar.getBoundingClientRect();
-    // Descenders paint above the underline, so hit-test the clipped layer itself.
     const contains = (x: number) => document.elementsFromPoint(x, top + height / 2).includes(bar);
     bar.style.pointerEvents = "auto";
     const hits = [left - 1, left + 1, right - 1, right + 1].map(contains);
@@ -154,8 +152,6 @@ test("dotted links fill each gap without shifting wrapped text; plain links swee
 });
 
 test("the travelling underline follows engagement and collapses only after fading in place", async ({ page }) => {
-  // Exercise the header's motion without the independent WebGL artwork's
-  // software rendering competing for frames on CI.
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof getContext>) {

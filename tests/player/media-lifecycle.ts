@@ -4,7 +4,6 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Own exactly one directory; never remove the temp parent or sibling runs.
 export function createMediaLifecycle() {
   const media = mkdtempSync(join(tmpdir(), "anya-player-media-"));
   let child: ChildProcess | undefined;
@@ -15,7 +14,6 @@ export function createMediaLifecycle() {
   const shutdown = (code: number) => {
     if (stopping) return;
     stopping = true;
-    // ffmpeg writes only disposable media. Stop it before removing its output.
     child?.kill("SIGKILL");
     const deadline = setTimeout(() => {
       server?.closeAllConnections();

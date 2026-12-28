@@ -31,7 +31,6 @@ try {
     for (const block of blocks) if (block.type === "image") block.dimensions ??= sizes.get(block.assetId);
   }
   index = await loadWorkIndex().catch(() => null);
-  // Only a slug already present in the public catalogue can be marked current.
   if (typeof input.slug === "string" && index?.categories.some(group => group.posts.some(post => post.slug === input.slug))) {
     currentSlug = input.slug;
   }

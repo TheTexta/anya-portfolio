@@ -14,8 +14,6 @@ try {
   await authorizePreview(Astro);
   const { contact, ...input } = await readJson(Astro.request);
   document = parseDocument(input, { allowEmptyBiography: true });
-  // Incomplete destinations are allowed while editing. Only the copy and
-  // placement of recognised link words appear in the preview.
   document.contact = contact && typeof contact === "object" && "message" in contact
     ? { ...defaultContact, message: text(contact.message, "Contact paragraph", 600, false) }
     : defaultContact;

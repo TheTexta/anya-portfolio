@@ -119,7 +119,6 @@ test("ACCESS-004/006: inline focus leaves the line layout intact and clears stic
   await page.goto("/work/screen-test");
   const credits = page.getByRole("link", { name: "credits" });
   const all = page.getByRole("link", { name: "All projects" });
-  // Put the article link under the sticky header and move back to it by keyboard.
   await page.locator("article").evaluate(element => { element.style.paddingBottom = "100vh"; });
   await all.evaluate((element: HTMLElement) => element.focus({ preventScroll: true }));
   await page.evaluate(() => scrollTo(0, 270));

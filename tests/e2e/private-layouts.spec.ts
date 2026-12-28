@@ -48,7 +48,6 @@ test("CMS-016: preview the unsaved homepage with the public responsive layout an
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page);
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0);
-  // Exercise the public module contract independently of the homepage controls.
   await page.evaluate(async ({ draft, modulePath }) => {
     const container = document.createElement("section");
     container.id = "homepage-preview-test";

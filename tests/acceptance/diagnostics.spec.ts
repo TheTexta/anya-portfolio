@@ -44,8 +44,6 @@ async function measureArtworkContrast({ page, info, name, sample }: {
   const text = await rawPixels(actual);
   let worst = Infinity, count = 0, below3 = 0, below45 = 0;
   for (let i = 0; i < text.length; i += 3) {
-    // Measure almost fully painted glyph pixels, independently of edge
-    // antialiasing. The background is the same frame with its glyphs hidden.
     if ([0, 1, 2].some(channel => white[i + channel] - black[i + channel] < 245)) continue;
     const foreground = luminance(text, i);
     const behind = luminance(background, i);

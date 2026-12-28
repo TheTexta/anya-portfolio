@@ -11,7 +11,6 @@ export const paragraphSchema = new Schema({
     link: {
       attrs: { id: {}, details: {} }, inclusive: false,
       toDOM: (mark) => ["span", { "data-link-id": mark.attrs.id, class: "underline decoration-dotted underline-offset-4" }, 0],
-      // Clipboard HTML is deliberately not imported. Pasted text is always plain.
     },
   },
 });

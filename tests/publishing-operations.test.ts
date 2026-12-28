@@ -198,15 +198,13 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
     assert.equal(await reconcileVideoReferences(client), false);
     assert.equal(remoteRefs.size, 0);
 
-    // The remote publish succeeds, but its response and first compensation fail.
-    // A durable desired=false row records the exact reference for another try.
     failPublish = true; failUnpublish = true;
     await assert.rejects(publish(1));
     assert.equal(remoteRefs.size, 1);
     assert.equal((await db.query("select * from public.anya_work_published_posts")).rows.length, 0);
     assert.deepEqual((await db.query("select desired, synced from public.anya_work_video_refs where not synced")).rows,
       [{ desired: false, synced: false }]);
-    assert.equal(await reconcileVideoReferences(client), true); // durable backoff also applies to editor visits
+    assert.equal(await reconcileVideoReferences(client), true);
     await db.exec("update public.anya_work_video_refs set retirement_next_attempt_at = now() - interval '1 second'");
     assert.equal(await reconcileVideoReferences(client), false);
     assert.equal(remoteRefs.size, 0);
@@ -264,8 +262,6 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
     assert.equal(remoteRefs.size, 1);
     assert.equal(remoteRefs.has(firstReference), false);
 
-    // A lost database commit response must never compensate the committed
-    // generation itself, even though the caller receives an error.
     await savePost(client, post, { revision: 4, title: "Third", categoryId, blocks });
     loseCommitResponse = true;
     failUnpublish = true;
@@ -277,8 +273,6 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
     assert.equal((await db.query<{ title: string }>("select title from public.anya_work_published_posts")).rows[0]!.title, "Third");
     const committedReference = [...remoteRefs][0]!;
 
-    // A worker returning after its lease expires cannot overwrite the current
-    // snapshot or remove the current generation's reference.
     await savePost(client, post, { revision: 6, title: "Must remain private", categoryId, blocks });
     expireDuringPublish = true;
     await assert.rejects(publish(7),
@@ -286,7 +280,6 @@ test("publication server converges ambiguous video writes, failed cleanup, stale
     assert.equal((await db.query<{ title: string }>("select title from public.anya_work_published_posts")).rows[0]!.title, "Third");
     assert.deepEqual([...remoteRefs], [committedReference]);
 
-    // An early private preview must not admit publication or replace a live snapshot.
     previewOnly = true;
     const writesBefore = publishRequests;
     await assert.rejects(publish(7),

@@ -250,7 +250,6 @@ function initialize(root: HTMLElement) {
     const problem = draftProblem(value);
     const publishReason = publicationBlockReason(value, problem);
     const autosave = changed && !blocked && value.title && value.categoryId && !problem ? serialized : "";
-    // Progress polls, selection and signed URL renewals must not postpone saves.
     if (scheduledValue !== autosave) {
       clearTimeout(pendingSave); scheduledValue = autosave;
       if (autosave) pendingSave = setTimeout(() => void saveDraft(true), 2500);
@@ -348,7 +347,6 @@ function initialize(root: HTMLElement) {
   }
   function updateVideo(state: VideoUpdate) {
     if (!ready || !attachedVideoIds.has(state.id)) return;
-    // Signed playback and background processing must not generate undo steps.
     if (state.playbackUrl) playback.set(state.id, { playbackUrl: state.playbackUrl, posterUrl: state.posterUrl });
     if (state.status === "failed" || (state.status === "processing" && !state.previewReady)) playback.delete(state.id);
     for (const update of previewVideoUpdates) update(state);
@@ -378,7 +376,6 @@ function initialize(root: HTMLElement) {
         block = { ...block, props: { ...block.props, caption: anchor.props.caption } } as PartialBodyBlock;
       }
     }
-    // A slash-only paragraph becomes the media block; never leave its empty query block behind.
     const replace = point.replaceEmpty && (anchor.type === "paragraph" || anchor.type === "heading")
       && !anchor.content.length && !anchor.children.length;
     const inserted = replace || point.replaceAsset
@@ -536,12 +533,11 @@ function initialize(root: HTMLElement) {
         if (result.revision !== revision + 1) throw new Error("Unexpected revision.");
       } catch (error) {
         if (error instanceof PublishingError && error.status < 500) throw error;
-        // A lost response can hide a committed write, even if the author undid
-        // the edit in the meantime. Only adopt the exact submitted revision.
         saveIssue = "Save unconfirmed";
         const latest = await requestPublishing<WorkPost>(path).catch(() => null);
-        if (latest?.id !== post.id || latest.revision !== revision + 1 || latest.status !== post.status ||
-            !Array.isArray(latest.blocks) || JSON.stringify(payload({ source: latest })) !== serialized) {
+        const submittedRevisionSaved = latest?.id === post.id && latest.revision === revision + 1 &&
+          latest.status === post.status && Array.isArray(latest.blocks) && JSON.stringify(payload({ source: latest })) === serialized;
+        if (!submittedRevisionSaved) {
           throw new Error("Save not confirmed. Keep this tab open and check the latest draft before retrying.");
         }
       }
@@ -554,7 +550,6 @@ function initialize(root: HTMLElement) {
       return post.revision;
     } catch (error) {
       if (error instanceof PublishingError && error.status === 409) saveIssue = "Save conflict";
-      // Suppress a retry loop for an unchanged snapshot after network/validation errors.
       scheduledValue = serialized;
       showStatus(message(error));
       return null;
@@ -568,7 +563,6 @@ function initialize(root: HTMLElement) {
     try {
       const draft = await requestPublishing<WorkPost>(`${path}/restore`, "POST", { revision: post.revision, sourceRevision });
       if (draft.id !== post.id || draft.revision !== post.revision + 1) throw new Error("Restore not confirmed. Reload to check the latest version.");
-      // A fresh editor session resets the undo stack and requests new private URLs.
       busy = false; location.reload();
     } catch (error) { busy = false; refresh(); throw error; }
   }, () => payload(), categoryId => categories.find(item => item.id === categoryId)?.name || categoryId || "No category");
@@ -654,7 +648,6 @@ function initialize(root: HTMLElement) {
         revision: target.revision, slug: target.slug, confirm: "delete-permanently",
       });
       if (result?.deletedId !== target.id) throw new Error();
-      // Never leave a writable/autosaving editor or a Back entry for a deleted post.
       deleted = true; ready = false; busy = false;
       clearTimeout(pendingSave); videos.destroy();
       window.location.replace("/admin/posts");
@@ -712,7 +705,6 @@ function initialize(root: HTMLElement) {
   get("post-body").addEventListener("drop", (event) => {
     if (event.dataTransfer?.files.length) { event.preventDefault(); event.stopPropagation(); showStatus("Use Add image or Add video to upload a file."); }
   }, true);
-  // Tab moves to the next actual control instead of silently indenting an ordered body.
   get("post-body").addEventListener("keydown", (event) => { if (event.key === "Tab") event.stopPropagation(); }, true);
   get("block-link").addEventListener("click", () => {
     const selection = editor.prosemirrorState.selection;
@@ -877,7 +869,6 @@ function initialize(root: HTMLElement) {
       }
       mediaStatus(""); hideLibrary(); browse.disabled = true;
       try {
-        // The manager attaches a durable video block before transferring the original bytes.
         await videos.upload(file, resumeId, {
           contentType, onAttach: (videoId) => insertMedia({ type: "video", props: { videoId } }, point),
         });
@@ -931,7 +922,6 @@ function initialize(root: HTMLElement) {
     previewVideoUpdates.add((state) => {
       if (state.id !== videoId) return;
       showAvailability(state.status === "processing" && state.previewReady === true);
-      // Background processing checks never rebuild or reset an already playing preview.
       if (!hasSource && state.playbackUrl) setSource(state.playbackUrl, state.posterUrl);
     });
     previewCleanups.push(() => { disposed = true; video.removeEventListener("playback-unavailable", unavailable); player.dispose(); });

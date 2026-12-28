@@ -115,8 +115,6 @@ export async function readUpload(request: Request): Promise<File> {
 export function validatePdf(bytes: Uint8Array): void {
   const header = Buffer.from(bytes.slice(0, 16)).toString("latin1");
   const tail = Buffer.from(bytes.slice(-2048)).toString("latin1");
-  // Structural checks, not a claim to disinfect arbitrary PDFs. Never render this
-  // user file inline: the response is attachment-only, nosniff, and sandboxed.
   if (!bytes.length || bytes.length > MAX_FILE_BYTES || !/^%PDF-(1\.[0-7]|2\.0)[\r\n]/.test(header) ||
       !/%%EOF[\s\0]*$/.test(tail) || /\/(?:JavaScript|JS|Launch|EmbeddedFile|RichMedia|OpenAction|AA)\b/.test(Buffer.from(bytes).toString("latin1"))) {
     throw new HttpError(400, "Choose a valid PDF resume without embedded scripts or attachments, no larger than 4 MB.");
@@ -149,7 +147,6 @@ export async function uploadAsset(client: SupabaseClient, userId: string, file: 
     id, kind, storage_key: key, sha256: hash, size: bytes.length, content_type: contentType, created_by: userId,
     ...(dimensions && { width: dimensions.width, height: dimensions.height }),
   });
-  // Orphaned verified objects are retained, never broadly deleted on failure.
   databaseError(error);
   return { id, url: `/api/admin/publishing/images/${id}` };
 }

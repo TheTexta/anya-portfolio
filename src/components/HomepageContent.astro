@@ -56,7 +56,6 @@ const { document, index, studies, hasResume, privatePreview } = Astro.props;
     .introduction { min-height: 54.25rem; }
   }
 
-  /* The mobile print and biography scroll together. */
   :global(body[data-opening]) .intro-track { padding-top: calc(1rem + var(--extra)); }
   :global(body[data-opening]) .print {
     inset: calc(-1 * var(--frame-top)) -1rem 0;
@@ -65,7 +64,6 @@ const { document, index, studies, hasResume, privatePreview } = Astro.props;
   }
   :global(body[data-opening]) .print :global(.artwork) { inset: 0 1rem; }
   @media (width >= 40rem) {
-    /* Only the print sticks. Biography links keep their native scroll positions. */
     :global(body[data-opening]) .intro-track { padding-top: 0; }
     :global(body[data-opening]) .introduction {
       display: grid;
@@ -94,8 +92,6 @@ const { document, index, studies, hasResume, privatePreview } = Astro.props;
   @media (prefers-reduced-motion: no-preference) {
     html:has(body[data-variant="e"]:target, body[data-variant="e"] :is(#contact, #all-projects):target) { scroll-behavior: smooth; }
   }
-  /* One edge, painted in header space. Neither glyphs nor icon switch
-     layers when the edge passes them or the scroll direction changes. */
   body[data-variant="e"][data-opening] header {
     --paper: max(var(--edge), var(--project-edge, 0px));
     background: linear-gradient(white var(--paper), transparent var(--paper));
@@ -111,12 +107,10 @@ const { document, index, studies, hasResume, privatePreview } = Astro.props;
     -webkit-text-fill-color: transparent;
   }
   body[data-variant="e"][data-opening] header summary::after {
-    /* Keep the paper boundary horizontal as the chevron turns. */
     --ink-angle: calc(180deg - var(--turn));
     --cut: calc(50% + var(--paper) - var(--centre) - var(--header-height) + var(--action-height, var(--header-height)));
   }
   body[data-variant="e"][data-opening] header .nav-underline {
-    /* Sample the same part of the negative as the label above the line. */
     --ink-top: var(--line-top);
     --ink-x: calc((var(--start, 0px) + var(--end, 0px)) / 2 - 6rem);
     --ink-y: calc(50% + var(--header-height) / 2 - var(--line-top) - var(--nav-stroke) / 2);

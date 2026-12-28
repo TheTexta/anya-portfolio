@@ -233,7 +233,6 @@ export async function publishHomepage(client: SupabaseClient, expected: Expected
       p_revision: expected.revision, p_published_revision: expected.publishedRevision, p_catalogue_revision: catalogueRevision,
     }));
   } finally {
-    // The write may have succeeded even if its response was lost.
     invalidatePublicPortfolioCopy();
   }
 }

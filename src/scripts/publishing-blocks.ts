@@ -75,7 +75,6 @@ export function fromBodyBlocks(blocks: readonly BodyBlock[]): WorkBlock[] {
           language: String(props.language ?? "en"), vtt: String(props.vtt) } } : {}),
         ...(props.transcript ? { transcript: String(props.transcript) } : {}) });
     }
-    // Keyboard/paste-created nesting is flattened in reading order; the site stores an ordered body.
     if (block.children?.length) result.push(...fromBodyBlocks(block.children));
   }
   return result;

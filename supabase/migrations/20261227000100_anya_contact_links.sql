@@ -1,5 +1,3 @@
--- Both publishers lock the homepage row. The first PDF cannot race a
--- homepage edit that removes its link after the editor's preflight.
 create function private.anya_require_contact_links()
 returns trigger language plpgsql set search_path = ''
 as $$
@@ -19,11 +17,9 @@ begin
     needs_resume := exists (select 1 from public.anya_work_resume);
   end if;
 
-  -- The supplied paragraph has its own complete version with the PDF.
   if message is null or btrim(message, whitespace) = 'I’m looking for a job or internship in media and film. Feel free to reach out by email or connect with me on LinkedIn.' then
     return new;
   end if;
-  -- Explicit separators match cms/contact.ts even with the C locale.
   message := translate(normalize(message, NFC), 'ABCDEFGHIJKLMNOPQRSTUVWXYZÉ', 'abcdefghijklmnopqrstuvwxyzé');
   words := string_to_array(translate(message, separators, repeat(' ', length(separators))), ' ');
   if not (words @> array['email', 'linkedin']) then
@@ -37,7 +33,6 @@ end;
 $$;
 revoke all on function private.anya_require_contact_links() from public, anon, authenticated;
 
--- Run after anya_check_contact has restored omitted fields from older clients.
 create trigger anya_require_contact_links before update of document on public.anya_portfolio_content
 for each row execute function private.anya_require_contact_links();
 create trigger anya_require_contact_links before insert or update of asset_id on public.anya_work_resume

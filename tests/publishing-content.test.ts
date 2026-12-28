@@ -207,7 +207,6 @@ test("video reservation retries forward identity and register the same ID withou
     };
     const input = { filename: "original.mov", size: 40 * 1024 ** 3, contentType: "video/quicktime",
       fingerprint: "original-fingerprint", idempotencyKey: "original-fingerprint" };
-    // The UI persists its key in JSON rather than setting a request header.
     await createVideo(client, "editor", input);
     await createVideo(client, "editor", input, "original-fingerprint");
     await assert.rejects(createVideo(client, "editor", input, "different-key"), /do not match/);

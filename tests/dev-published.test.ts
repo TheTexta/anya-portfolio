@@ -46,7 +46,6 @@ test("local published Works are opt-in, anonymous, published-only and gated out 
   const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
   Object.assign(process.env, values);
   try {
-    // Exercise Astro/Vite's literal compile-time gate, not a NODE_ENV substitute.
     for (const development of [true, false]) {
       const server = await dev({
         root: fileURLToPath(new URL("../", import.meta.url)), configFile: false, output: "server", logLevel: "silent",

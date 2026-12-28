@@ -28,7 +28,7 @@ test("browser measurements require both development loopback and explicit opt-in
   for (const hostname of ["anya.example.test", "localhost.evil.test", "192.168.1.2", "127.0.0.2"]) {
     assert.equal(localVideoDiagnosticsEnabled(true, { hostname, search: "?videoDiagnostics=1" }), false);
   }
-  assert.equal(localVideoDiagnostics(), undefined); // no browser / Vite development gate
+  assert.equal(localVideoDiagnostics(), undefined);
   const privateFields = { videoId: "private-id", playbackUrl: "https://private.example.test/?signature=secret", filename: "private.mov", error: "raw upstream failure" };
   const upload = videoMeasurementSummary({
     ...privateFields, durationMs: 1250, outcome: "completed", resumedParts: 1, retries: 2, completion: "confirmed",

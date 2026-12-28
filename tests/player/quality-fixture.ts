@@ -1,4 +1,3 @@
-// Browser-only deterministic adapter fixture. No real media or private service.
 export const fixture = {
   native: false,
   players: [] as QualityHls[],

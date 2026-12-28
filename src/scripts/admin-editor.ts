@@ -394,8 +394,6 @@ function initialize(initialState: HomepageState) {
     if (busy || recoveryRequired) throw new Error("Check the latest saved version before updating the résumé.");
     startBusy();
     try {
-      // The résumé request carries the reviewed Contact only. Pending homepage
-      // edits must not be part of this publication operation.
       if (saving) await saving;
       if (recoveryRequired) throw new Error(recoveryRequired);
       if (state.hasResume !== (change.kind !== "first")) {
@@ -447,7 +445,6 @@ function initialize(initialState: HomepageState) {
 function same(first: unknown, second: unknown) { return JSON.stringify(first) === JSON.stringify(second); }
 
 function previewDocument(draft: PortfolioDocument): PortfolioDocument {
-  // A link still being entered appears as plain text in the private preview.
   const links = draft.links.flatMap(link => {
     try { return [{ ...link, href: safeLink(link.href) }]; }
     catch { return []; }

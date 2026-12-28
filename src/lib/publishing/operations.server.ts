@@ -86,8 +86,6 @@ export async function reconcileVideoRetirements(client: SupabaseClient, signal?:
     let synced = false;
     try {
       const released = await videoRequest(`/videos/${encodeURIComponent(ref.video_id)}/unpublish`, "POST", { reference: ref.reference }, undefined, signal);
-      // Other generations/sites may still use this film. Match this release,
-      // not its global playback status or remaining reference count.
       synced = released.id === ref.video_id && released.reference === ref.reference;
     } catch {
       // No upstream text/IDs/URLs are logged or stored. Ambiguous responses,
@@ -126,6 +124,15 @@ async function touch(client: SupabaseClient, operation: string, review: ReviewAr
   }
 }
 
+async function reconcileUnconfirmedPublication(client: SupabaseClient, operationId: string) {
+  try {
+    await rpc(client, "anya_work_abort_publication", { p_id: operationId });
+    return await reconcileVideoReferences(client);
+  } catch {
+    return true;
+  }
+}
+
 export async function publishPost(client: SupabaseClient, id: string, input: Record<string, unknown>, action: "publish" | "unpublish") {
   const review = action === "publish" ? parseReviewRevisions(input.review) : undefined;
   const reviewArgs = review && { p_published_revision: review.publishedRevision, p_catalogue_revision: review.catalogueRevision };
@@ -147,8 +154,6 @@ export async function publishPost(client: SupabaseClient, id: string, input: Rec
         await touch(client, operation.id, reviewArgs);
         const reference = `anya-work:${operation.post_id}:${operation.id}`;
         const grant = await videoRequest(`/videos/${encodeURIComponent(block.videoId)}/publish`, "POST", { reference });
-        // A different post or the outgoing revision can already make this film
-        // public. Its global status alone cannot acknowledge the new reference.
         if (grant.id !== block.videoId || grant.reference !== reference) {
           throw new HttpError(502, "The film reference could not be confirmed. This change was not published.");
         }
@@ -172,21 +177,12 @@ export async function publishPost(client: SupabaseClient, id: string, input: Rec
     const saved = reviewArgs
       ? await publicationRpc<PostRow>(client, "anya_work_finish_reviewed_publication", { ...args, ...reviewArgs })
       : await rpc<PostRow>(client, "anya_work_finish_publication", args);
-    // Snapshot is committed before old references are released. Cleanup failure
-    // leaves a durable queue, not a partially replaced public post.
     let mediaCleanupPending = true;
     try { mediaCleanupPending = await reconcileVideoReferences(client); } catch { /* durable scheduler/editor retry */ }
     return { ...adminPost(saved), mediaCleanupPending };
   } catch (error) {
-    // Commit may have succeeded despite a lost response. Aborting only affects
-    // 'preparing' operations, never the operation backing a committed snapshot.
-    let cleanupUnconfirmed = true;
-    try {
-      await rpc(client, "anya_work_abort_publication", { p_id: operation.id });
-      // A lost commit response may leave the outgoing generation awaiting retirement.
-      cleanupUnconfirmed = await reconcileVideoReferences(client);
-    } catch { /* durable operation/lease lets a later request finish cleanup */ }
-    if (cleanupUnconfirmed) {
+    const cleanupPending = await reconcileUnconfirmedPublication(client, operation.id);
+    if (cleanupPending) {
       const failure = error instanceof HttpError ? error : new HttpError(503, "The publication could not be confirmed.");
       throw new PendingFilmCleanup(failure);
     }

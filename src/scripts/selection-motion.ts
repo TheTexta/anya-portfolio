@@ -1,7 +1,6 @@
 import { frame, springValue } from "motion";
 import { motionDuration } from "./motion-duration";
 
-// Retarget both edges without resetting their velocity during a reversal.
 export function selectionMotion(track: HTMLElement, marker: HTMLElement, name: HTMLElement) {
   const spring = { stiffness: 490, damping: 39, restDelta: 0.1, restSpeed: 1 };
   const left = springValue<number>(0, spring);

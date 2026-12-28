@@ -47,7 +47,6 @@ if (contactHref.startsWith("#")) {
 </nav>
 
 <style>
-  /* The rule and the reveal share one edge, even when a hover reverses. */
   [data-fold-panel] {
     --panel-rule: #e3e1e5;
     clip-path: inset(0 0 var(--fold-inset, 0px));
@@ -74,7 +73,6 @@ if (contactHref.startsWith("#")) {
     --arm: .4375rem;
     --stroke: .1rem;
     --turn: calc(45deg - 180deg * var(--chevron-flip));
-    /* Centre the visible corner, rather than the square it is cut from. */
     --centre: calc(var(--baseline) - .5cap + (var(--chevron-flip) - .5) * var(--arm) / 2);
     content: "";
     position: absolute;
@@ -115,8 +113,6 @@ if (contactHref.startsWith("#")) {
     padding: calc(var(--header-height) + env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     clip-path: inset(0 0 max(0px, 100% - var(--project-edge)) 0);
   }
-  /* The header anchors both the full-width panel and this diagonal hover path.
-     The positioned links and trigger remain above it. */
   #work-index details[open]::before {
     content: "";
     position: absolute;
@@ -173,19 +169,16 @@ if (contactHref.startsWith("#")) {
       transition.playbackRate *= -1;
       return;
     }
-    // Keep native details open until the exit finishes. Without JS it remains
-    // a working disclosure whose CSS poses match these two endpoints.
     menu.open = true;
     for (const element of background) element.inert = true;
     menu.setAttribute("data-transitioning", "");
-    // Move the sheet, close icon and inverse header ink along a single edge.
     const edge = ["0px", "100dvh"];
     const animation = header.animate({ "--project-edge": open ? edge : edge.reverse() },
       { duration: motionDuration(header, "slow"), easing: "cubic-bezier(.45,0,.55,1)", fill: "both" });
     transition = animation;
     void animation.finished.then(() => {
       if (transition === animation) settle();
-    }, () => { /* A breakpoint, jump or motion preference settled the sheet. */ });
+    }, () => {});
   }
 
   toggle.addEventListener("click", (event) => {
@@ -196,12 +189,10 @@ if (contactHref.startsWith("#")) {
   sheet.addEventListener("focusin", event => {
     if (expanded && transition && event.target instanceof Element && event.target.matches(":focus-visible")) settle();
   });
-  // Release the scroll lock and inert content before native fragment navigation.
   const contactLink = sheet.querySelector<HTMLAnchorElement>("[data-contact-href]")!;
   contactLink.href = contactLink.dataset.contactHref!;
   contactLink.addEventListener("click", () => show(false, true));
   document.addEventListener("keydown", (event) => {
-    // The film player handles its settings and fullscreen before this listener.
     if (event.key !== "Escape" || event.defaultPrevented || event.repeat || document.fullscreenElement ||
         event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const disclosure = event.target instanceof Element && event.target.closest<HTMLDetailsElement>("details[open]");
@@ -268,8 +259,6 @@ if (contactHref.startsWith("#")) {
     if (!(link instanceof HTMLAnchorElement)) return;
     if (useSheet) show(true, true);
     else if (menuLink) railDisclosure.restore();
-    // Reopened panels have their own scroll position. Reveal the selection
-    // there, while the permanent directory retains the page's saved offset.
     link.focus({ preventScroll: !menuLink });
   }
   window.addEventListener("pageshow", event => {

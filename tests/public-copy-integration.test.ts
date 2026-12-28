@@ -95,7 +95,6 @@ test("anonymous outage fallback is public-only; editor, withdrawn works and rés
     await loadPublicPortfolio();
     process.env.SUPABASE_ANON_KEY = "changed-key";
     state = "outage";
-    // A different public-client configuration must not inherit another snapshot.
     globalThis.fetch = async () => Response.json({ message: "Unavailable" }, { status: 502 });
     await assert.rejects(loadPublicPortfolio(), PortfolioOutage);
     process.env.CMS_ENABLED = "false";

@@ -42,7 +42,6 @@ end;
 $$;
 revoke all on function private.anya_work_set_image_dimensions() from public, anon, authenticated, service_role;
 
--- The existing placement guard locks assets before dimensions are copied.
 create trigger anya_set_image_dimensions before insert or update of blocks on public.anya_work_posts
   for each row execute function private.anya_work_set_image_dimensions();
 
@@ -82,7 +81,6 @@ begin
   end if;
   select operation_id into old_operation from public.anya_work_published_posts where post_id = p.id;
   if o.action = 'publish' then
-    -- Dimensions describe registered assets. Older publishers need not echo them.
     if not public.anya_work_blocks_valid(p_blocks)
       or (select coalesce(jsonb_agg(b - 'url' - 'playbackUrl' - 'posterUrl' - 'dimensions' order by position), '[]'::jsonb)
           from jsonb_array_elements(p_blocks) with ordinality blocks(b, position))

@@ -5,7 +5,6 @@ import { contactParts } from "../lib/cms/contact";
 
 interface Props { contact?: ContactContent; hasResume: boolean; resumeUnavailable?: boolean; privatePreview?: boolean }
 const { contact, hasResume, resumeUnavailable, privatePreview } = Astro.props;
-// A biography-only outage snapshot has no live contact destinations.
 const parts = contact ? contactParts(contact, hasResume) : [{ text: "Contact details are temporarily unavailable.", href: undefined }];
 ---
 
@@ -40,7 +39,6 @@ const parts = contact ? contactParts(contact, hasResume) : [{ text: "Contact det
   const paragraph = contact.querySelector("p")!;
   const hasDestinations = Boolean(paragraph.querySelector("a"));
   const motion = matchMedia("(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)");
-  // A decorative text-only layer keeps links, selection and focus on the original.
   const ink = paragraph.cloneNode(false) as HTMLParagraphElement;
   ink.classList.add("ink");
   const letters: HTMLSpanElement[] = [];

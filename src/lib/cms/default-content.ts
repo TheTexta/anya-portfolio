@@ -1,6 +1,5 @@
 import type { PortfolioDocument } from "./content";
 
-// The current source paragraph is also the explicit, CMS-disabled fallback.
 export const defaultDocument: PortfolioDocument = {
   version: 1,
   segments: [

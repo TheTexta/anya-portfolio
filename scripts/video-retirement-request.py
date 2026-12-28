@@ -49,7 +49,6 @@ def main():
     except Exception:
         print(FAILURE, file=sys.stderr)
         return 1
-    # Re-serialize the validated aggregate, never print an arbitrary response.
     print(json.dumps(result, separators=(",", ":")))
     return 0
 

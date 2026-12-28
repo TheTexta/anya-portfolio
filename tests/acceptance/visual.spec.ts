@@ -25,7 +25,6 @@ async function capture(page: Page, info: TestInfo, name: string, fullPage = fals
     await access(baseline).catch(() => {
       throw new Error(`Missing approved visual reference ${baseline}. Run with ANYA_VISUAL_MODE=candidate to collect a candidate for review.`);
     });
-    // Match candidate mode's compositor warm-up before the exact comparison.
     await page.screenshot(options);
     await expect(page).toHaveScreenshot(fileName, { ...options, threshold: 0, maxDiffPixels: 0 });
   } else {

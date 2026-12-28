@@ -41,7 +41,6 @@ export async function loadResumeDownload(): Promise<ResumeDownload> {
 
     const { assetResponse, readAsset } = await import("./storage.server");
     const file = await readAsset(client, publication.asset_id, "pdf").catch((error: unknown) => ({ error }));
-    // Withdrawal takes precedence even if removal interrupted the file read.
     const current = await publishedResume(client);
     if (!current) return { kind: "unpublished" };
     if (current.asset_id !== publication.asset_id) throw new HttpError(503, "File temporarily unavailable.");

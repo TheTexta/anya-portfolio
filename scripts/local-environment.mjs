@@ -9,7 +9,6 @@ export function supportedNodeVersion(version) {
  * @returns {Record<string, string>}
  */
 export function offlineBuildEnvironment(source) {
-  // Do not inherit credentials, NODE_OPTIONS/preloads or npm lifecycle variables.
   /** @type {Record<string, string>} */
   const environment = {};
   for (const name of ["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "TZ", "SystemRoot"]) {

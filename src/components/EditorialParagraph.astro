@@ -27,8 +27,6 @@ const { id } = Astro.props;
     text-underline-offset: 0.08em;
     text-decoration-skip-ink: none;
   }
-  /* Unit leading makes font boxes touch vertically. Trim only the focus
-     outline, giving back its horizontal clearance without changing wrapping. */
   p :global(a:focus-visible) {
     outline-offset: -.15em;
     padding-inline: .18em;

@@ -53,8 +53,6 @@
   outline-offset: 4px;
 }
 
-/* Change the anchored end only when the line is full or empty. A reversal
-   midway through a draw then retains the visible part of the stroke. */
 .link-ink {
   --stroke: 1.5px;
   --stroke-y: calc(50% + .5em + var(--stroke) / 2);
@@ -68,8 +66,6 @@
 }
 footer .link-ink { --stroke: 1px; --stroke-y: calc(50% + .55em); }
 
-/* Each tile has a fixed centre. Close half the gap on each side of every
-   dot, then hand the line back to the native decoration after it reopens. */
 @property --dot-gap {
   syntax: "<length>";
   inherits: false;

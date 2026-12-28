@@ -13,7 +13,6 @@ function revealFocus(target: HTMLElement) {
   function revealWithin(scroller: HTMLElement | Window, top: number, bottom: number) {
     const rect = target.getBoundingClientRect();
     const first = target.getClientRects()[0] ?? rect;
-    // When a wrapped link is taller than the available space, show its beginning.
     const above = rect.top - outline - top;
     const below = rect.bottom + outline - bottom;
     const delta = rect.height + 2 * outline > bottom - top
@@ -34,6 +33,5 @@ function revealFocus(target: HTMLElement) {
 document.addEventListener("focusin", event => {
   const target = event.target;
   if (!(target instanceof HTMLElement) || target.tabIndex < 0) return;
-  // Let native scrolling and disclosure layout settle before measuring.
   requestAnimationFrame(() => revealFocus(target));
 });

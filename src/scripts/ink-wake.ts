@@ -6,7 +6,6 @@ type Stroke = {
   time: number;
 };
 
-// Sample the stroke in the same CSS pixels as the Contact letter positions.
 export class InkWake {
   private previous?: { x: number; y: number; time: number };
   private strokes: Stroke[] = [];
@@ -18,7 +17,6 @@ export class InkWake {
     const dx = x - from.x, dy = y - from.y;
     const distance = Math.hypot(dx, dy);
     if (!distance) return;
-    // Fill gaps in a fast flick without joining two unrelated gestures.
     const steps = Math.ceil(distance / 24);
     if (steps > 32 || (time - from.time > lifetime && distance > 96)) return;
     for (let i = 0; i < steps; i++) {
@@ -47,7 +45,6 @@ export class InkWake {
     const pulls = this.strokes.map(({ x, y, dx, dy, time }) => {
       const age = Math.max(0, now - time) / lifetime;
       const strength = (1 - age) ** 2;
-      // Let each parcel coast in its original direction, even on reversal.
       const drift = (1 - strength) * 42 / Math.hypot(dx, dy);
       return {
         x: x + dx * drift, y: y + dy * drift,
@@ -61,8 +58,6 @@ export class InkWake {
         const u = (x - p.x) / radius, v = (y - p.y) / radius;
         const edge = 1 - u * u - v * v;
         if (edge <= 0) continue;
-        // A pair of counter-rotating eddies: pull through the centre and
-        // return around the sides. Both velocity and slope vanish at the rim.
         const curl = 6 * (p.dx * v - p.dy * u);
         const weight = edge * edge * (violet ? .65 + 1.6 * p.age : 1);
         vx += (p.dx * edge - curl * v) * weight;

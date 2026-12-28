@@ -24,7 +24,6 @@ create trigger anya_work_review_catalogue after insert or update or delete or tr
 create trigger anya_work_review_categories after insert or update or delete or truncate
   on public.anya_work_categories for each statement execute function private.anya_work_bump_catalogue();
 
--- One MVCC snapshot supplies the review and the exact revisions it describes.
 create function public.anya_work_review_snapshot(p_slugs text[] default null) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -51,8 +50,6 @@ language sql stable security definer set search_path = '' as $$
   where page.id and settings.id;
 $$;
 
--- The catalogue settings row is already the first lock of category writes.
--- Review commits lock homepage, then settings, before locking work rows.
 create function private.anya_work_check_catalogue(p_catalogue_revision text) returns void
 language plpgsql set search_path = '' as $$
 declare current_revision text;
@@ -76,7 +73,6 @@ begin
 end;
 $$;
 
--- The CMS-only editor can get a review revision without a service client.
 create function public.anya_homepage_catalogue_revision() returns text
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -100,7 +96,6 @@ alter function public.anya_work_begin_publication(uuid, integer, text, uuid) set
 alter function public.anya_work_touch_publication(uuid) set schema private;
 alter function public.anya_work_finish_publication(uuid, jsonb) set schema private;
 
--- Legacy calls may withdraw a project, but may not prepare or commit a publication.
 create function public.anya_work_begin_publication(p_id uuid, p_revision integer, p_action text, p_operation uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin

@@ -1,4 +1,3 @@
-// Player-only loopback fixture; no live service, credentials, uploads, or database writes.
 import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -46,8 +45,6 @@ const server = createServer(async (request, response) => {
     const name = url.pathname.slice("/media/".length);
     if (!/^(film\.mp4|master\.m3u8|(?:144|270)p(?:\d+\.m4s|\.m3u8|-init\.mp4))$/.test(name)) { response.writeHead(404); response.end(); return; }
     let bytes = readFileSync(join(media, name));
-    // Like the preview service, a renewed master supplies its own child URLs.
-    // The token deliberately differs from the master's query string.
     if (name === "master.m3u8" && url.searchParams.has("fresh")) {
       const fresh = encodeURIComponent(url.searchParams.get("fresh")!);
       const playlist = bytes.toString().replace(/^(\d+p)\.m3u8$/gm, (_, label) =>

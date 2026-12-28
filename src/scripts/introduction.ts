@@ -6,8 +6,6 @@ export function initIntroduction() {
   const print = intro.querySelector<HTMLElement>(".print")!;
   const art = print.querySelector<HTMLElement>(".artwork")!;
   const name = art.querySelector<HTMLElement>("#portfolio-name")!;
-  // Use the wordmark's palette negative inside the sticky type. Drawing a
-  // second copy on the scrolling canvas can leave a trailing glyph for a frame.
   header.style.setProperty("--inverse", getComputedStyle(name).backgroundImage);
   const bio = intro.querySelector<HTMLElement>(".biography")!;
   const enabled = matchMedia("(prefers-reduced-motion: no-preference) and (forced-colors: none)");
@@ -68,13 +66,11 @@ export function initIntroduction() {
     const {height, left} = intro.getBoundingClientRect();
     gutter = left;
     headerHeight = header.offsetHeight;
-    // Hiding a phone's address bar mid-scroll must not recenter the text.
     const viewport = parseFloat(getComputedStyle(print).minHeight) || window.innerHeight;
     const textTop = Math.max(headerHeight + 32, (viewport + headerHeight - bio.offsetHeight) / 2);
     let top = headerHeight;
     distance = viewport * 0.55;
     if (wordmark.matches) {
-      // Centre the glint as the last line clears the sticky bar.
       sweepDistance = viewport * 0.52;
       sweepStart = textTop + bio.offsetHeight - headerHeight - sweepDistance / 2;
       bottom = sweepStart + sweepDistance + viewport * 0.04;
@@ -90,7 +86,6 @@ export function initIntroduction() {
       bottom = top + height;
       inkShift = 0;
     }
-    // Clear the navigation before the first line of even a long biography reaches it.
     paperEnd = Math.min(distance * 0.88, textTop - headerHeight - 8);
     bio.style.top = `${textTop - top - bio.offsetTop}px`;
     paint();
@@ -108,7 +103,6 @@ export function initIntroduction() {
     const before = scrollY > 0 ? anchor() : undefined;
     measure();
     if (before !== undefined && wasOpening !== body.hasAttribute("data-opening")) {
-      // The sticky artwork changes height. Keep the text after it in place.
       window.scrollBy({ top: anchor() - before, behavior: "instant" });
       paint();
     }

@@ -13,7 +13,6 @@ const { record } = Astro.props;
 const publishing = publishingEnabled();
 const index = publishing ? await loadWorkIndex().catch(() => null) : null;
 const choices = index?.categories.flatMap(group => group.posts.map(({ slug }) => ({ slug, label: "" }))) ?? [];
-// Load only the public preview data; draft assets and editor delivery URLs aren’t needed here.
 const previews = await Promise.all(
   Array.from({ length: Math.ceil(choices.length / 30) }, (_, i) =>
     loadCaseStudies(choices.slice(i * 30, (i + 1) * 30), index)),

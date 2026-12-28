@@ -85,7 +85,6 @@ test("MEDIA-019/022/023: portrait fits, captions follow the picture, decorative 
     });
     const gap = width >= 640 ? 32 : 24;
     expect(gaps.slice(0,6)).toEqual([gap, gap, 24, width >= 640 ? 48 : 32, 16, width >= 1024 ? 48 : 32]);
-    // Compare the rendered pixels to a solid, square-cornered portrait with white gutters.
     const {data, info} = await sharp(await figure.screenshot()).removeAlpha().raw().toBuffer({resolveWithObject:true});
     const left = (info.width - 340) / 2;
     for (const y of [0, 340, 679]) {

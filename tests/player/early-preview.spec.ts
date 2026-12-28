@@ -115,7 +115,7 @@ test("early variant previews preserve playback across polling and full readiness
   fixture.state.status = "ready";
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled({ timeout: 8_000 });
   await expect.poll(fixture.previews).toBe(2);
-  expect(await video.getAttribute("src")).toBe(source); // no automatic variant -> master replacement
+  expect(await video.getAttribute("src")).toBe(source);
   await expect(video).toHaveJSProperty("currentTime", 4);
   await expect(preview.locator("article")).not.toContainText("Other qualities are still processing");
 
@@ -132,7 +132,7 @@ test("early variant previews preserve playback across polling and full readiness
   expect(JSON.stringify(fixture.writes)).not.toMatch(/playbackUrl|posterUrl|expiresAt|fresh=|previewReady/);
   const journal = await page.evaluate(id => localStorage.getItem(`anya:publishing:videos:${id}`), id);
   expect(journal).not.toMatch(/playbackUrl|posterUrl|expiresAt|fresh=|previewReady|durationMs/);
-  expect(diagnostics).toEqual([]); // off without the explicit local flag
+  expect(diagnostics).toEqual([]);
 });
 
 test("an older processing API without a marker waits for full readiness before requesting a private preview", async ({ page }) => {

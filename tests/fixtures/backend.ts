@@ -1,4 +1,3 @@
-// Loopback-only Supabase-shaped fixture. Never imported by application code.
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { isDeepStrictEqual } from "node:util";
@@ -69,7 +68,6 @@ let longIndex = false;
 const fourth = { id: "00000000-0000-4000-8000-000000000104", name: "Field notes" };
 function catalogue() {
   const posts = landscape ? [
-    // Exercise the existing presentation crop and poster override by upload ID.
     { ...sample, blocks: [{ ...broadcast.blocks[0], videoId: "992d9444-d7ca-46c8-8469-2fe2d863c161" }, ...sample.blocks] },
     { ...secondSample, blocks: [{ ...secondSample.blocks[0], posterUrl: `${backend}/poster.png?wide` }, ...secondSample.blocks.slice(1)] },
     broadcast,
@@ -131,7 +129,6 @@ createServer(async (request, response) => {
   if (url.pathname === "/health") return send(200, {});
   if (url.pathname === "/poster.png") {
     response.setHeader("Content-Type", "image/png");
-    // A 4:3 still alongside a 16:9 broadcast, so fixed-height previews fail.
     const poster = url.searchParams.has("audience")
       ? "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEElEQVQImWNoCcmFIwacHAAqXA89si4lTwAAAABJRU5ErkJggg=="
       : "iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAFUlEQVQYlWNoCcklCTGMaggZDKEEAI4EttFiYy7YAAAAAElFTkSuQmCC";

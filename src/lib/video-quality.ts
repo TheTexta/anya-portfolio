@@ -15,7 +15,6 @@ export function videoResolutionChoices(levels: readonly VideoResolution[]): Vide
     const id = `${level.width}x${level.height}`;
     const previous = choices.get(id);
     if (!previous || (level.bitrate ?? 0) > (levels[previous.index]!.bitrate ?? 0)) {
-      // The short edge gives portrait films the same familiar quality labels.
       choices.set(id, { id, label: `${Math.min(level.width, level.height)}p`, index });
     }
   });

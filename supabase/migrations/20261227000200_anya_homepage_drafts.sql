@@ -1,8 +1,6 @@
 begin;
 set local lock_timeout = '3s';
 
--- The newest journal row is the saved draft. All writers lock the existing
--- singleton public row before reading or appending revisions.
 create table private.anya_homepage_history (
   revision integer primary key check (revision >= 0),
   document jsonb not null check (public.anya_document_is_valid(document)),
@@ -105,8 +103,6 @@ create function private.anya_homepage_keep_media() returns trigger
 language plpgsql set search_path = '' as $$
 declare reference record;
 begin
-  -- Share the removal RPC's lock namespace and order: advisory lock, then
-  -- asset row. Protect normal placements AND pasted/encoded asset links.
   for reference in
     select asset_id, bool_or(homepage_image) as homepage_image from (
       select t as asset_id, false as homepage_image from private.anya_link_targets(new.document) t
@@ -133,8 +129,6 @@ $$;
 create trigger anya_homepage_keep_media after insert on private.anya_homepage_history
 for each row execute function private.anya_homepage_keep_media();
 
--- Keep the inspection and removal RPCs on the same view, including its
--- existing project, asset and pending-removal protection.
 create or replace view private.anya_uploads as
 with linked as (
   select distinct target from (
@@ -198,8 +192,6 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   ) page;
 $$;
 
--- Canonical private snapshots store the effective defaults, so restoring a
--- pre-Contact/pre-Selected-work version also restores those sections.
 create function private.anya_homepage_document(p_document jsonb)
 returns jsonb language sql immutable set search_path = '' as $$
   select '{
@@ -231,7 +223,6 @@ $$;
 
 create function private.anya_homepage_membership_lock(p_user uuid) returns void
 language sql set search_path = '' as $$
-  -- Serialize with the shared CMS grant/revoke transaction, including first grants.
   select pg_catalog.pg_advisory_xact_lock_shared(
     pg_catalog.hashtextextended('cms-membership:anya:' || p_user::text, 0)
   );
@@ -390,7 +381,6 @@ begin
   if jsonb_typeof(p_document) is distinct from 'object' then
     raise exception 'Invalid paragraph' using errcode = '22023';
   end if;
-  -- Missing settings on older documents do not authorize retiring them.
   p_document := (draft.document - 'version' - 'segments' - 'links') || p_document;
   perform private.anya_homepage_check_draft(p_document);
   if p_document is distinct from draft.document then
@@ -460,10 +450,9 @@ create function public.anya_homepage_resume(
 declare live public.anya_portfolio_content;
 declare draft private.anya_homepage_history;
 declare previous_asset uuid;
-declare coordinated boolean;
+declare withdrawing boolean := p_asset is null;
+declare replacing boolean;
 begin
-  -- Only the editor's server can attest verified bytes, and only for a
-  -- registered asset uploaded by the same authorised editor.
   perform private.anya_homepage_membership_lock(p_user);
   perform 1 from private.cms_memberships where project = 'anya' and user_id = p_user and state = 'active';
   if not found then
@@ -478,30 +467,28 @@ begin
     raise exception 'Homepage revision conflict' using errcode = '40001';
   end if;
   select asset_id into previous_asset from public.anya_work_resume where id;
-  coordinated := previous_asset is null or p_asset is null;
-  if previous_asset is null and p_asset is null then
+  if previous_asset is null and withdrawing then
     raise exception 'Résumé is no longer published' using errcode = '40001';
   end if;
-  if coordinated then perform private.anya_homepage_check_contact(p_contact); end if;
+  replacing := previous_asset is not null and not withdrawing;
+  if not replacing then perform private.anya_homepage_check_contact(p_contact); end if;
 
-  if p_asset is not null then
+  if withdrawing then
+    delete from public.anya_work_resume where id;
+  else
     perform pg_advisory_xact_lock_shared(hashtextextended('anya:upload:' || p_asset::text, 0));
     perform 1 from public.anya_work_assets
       where id = p_asset and kind = 'pdf' and created_by = p_user for key share;
     if not found then raise exception 'Invalid résumé asset' using errcode = '22023'; end if;
   end if;
-  if p_asset is null then delete from public.anya_work_resume where id; end if;
-  if coordinated then
-    -- The existing trigger checks the new public Contact. Delete first on
-    -- withdrawal; insert last for first publish. Either change can roll back.
-    live := private.anya_homepage_write_live(jsonb_set(live.document, '{contact}', p_contact), p_user);
-    draft.document := jsonb_set(draft.document, '{contact}', p_contact);
-  else
-    -- Replacements leave both documents alone, but invalidate stale reviews.
+  if replacing then
     update public.anya_portfolio_content set revision = revision + 1, updated_at = clock_timestamp(),
       updated_by = p_user where id returning * into strict live;
+  else
+    live := private.anya_homepage_write_live(jsonb_set(live.document, '{contact}', p_contact), p_user);
+    draft.document := jsonb_set(draft.document, '{contact}', p_contact);
   end if;
-  if p_asset is not null then
+  if not withdrawing then
     insert into public.anya_work_resume(id, asset_id) values (true, p_asset)
       on conflict (id) do update set asset_id = excluded.asset_id, updated_at = clock_timestamp();
   end if;
@@ -519,7 +506,6 @@ begin
   perform private.anya_homepage_editor();
   select * into strict live from public.anya_portfolio_content where id for update;
   select * into draft from private.anya_homepage_history order by revision desc limit 1;
-  -- Older clients may repeat the current publication, never introduce unreviewed changes.
   if p_revision is distinct from live.revision or p_document is distinct from live.document
      or (draft.revision is not null and (draft.base_published_revision <> live.revision
        or draft.document is distinct from private.anya_homepage_document(live.document))) then
@@ -534,8 +520,6 @@ begin
 end;
 $$;
 
--- A rollback reader can still read both public routes. Older servers cannot
--- publish an unversioned PDF after this migration; use the reviewed operation.
 create or replace function public.anya_work_replace_resume(p_asset uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 begin

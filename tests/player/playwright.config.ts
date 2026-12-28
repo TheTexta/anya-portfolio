@@ -1,6 +1,5 @@
 import { defineConfig } from "@playwright/test";
 
-// Intentionally independent of the regular suite's ports and backend state.
 export default defineConfig({
   testDir: ".",
   testMatch: "*.spec.ts",

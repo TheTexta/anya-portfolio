@@ -135,8 +135,6 @@ const count = new Set(categories.flatMap(group => group.posts.map(post => post.s
   if (stories?.children.length === 3) {
     const posters = [...stories.querySelectorAll<HTMLImageElement>("article:not(:first-child) img")];
     if (posters.length === 2) {
-      // StudyMedia writes an inline ratio only for a film presentation crop.
-      // Otherwise use the same intrinsic dimensions as the uncropped poster.
       function ratio(image: HTMLImageElement) {
         return parseFloat(image.style.aspectRatio) || image.naturalWidth / image.naturalHeight ||
           Number(image.getAttribute("width")) / Number(image.getAttribute("height")) || 16 / 9;

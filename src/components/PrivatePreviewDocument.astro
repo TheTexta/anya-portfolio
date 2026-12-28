@@ -24,12 +24,9 @@ const { kind } = Astro.props;
 <script>
   import "../scripts/link-input";
 
-  // The layout is interactive, but following a destination must never
-  // navigate out of the private document or attach the draft as a referrer.
   for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
     const href = link.getAttribute("href");
     if (href?.startsWith("#")) continue;
-    // Keep the mobile Contact selector intact until its public script mounts.
     if (link.closest(".sheet") && href === "/#contact") link.setAttribute("href", "#contact");
     else {
       link.removeAttribute("href");

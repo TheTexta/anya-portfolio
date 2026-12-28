@@ -43,7 +43,6 @@ export async function requireEditor(cookies: AstroCookies, request: Request) {
 export async function loadPortfolio(): Promise<PortfolioRecord> {
   if (!cmsEnabled()) return { document: structuredClone({ ...defaultDocument, contact: defaultContact }), revision: 0, updated_at: null };
   const { url, key } = backendConfig();
-  // No session cookies here: the public response is identical for every visitor.
   let transportFailed = false;
   const client = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -53,8 +52,6 @@ export async function loadPortfolio(): Promise<PortfolioRecord> {
         try {
           const response = await fetch(input, init);
           if (!response.ok || !response.body) return response;
-          // Include a dropped body in transport failures. JSON parsing stays
-          // with the SDK, so malformed or denied content cannot use old copy.
           return new Response(await response.arrayBuffer(), response);
         }
         catch (error) { transportFailed = true; throw error; }
@@ -63,7 +60,6 @@ export async function loadPortfolio(): Promise<PortfolioRecord> {
   });
   const { data, error, status } = await client.from("anya_portfolio_content")
     .select("document, revision, updated_at").eq("id", true).single();
-  // The SDK also reports invalid response JSON as status 0; that is not an outage.
   if (error && ((status === 0 && transportFailed) || status >= 500)) throw new PortfolioOutage();
   if (error || !data) throw new HttpError(503, "The portfolio is temporarily unavailable.");
   const document = parseDocument(data.document);
@@ -73,7 +69,6 @@ export async function loadPortfolio(): Promise<PortfolioRecord> {
 
 const publicCopy = createPublicCopyLoader(loadPortfolio);
 
-// Admin reads continue to use loadPortfolio directly: never serve stale edits.
 export async function loadPublicPortfolio(): Promise<PortfolioRecord> {
   if (!cmsEnabled()) {
     publicCopy.invalidate();

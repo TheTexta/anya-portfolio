@@ -164,7 +164,6 @@ for (const [playing, recoverMse] of [[false, false], [true, false], [true, true]
       state.time = 27; state.holdMetadata = true; state.rejectEarlySeek = true;
       if (playing) await video.play();
       select("640x360");
-      // Simulate a host renewal snapshot taken before the old variant's metadata.
       dispose();
       video.addEventListener("loadedmetadata", () => { state.time = 0; video.pause(); }, { once: true });
       const renewed = `${url}&renewed=1`;
@@ -233,7 +232,7 @@ test("a pause during native switching is respected; stale fetch and play promise
       return new Promise((_resolve, reject) => { rejectPlay = reject; });
     };
     select("640x360");
-    await Promise.resolve(); // Drain the source load's own pause event.
+    await Promise.resolve();
     video.pause();
     const plays = state.plays;
     metadata();

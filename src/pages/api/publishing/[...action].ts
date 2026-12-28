@@ -14,7 +14,6 @@ export const GET: APIRoute = async ({ params }) => {
     if (extra) throw new HttpError(404, "File not found.");
     if (resource === "images" && id) {
       identifier(id);
-      // Public visibility comes from committed snapshots, never asset existence.
       const { data, error } = await publicClient().from("anya_work_published_posts").select("slug")
         .contains("blocks", JSON.stringify([{ type: "image", assetId: id }])).limit(1);
       databaseError(error);

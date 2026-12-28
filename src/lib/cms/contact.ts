@@ -12,7 +12,6 @@ function contactWords(message: string, hasResume: boolean) {
   const paragraph = hasResume && copy === defaultContact.message
     ? `${introduction}, connect with me on LinkedIn or have a look at my résumé.`
     : copy;
-  // Match the database's explicit separators independently of its locale.
   return paragraph
     .split(/([\s!"#$%&'()*+,./:;<=>?[\\\]^`{|}~«»‘’“”‐‑‒–—―…·，。！？、：；（）-]+)/u)
     .map(text => ({ text, word: text.normalize("NFC").toLowerCase() }));

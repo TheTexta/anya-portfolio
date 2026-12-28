@@ -6,10 +6,8 @@ test.use({launchOptions: {args: ["--use-angle=swiftshader", "--enable-unsafe-swi
 
 const fragment = await readFile(new URL("../../src/components/folded-stripes.frag", import.meta.url), "utf8");
 
-// Independently remap the complete pigment weights, but reuse the actual light
-// field instead of duplicating its math. Its mask independence is checked below.
 const start = fragment.indexOf("  vec3 ink = mix(");
-const end = fragment.indexOf("  // Fixed to the paper", start);
+const end = fragment.indexOf("  vec2 paper =", start);
 if (start < 0 || end < 0) throw new Error("Cannot locate the marbled pigment block");
 const reference = fragment.slice(0, start) + `
   vec3 violet = vec3(176, 18, 194)/255.0, red = vec3(242, 14, 59)/255.0;
@@ -149,7 +147,6 @@ test("the fallback pair is encoded from the same zero-time artwork", async ({ pa
   const images = await render(page, fragment, still, [0, 255]);
   for (const [index, suffix] of ["", "-name"].entries()) {
     const asset = await readFile(new URL(`../../src/assets/marbled-disc${suffix}.webp`, import.meta.url));
-    // Apply the documented encoding settings before comparing decoded pixels.
     const encoded = await sharp(Buffer.from(images[index]!, "base64")).webp({quality: 90}).toBuffer();
     const metadata = await sharp(asset).metadata();
     expect([metadata.width, metadata.height]).toEqual([still.width, still.height]);

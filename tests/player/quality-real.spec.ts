@@ -7,8 +7,6 @@ test("real hls.js ABR moves up/down independently of picture size; manual switch
     const body = (await response.text()).replace(/import\("[^"]*hls[^"]*"\)/g, 'import("/tests/player/quality-real-hls.ts")');
     await route.fulfill({ response, body });
   });
-  // Variants deliberately share synthetic bytes. This checks the real engine's
-  // resolution metadata, requests and estimator, not visual encoding quality.
   await page.route(ladder, route => route.fulfill({ contentType: "application/vnd.apple.mpegurl", headers: { "Access-Control-Allow-Origin": "*" }, body: `#EXTM3U
 #EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,CODECS="avc1.42c01e,mp4a.40.2"
 144p.m3u8?variant=360

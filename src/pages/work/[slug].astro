@@ -10,8 +10,6 @@ import ProjectArticle from "../../components/ProjectArticle.astro";
 
 const post = await loadPublishedPost(Astro.params.slug ?? "").catch(() => undefined);
 const unavailable = post === undefined;
-// Navigation is optional: its failure must not hide a valid published article.
-// Only published entries need an index; invalid slugs remain backend-free.
 const index = post ? await loadWorkIndex().catch(() => null) : null;
 Astro.response.status = post ? 200 : unavailable ? 503 : 404;
 Astro.response.headers.set("Cache-Control", "no-store");

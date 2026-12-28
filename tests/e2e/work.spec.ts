@@ -101,15 +101,12 @@ test("the mobile sheet reverses mid-flight and switches instantly with reduced m
   await page.goto("/");
   const toggle = page.locator("#mobile-work summary");
   await toggle.focus();
-  // Pause in the opening click itself: a slow runner can otherwise finish the
-  // 320 ms wipe before the next Playwright command gets a chance to inspect it.
   await toggle.evaluate(summary => summary.addEventListener("click", () => {
     for (const track of summary.closest("header")!.getAnimations()) {
       track.pause();
     }
   }, { once: true }));
   await page.keyboard.press("Enter");
-  // Freeze the sheet partway through the wipe before reversing it.
   const halfway = await toggle.evaluate((summary) => {
     const menu = summary.parentElement!;
     const tracks = menu.closest("header")!.getAnimations();
@@ -188,7 +185,6 @@ test("the desktop dropdown honors reduced motion, keyboard focus and pointer exi
   expect(turn).toMatchObject({marker:"none", animating:true});
   expect(turn.midway).toBeLessThan(turn.closed);
   expect(turn.midway).toBeGreaterThan(turn.closed - 180);
-  // Switch preference mid-transition; the panel must end at its natural size.
   await page.emulateMedia({reducedMotion:"reduce"});
   await expect.poll(() => label.evaluate((summary) => summary.closest("header")!.getAnimations().length)).toBe(0);
   const angle = () => label.evaluate(el => parseFloat(getComputedStyle(el, "::after").rotate));

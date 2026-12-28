@@ -1,8 +1,6 @@
 import { URL } from "node:url";
 import process from "node:process";
 
-// Keep the SDK's HTTPS origin validation in the tests. Intercept only this
-// synthetic hostname in the Astro process, and serve it from the local fixture.
 const fetchOriginal = globalThis.fetch;
 globalThis.fetch = (input, init) => {
   if (typeof input === "string" && input.startsWith("https://shared-media.example.test/")) {

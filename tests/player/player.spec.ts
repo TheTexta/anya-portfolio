@@ -52,8 +52,6 @@ test("Selected work buffers one opening segment per film and transfers real play
   await expect.poll(playing).toEqual([true, false, false]);
   await expect(videos.first()).toHaveCSS("opacity", "1");
   await expect(videos.first()).toHaveJSProperty("muted", true);
-  // The synthetic stream has two-second segments. Wait for active buffering
-  // to advance before checking that the idle players both stopped at one.
   await expect.poll(() => videos.evaluateAll(els => els.map((el, i) => {
     const { buffered } = el as HTMLVideoElement;
     const end = buffered.length ? Math.round(buffered.end(0)) : 0;
@@ -370,7 +368,6 @@ test("the timeline previews a seek and shrinks the previous square once per gest
   await page.mouse.move(middle, y - 5);
   await expect(preview).toBeHidden();
 
-  // Freeze the short animation during the input event so slow test runners can inspect it.
   await previous.evaluate(marker => {
     document.addEventListener("input", () => {
       for (const animation of marker.getAnimations()) {

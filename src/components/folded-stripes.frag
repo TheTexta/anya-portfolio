@@ -1,4 +1,3 @@
-// Procedural marbled sheet. The only sampled texture is the wordmark's glyph mask.
 uniform float uTime;
 uniform float uScroll;
 uniform float uNameSweep;
@@ -26,7 +25,6 @@ float glyphCoverage() {
   return textureLod(uLettering, vec2(uv.x, 1.0 - uv.y), 0.0).a;
 }
 
-// Slightly separate the reflected colours on either side of the pearly centre.
 vec3 discSpectrum(float distanceToLight) {
   vec3 offset = vec3(distanceToLight) - vec3(0.4, 0.0, -0.4);
   return exp(-offset*offset);
@@ -35,13 +33,11 @@ vec3 discSpectrum(float distanceToLight) {
 vec3 compositeName(vec3 ink, vec3 negative, float grooves) {
   float coverage = glyphCoverage();
   if (coverage > 0.0 && uNameSweep > 0.0 && uNameSweep < 1.0) {
-    // Pin the sweep to the lettering, even as the marbling drifts behind it.
     vec2 uv = (vScreenUv - uHeadingRect.xy) / uHeadingRect.zw;
     float across = uv.x + 0.085 * (uv.y - 0.5);
     float d = (across - mix(-0.18, 1.18, uNameSweep)) / 0.1725;
     vec3 sheen = discSpectrum(d) * (0.54 + 0.06 * grooves);
     float glint = 0.16 * exp(-7.0 * d*d);
-    // Fade the wider reflection's tails before the sweep stops at either end.
     float fade = smoothstep(0.0, 0.1, min(uNameSweep, 1.0 - uNameSweep));
     negative = mix(negative, PEARL, (sheen + glint) * fade);
   }
@@ -53,8 +49,6 @@ mat2 inkRotation(float angle) {
   return mat2(c, s, -s, c);
 }
 
-// Pull a patch of dye around a centre. The turn falls away outside the patch,
-// stretching its boundaries into tapered ribbons rather than concentric rings.
 vec2 pullInk(vec2 uv, vec2 centre, vec2 radii, float turn) {
   vec2 p = (uv - centre) / radii;
   float angle = turn * exp(-dot(p, p));
@@ -62,29 +56,23 @@ vec2 pullInk(vec2 uv, vec2 centre, vec2 radii, float turn) {
 }
 
 vec3 discHighlight(vec3 ink, float level, float hover, out float grooves) {
-  // Concentric tracks extend from a hub just outside the print. Use paper
-  // proportions so they remain circular when the viewport crops the sheet.
   vec2 radial = (vUv - vec2(-0.16, 0.30 + 0.09*uFoldSeed.y)) * vec2(682.0/1200.0, 1.0);
   float radius = length(radial);
   float track = 215.0 * radius;
   float resolved = 1.0 - smoothstep(0.22, 0.5, fwidth(track));
   grooves = resolved * cos(TAU*track);
 
-  // The marbling bends one reflection shared by the paper and its palette negative.
   float tilt = 0.54 + 0.32*sin(6.7*level) + 0.19*sin(0.24*uTime + uFoldSeed.x)
              + 0.12*hover;
   float sweep = dot(radial/radius, vec2(-sin(tilt), cos(tilt)));
-  // Only pale ink catches the light. Keep the colour split within the glint.
   float brightness = dot(ink, vec3(0.2126, 0.7152, 0.0722));
   float highlight = smoothstep(0.37, 0.49, brightness);
   return discSpectrum(sweep / 0.045) * highlight * (0.58 + 0.025*grooves);
 }
 
 vec3 marbledInk(float hover) {
-  // Scrolling pulls the two ink pools in opposite directions, reversibly.
   float drift = sin(0.21*uTime) + 2.35*uScroll;
   vec2 uv = vUv + hover * vec2(0.018, -0.012) + vec2(0.06, -0.04)*uVisibleArea*uScroll;
-  // Keep one pull in each half, but let them trade breadth, position and handedness.
   vec2 lowerCentre = vec2(0.33, 0.30) + vec2(0.25, 0.14)*uFoldSeed.xy;
   vec2 upperCentre = vec2(0.60, 0.72) + vec2(0.26, 0.15)*uFoldSeed.zw;
   vec2 lowerRadii = vec2(0.46, 0.23) + vec2(0.14, 0.09)*uFoldSeed.zw;
@@ -92,13 +80,11 @@ vec3 marbledInk(float hover) {
   float handedness = uFoldSeed.x < 0.0 ? -1.0 : 1.0;
   vec2 dye = pullInk(uv, lowerCentre, lowerRadii, handedness*(2.65 + 2.15*uFoldSeed.z + 0.28*drift));
   dye = pullInk(dye, upperCentre, upperRadii, handedness*(-2.9 + 2.0*uFoldSeed.y + 0.31*drift));
-  // Some sheets get a third curl where the streams meet; others keep that area open.
   vec2 meeting = vec2(0.5) + vec2(0.30, 0.13)*uFoldSeed.yx;
   dye = pullInk(dye, meeting, vec2(0.36, 0.21), 3.4*uFoldSeed.z*abs(uFoldSeed.z));
   dye = 0.5 + inkRotation(1.4*uFoldSeed.w) * (dye - 0.5);
   float level = dye.x + 0.63*dye.y + 0.10*sin(7.4*dye.y + 0.19*uTime);
 
-  // Two pigment boundaries and a diffuse wash; all three follow the same pull.
   float pool = smoothstep(-0.80, 0.72, sin(8.6*level - 0.5));
   float bleed = smoothstep(-0.65, 0.80, sin(7.0*dye.y + 2.4*dye.x));
   float feather = fwidth(level);
@@ -108,19 +94,14 @@ vec3 marbledInk(float hover) {
   vec3 ink = mix(mix(VIOLET, SCARLET, pool), ROSE, blush);
   ink = mix(ink, SCARLET, lip);
   vec3 negative = mix(mix(ROSE, VIOLET, pool), SCARLET, blush);
-  // Remap every paper pigment, including the scarlet lip.
   negative = mix(negative, VIOLET, lip);
   ink = mix(ink, INDIGO, vein);
   negative = mix(negative, ROSE, vein);
   float grooves;
-  // Derive the light from the unmasked paper, never from the glyph's remapped
-  // brightness. The same colour split, tracks and sweep continue through letters.
   vec3 glint = discHighlight(ink, level, hover, grooves);
   ink = mix(ink, PEARL, glint);
-  // The pearly stop also has a palette negative, so the brightest glint stays ink.
   negative = mix(negative, INDIGO, glint);
   vec3 print = compositeName(ink, negative, grooves);
-  // Fixed to the paper rather than the moving dye so the grain never flickers.
   vec2 paper = floor(vUv * vec2(682.0, 1200.0));
   float grain = fract(52.9829189 * fract(dot(paper, vec2(0.06711056, 0.00583715)))) - 0.5;
   return print + (0.035 + 0.030*bleed)*grain;

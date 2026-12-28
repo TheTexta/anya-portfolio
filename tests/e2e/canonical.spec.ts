@@ -14,7 +14,6 @@ test("published work has exactly one production canonical without JavaScript", a
   expect(response?.status()).toBe(200);
   expect(new URL(page.url()).origin).toBe("http://127.0.0.1:4322");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Screen test");
-  // JavaScript is disabled, so this link must be present in the server HTML.
   await expect(page.locator('link[rel~="canonical"]')).toHaveCount(1);
   await expect(page.locator('head link[rel~="canonical"]')).toHaveAttribute(
     "href", "https://anya-portfolio-liard.vercel.app/work/screen-test",

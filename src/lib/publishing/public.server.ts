@@ -47,7 +47,6 @@ export function caseStudyPreview(blocks: WorkBlock[]) {
 
 export async function loadCaseStudies(slots: CaseStudySlot[] | undefined, index: WorkIndex | null) {
   if (!publishedWorksEnabled()) return [];
-  // Read-only local Works mode uses the bundled biography, without editor settings.
   if (!cmsEnabled() && devPublishedWorksEnabled() && index) {
     const [film, social, tvm] = DEFAULT_CATEGORIES;
     slots = [tvm, film, social].map(({ id }, i) => ({
@@ -78,7 +77,6 @@ export function caseStudiesFromPublications(slots: CaseStudySlot[] | undefined, 
         ...preview,
       }];
     } catch {
-      // A malformed publication must not break the other previews or the biography.
       return [];
     }
   });
@@ -86,8 +84,6 @@ export function caseStudiesFromPublications(slots: CaseStudySlot[] | undefined, 
 
 export function publicBlocks(value: unknown): WorkBlock[] {
   const blocks = parseBlocks(value, { stored: true });
-  // The public endpoint checks committed publication before serving private R2
-  // bytes. Local read-only development neither proxies nor reads that storage.
   const imageOrigin = devPublishedWorksEnabled() ? "https://anya-portfolio-liard.vercel.app" : "";
   return blocks.map((block, index): WorkBlock => {
     if (block.type === "image") return { ...block, url: `${imageOrigin}/api/publishing/images/${block.assetId}` };

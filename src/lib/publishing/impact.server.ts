@@ -39,7 +39,6 @@ export function projectPublicationImpact({
   const after: WorkIndex = {
     categories: index.categories.map(group => {
       const posts = group.posts.filter(post => post.slug !== slug);
-      // Republishing refreshes the publication date, even when the slug stays.
       return { ...group, posts: group.id === categoryId ? [{ slug, title: "" }, ...posts] : posts };
     }),
   };

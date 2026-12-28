@@ -88,9 +88,6 @@ export async function expectNoHorizontalOverflow(page: Page) {
   expect(dimensions.body, page.url()).toBeLessThanOrEqual(dimensions.viewport);
 }
 
-// The regular loopback backend does not implement project drafts or upload
-// metadata. Only these read routes receive synthetic UI data; sign-in, page
-// access, homepage writes and public reads still use the real Astro endpoints.
 export async function fillWorkspaceLists(page: Page) {
   const category = { id: "00000000-0000-4000-8000-000000000101", name: "Film projects" };
   const summary = {

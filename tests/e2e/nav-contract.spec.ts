@@ -154,7 +154,6 @@ test("INTERACT-003: Escape closes player settings before the desktop hover discl
       "",
     ].join("\n"),
   }));
-  // The master playlist supplies the settings; no video segment is needed.
   const variants = Promise.withResolvers<void>();
   await page.route(`${backend}/nav-variant-*.m3u8`, async route => {
     await variants.promise;

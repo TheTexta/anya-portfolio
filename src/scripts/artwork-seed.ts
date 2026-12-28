@@ -6,7 +6,6 @@ function isFoldSeed(value: unknown): value is FoldSeed {
 }
 
 export function foldSeed(): FoldSeed {
-  // Match the fallback poster across new snapshots and preview widths.
   if (document.body.hasAttribute("data-private-preview")) return [0, 0, 0, 0];
   const previous: unknown = history.state?.foldSeed;
   const [navigation] = performance.getEntriesByType("navigation");

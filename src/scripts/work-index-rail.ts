@@ -31,8 +31,6 @@ export function initWorkRail(
     }
     if (instant || reduce.matches || !header.animate || !CSS.registerProperty) { finish(); return; }
 
-    // Keep the disclosure open through the exit. Continue the same wipe
-    // through the transparent part of the header, including on reversal.
     details.open = true;
     const top = header.offsetHeight;
     const closed = document.body.hasAttribute("data-opening") ? "var(--edge, 0px)" : `${top}px`;
@@ -50,7 +48,7 @@ export function initWorkRail(
       transition = undefined;
       finish();
       animation.cancel();
-    }, () => { /* Interrupted by a reversal or a change in motion preference. */ });
+    }, () => {});
   }
 
   reveal(details.open ? "pinned" : "closed", true);

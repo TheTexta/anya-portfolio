@@ -59,7 +59,6 @@ export function parseLinks(value: unknown, content: string): WorkLink[] | undefi
         /^https?:\/\/[^/?#]*@/i.test(href) || /[\s\\]/.test(href) || url.href.length > 2048) {
       throw new HttpError(400, "Use a complete HTTP or HTTPS link without credentials.");
     }
-    // A range must not split either half of a UTF-16 surrogate pair.
     for (const offset of [item.start, item.end]) {
       if (offset > 0 && offset < content.length && /[\uD800-\uDBFF]/.test(content[offset - 1]!) &&
           /[\uDC00-\uDFFF]/.test(content[offset]!)) throw new HttpError(400, "A text link must include whole characters.");

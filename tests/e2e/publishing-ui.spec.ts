@@ -481,6 +481,8 @@ test("opening a draft on another device shows confirmed bytes without a local up
   await openEditor(page, [{ type: "video", videoId: "remote-film" }]);
   await expect(page.locator("#video-job-list [data-progress]")).toHaveText("25% · Original upload in progress");
   await expect(page.getByRole("button", { name: "Reselect original to resume" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cancel upload" })).toHaveCount(0);
+  expect(await page.evaluate(id => JSON.parse(localStorage.getItem(`anya:publishing:videos:${id}`) ?? "[]"), id)).toEqual([]);
 });
 
 test("cancelled and removed upload journals do not resurrect video blocks on reopen", async ({ page }) => {
@@ -570,8 +572,6 @@ test("a 10 GiB video can resume at part 320; one extra byte is refused", async (
   await mkdir(testInfo.outputDir, { recursive: true });
   const source = await open(path, "wx");
   try {
-    // A sparse real File exercises browser offsets beyond 32 bits without
-    // allocating a 10 GiB buffer or requiring a production upload.
     await source.truncate(maxBytes + 1);
     await page.route("**/api/admin/publishing/video-policy", route => route.fulfill({
       json: { maxBytes, maxDurationSeconds: 1800, contentTypes: ["video/mp4"] },

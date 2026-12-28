@@ -1,4 +1,3 @@
-// Several previews can be buffered, but only the selected one may play.
 let releasePreview: (() => void) | undefined;
 
 export function studyPreview(media: HTMLElement) {
@@ -70,7 +69,6 @@ export function studyPreview(media: HTMLElement) {
     if (!stream || !canLoad()) return;
     if (player) {
       if (ownsPreview() && player.paused && player.readyState >= HTMLMediaElement.HAVE_METADATA) {
-        // A blocked or interrupted play can be retried on the next hover.
         void player.play().catch(() => {});
       }
       return;
@@ -87,7 +85,6 @@ export function studyPreview(media: HTMLElement) {
     video.style.objectPosition = image.style.objectPosition;
     video.setAttribute("aria-hidden", "true");
     video.className = "absolute inset-0 size-full bg-black object-cover opacity-0";
-    // A stream can differ from its poster. Respect an explicit letterbox crop.
     if (!cropped) video.style.objectFit = "contain";
     media.append(video);
     video.addEventListener("loadedmetadata", () => {
@@ -95,7 +92,6 @@ export function studyPreview(media: HTMLElement) {
     }, {once:true});
     video.addEventListener("playing", () => {
       if (player !== video || !ownsPreview()) return video.pause();
-      // Never cover a paused frame with the poster again.
       video.classList.remove("opacity-0");
     });
     const fallback = () => {
@@ -128,7 +124,6 @@ export function studyPreview(media: HTMLElement) {
   window.addEventListener("pointermove", event => {
     if (event.pointerType !== "mouse" || !needsInput()) return;
     deliberateInput = true;
-    // The boundary's pointerenter preceded this first mouse move.
     if (event.target instanceof Node && panel.contains(event.target)) select();
     else void sync();
   }, { passive: true });
@@ -168,7 +163,6 @@ export function studyPreview(media: HTMLElement) {
   }
   enabled.addEventListener("change", updatePolicy);
   if (connection instanceof EventTarget) connection.addEventListener("change", updatePolicy);
-  // Give the lead a head start, without waiting on its network response.
   const approach = new IntersectionObserver(([entry]) => {
     nearSection = !!entry?.isIntersecting;
     if (nearSection) void sync();

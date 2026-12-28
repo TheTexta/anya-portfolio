@@ -125,7 +125,6 @@ export function parseVideoState(data: Record<string, unknown>): VideoState {
   if (data.playbackUrl) result.playbackUrl = deliveryUrl(data.playbackUrl);
   if (data.posterUrl) result.posterUrl = deliveryUrl(data.posterUrl);
   if (result.status === "failed") {
-    // Translate known admission failures without exposing arbitrary upstream text.
     const overlength = typeof data.error === "string" &&
       /^Video exceeds this project's [1-9]\d{0,4}-second duration limit\. Upload a shorter video\.$/.test(data.error);
     const oversize = data.error === "Video exceeds the safe native-resolution limit (4096 pixels per side and 8847360 pixels, before and after rotation/SAR). Upload a smaller export; the original is retained.";

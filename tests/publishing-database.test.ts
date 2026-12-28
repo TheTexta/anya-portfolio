@@ -177,7 +177,7 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     const committed = await call<{ revision: number }>("anya_work_finish_publication", [first, JSON.stringify(published)]);
     assert.equal(committed.revision, 2);
     await assert.rejects(remove(2), /Unpublish first/);
-    await call("anya_work_abort_publication", [first]); // uncertain commit response must not remove committed refs
+    await call("anya_work_abort_publication", [first]);
     assert.equal((await db.query<{ desired: boolean }>("select desired from public.anya_work_video_refs where operation_id = $1", [first])).rows[0]!.desired, true);
     await assert.rejects(call("anya_work_finish_publication", [first, JSON.stringify(published)]), /Revision conflict/);
     await db.exec("set role anon");
@@ -191,13 +191,12 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await assert.rejects(saveHome(defaultDocument, 0), /revision conflict/);
     await db.exec("set role service_role");
 
-    // Editing a published draft cannot change the reader's snapshot.
     await call("anya_work_save_post", [post, 2, "Private second title", social.id, JSON.stringify(blocks), JSON.stringify(rewrite)]);
     await db.exec("set role authenticated");
     assert.deepEqual(await readPublished(), [{ title: "First title", project_details: details, blocks: published }]);
     await db.exec("set role service_role");
     const kept = DEFAULT_CATEGORIES.filter((category) => category.id !== film.id);
-    await assert.rejects(call("anya_work_set_categories", [JSON.stringify(kept), 0]), /foreign key/); // old snapshot still uses Film
+    await assert.rejects(call("anya_work_set_categories", [JSON.stringify(kept), 0]), /foreign key/);
     await call("anya_work_begin_publication", [post, 3, "publish", second]);
     await db.query("update public.anya_work_video_refs set synced = true where operation_id = $1", [second]);
     await call("anya_work_finish_publication", [second, JSON.stringify(published)]);
@@ -209,15 +208,12 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
       { operation_id: first, desired: false, synced: false },
       { operation_id: second, desired: true, synced: true },
     ]);
-    // Retired history must not permanently pin a category after both snapshots
-    // and drafts moved. This also tests swapping and preserving ordered names.
     await call("anya_work_set_categories", [JSON.stringify([...kept].reverse()), 0]);
     await assert.rejects(call("anya_work_set_categories", [JSON.stringify(kept), 0]), /Category revision conflict/);
     assert.deepEqual((await db.query("select id, name from public.anya_work_categories order by position")).rows, [...kept].reverse());
     assert.equal((await db.query<{ slug: string }>("select slug from public.anya_work_posts")).rows[0]!.slug, "a-stable-film-slug");
     assert.equal((await db.query<{ revision: number }>("select revision from public.anya_work_posts")).rows[0]!.revision, 4);
 
-    // Unpublish removes only the public snapshot; the private draft survives.
     await call("anya_work_begin_publication", [post, 4, "unpublish", unpublish]);
     await call("anya_work_finish_publication", [unpublish, "[]"]);
     assert.equal((await db.query("select * from public.anya_work_published_posts")).rows.length, 0);
@@ -229,8 +225,6 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await db.exec("set role service_role");
     assert.equal((await db.query<{ desired: boolean }>("select desired from public.anya_work_video_refs where operation_id = $1", [second])).rows[0]!.desired, false);
 
-    // A killed request is recovered by an expiring lease. Delayed completion is
-    // rejected, and cleanup is specific to that stale generation.
     await call("anya_work_begin_publication", [post, 5, "publish", expired]);
     await db.query("update public.anya_work_publications set lease_until = now() - interval '1 minute' where id = $1", [expired]);
     await call("anya_work_expire_publications");
@@ -243,8 +237,6 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await call("anya_work_abort_publication", [expired]);
     assert.equal((await db.query<{ desired: boolean }>("select desired from public.anya_work_video_refs where operation_id = $1", [final])).rows[0]!.desired, true);
 
-    // Replacement moves only category IDs in the public snapshot, not private
-    // draft copy. It invalidates stale editors and rejects in-flight publishing.
     const privateBlocks = [{ type: "paragraph", text: "A private rewrite." }];
     await call("anya_work_save_post", [post, 6, "Never leak this private title", social.id, JSON.stringify(privateBlocks), "{}"]);
     const preparingMove = "00000000-0000-4000-8000-000000000406";
@@ -273,8 +265,6 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await assert.rejects(call("anya_work_save_post", [post, 7, "Stale category editor", tvm.id, "[]"]), /Revision conflict/);
     assert.deepEqual(await call("anya_work_get_categories"), { categories: [tvm], revision: 2 });
 
-    // A prior publication must not lose its outstanding film retirement when
-    // the editor permanently removes the withdrawn draft and all revisions.
     const withdraw = "00000000-0000-4000-8000-000000000407";
     await call("anya_work_begin_publication", [post, 8, "unpublish", withdraw]);
     await call("anya_work_finish_publication", [withdraw, "[]"]);
@@ -306,12 +296,11 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await call("anya_work_save_post", [shared, 1, "Empty", tvm.id, "[]"]);
     await call("anya_work_save_post", [shared, 2, "Empty", tvm.id, "[]", null]);
     assert.deepEqual((await db.query("select project_details from public.anya_work_posts")).rows, [{ project_details: details }]);
-    await assert.rejects(reserve("image", image, photo!.createdAt), /in use/); // history only
+    await assert.rejects(reserve("image", image, photo!.createdAt), /in use/);
     assert.equal(await call("anya_work_delete_post", [shared, 3, "shared"]), shared);
     await call("anya_work_set_categories", [JSON.stringify([film]), 2]);
 
     await assert.rejects(call("anya_work_replace_resume", [image]), /Invalid resume/);
-    // CONTACT-008, RESUME-004: both publication orders must respect the same copy.
     await db.exec("set role authenticated");
     const revision = (await db.query<{revision:number}>("select revision from public.anya_portfolio_content")).rows[0]!.revision;
     const withContact = (message: string) => ({...defaultDocument, contact:{...defaultContact, message}});

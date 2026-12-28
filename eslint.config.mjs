@@ -25,7 +25,6 @@ export default defineConfig(
     rules: { "no-undef": "off" },
   },
   {
-    // These parsers deliberately remove or reject ASCII control characters.
     files: [
       "src/lib/cms/content.ts",
       "src/lib/publishing/{content,library.server,video.server}.ts",

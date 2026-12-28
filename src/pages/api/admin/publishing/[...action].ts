@@ -18,7 +18,6 @@ import { createVideo, deliveryUrl, loadVideoPolicy, parseVideoPreview, parseVide
 function fail(error: unknown): Response {
   if (error instanceof PendingFilmCleanup) return json({ error: error.failure.message, mediaCleanupPending: true }, error.status);
   if (error instanceof HttpError) return json({ error: error.message }, error.status);
-  // Never echo upstream errors, credentials, content, or signed URLs to logs.
   return json({ error: "Project publishing is temporarily unavailable. Reload to check the saved state, then try again." }, 503);
 }
 
@@ -62,8 +61,6 @@ export const ALL: APIRoute = async ({ request, cookies, params }) => {
         if (error?.code === "55P03") throw new HttpError(423, "A project using this category is being published. Wait a moment, then save again.");
         databaseError(error);
       } else if (method !== "GET") throw new HttpError(405, "Method not allowed.");
-      // One SQL snapshot binds the category list to its revision, so a concurrent
-      // save cannot return an old list paired with a newer revision.
       return json(await rpc(client, "anya_work_get_categories"));
     }
     if (resource === "media" && parts.length === 1 && method === "GET") {

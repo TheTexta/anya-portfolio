@@ -26,7 +26,6 @@ import wordmark from "../assets/portfolio-wordmark.svg?url";
     background-position: center calc(50% - var(--offset));
   }
   :global(body[data-opening]) #portfolio-name { --offset: calc(var(--header-height) / 2); }
-  /* Without WebGL, the same scroll position moves a glint inside the SVG mask. */
   :global(body[data-opening]) .artwork:has(canvas.invisible) #portfolio-name::after {
     content: "";
     position: absolute;
@@ -97,7 +96,6 @@ import wordmark from "../assets/portfolio-wordmark.svg?url";
     const scene = new Scene();
     scene.add(quad);
     const camera = new Camera();
-    // Track the CSS mask as the print moves, without rerasterising the SVG.
     const artwork = canvas.parentElement!;
     const print = artwork.parentElement!;
     let lastTransform: string | undefined;
@@ -126,7 +124,6 @@ import wordmark from "../assets/portfolio-wordmark.svg?url";
       if (!width || !height) return;
       const pixelRatio = Math.min(devicePixelRatio, 1.5, Math.sqrt(2_000_000 / (width * height))) * resolution;
       renderer.setDrawingBufferSize(width, height, pixelRatio);
-      // Match the poster's centred object-cover crop without stretching the fold.
       const aspectRatio = (width / height) / (682 / 1200);
       const visible = uniforms.uVisibleArea.value.set(Math.min(1, aspectRatio), Math.min(1, 1 / aspectRatio));
       renderer.getDrawingBufferSize(uniforms.uBufferSize.value).divide(visible);
@@ -160,7 +157,6 @@ import wordmark from "../assets/portfolio-wordmark.svg?url";
       const ease = 1 - Math.exp(-seconds * 9);
       uniforms.uPointer.value.lerp(pointerPosition, ease);
       uniforms.uHover.value += (pointerTarget - uniforms.uHover.value) * ease;
-      // Travel in viewport units through the wordmark hold and the panel's exit.
       uniforms.uScroll.value = Math.max(0, window.scrollY / window.innerHeight);
       uniforms.uNameSweep.value = Number(artwork.style.getPropertyValue("--name-sweep"));
       draw();
@@ -185,7 +181,6 @@ import wordmark from "../assets/portfolio-wordmark.svg?url";
       if (forcedColors.matches || reducedMotion.matches || !event.isPrimary) return;
       if (event.pointerType === "touch") return clearPointer();
       if (event.target instanceof Element && event.target.closest(".biography, header")) return clearPointer();
-      // Hit-test the clipped print, not the overscanned canvas.
       if (!document.elementsFromPoint(event.clientX, event.clientY).includes(print)) return clearPointer();
       const bounds = canvas.getBoundingClientRect();
       const x = (event.clientX - bounds.left) / bounds.width;

@@ -117,8 +117,6 @@ test("the transparent edge of the title mask leaves the marbling untouched", asy
   await expect(page.locator("#folded-stripes")).toBeVisible();
   const title = page.locator("#portfolio-name");
   const bounds = (await title.boundingBox())!;
-  // The A's top serif starts at 4.1% of the SVG width. Sample both the
-  // transparent edge and the serif to check that the mask really rendered.
   const clip = {x: Math.ceil(bounds.x), y: Math.floor(bounds.y) - 3, width: Math.floor(bounds.width * 0.08), height: 8};
   const pixels = async () => sharp(await page.screenshot({clip})).raw().toBuffer();
   const withMask = await pixels();
@@ -135,7 +133,6 @@ test("the transparent edge of the title mask leaves the marbling untouched", asy
     if (x < bounds.width * 0.035) clearDifference = Math.max(clearDifference, difference);
     else inkDifference = Math.max(inkDifference, difference);
   }
-  // Allow one 8-bit rounding step between paints, but no visible horizontal line.
   expect(clearDifference).toBeLessThanOrEqual(1);
   expect(inkDifference).toBeGreaterThan(1);
 });

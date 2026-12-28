@@ -49,7 +49,6 @@ for (const figure of document.querySelectorAll<HTMLElement>(".photograph")) {
     delete figure.dataset.imageFailed;
     message.textContent = "Image loaded.";
     status.textContent = message.textContent;
-    // Leave the keyboard position in place until the visitor moves on.
     recovery.hidden = document.activeElement !== retry;
   });
   retry.addEventListener("blur", () => {

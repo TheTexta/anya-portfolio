@@ -97,7 +97,6 @@ const Name = projectPage ? "div" : "h1";
     :global(:root:has(> body > header)) { --header-height: calc(2 * var(--header-row-height, 3.5rem)); }
   }
   header:is([data-nav-layout="compact"], [data-nav-layout="rows"]) { --nav-inset: 8px; }
-  /* A two-row header still reserves its actual height for artwork and anchors. */
   :global(:root:has(> body > header[data-nav-layout="rows"])) {
     --header-height: calc(2 * var(--header-row-height, 3.5rem));
   }
@@ -167,7 +166,6 @@ const Name = projectPage ? "div" : "h1";
     if (pointer && event.pointerType !== "touch") point();
   });
   const expansion = new MutationObserver(() => {
-    // A transient hover menu can close while the pointer crosses the gap.
     if (gap !== undefined && !header.querySelector('[aria-expanded="true"]')) return;
     follow();
   });
@@ -222,7 +220,6 @@ const Name = projectPage ? "div" : "h1";
       header.dataset.navLayout = navWidth + 2 * compactPadding <= available ? "compact" : "rows";
     }
 
-    // Cut the descenders out of each row's strip. Only the clip moves each frame.
     const dpr = devicePixelRatio || 1;
     const stroke = Math.max(1, Math.round(1.25 * dpr)) / dpr;
     const box = header.getBoundingClientRect();

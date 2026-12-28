@@ -70,8 +70,6 @@ export function mountProjectPlayback(videos: Iterable<HTMLVideoElement>) {
         sync();
       },
     }, "project");
-    // Keep a native source in the HTML for no-JS visitors. Enhanced films
-    // only request their playlists on play, including with Save-Data.
     video.removeAttribute("src");
     video.load();
 
