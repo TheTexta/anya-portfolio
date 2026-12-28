@@ -12,6 +12,16 @@ for (const width of viewports) {
     await waitForRender(page);
     await expectNoHorizontalOverflow(page);
     await expect(biography(page)).toBeVisible();
+    const inset = await page.locator(".print").evaluate(print => {
+      const frame = print.getBoundingClientRect();
+      const text = document.querySelector(".biography")!.getBoundingClientRect();
+      return { top: text.top - frame.top, bottom: frame.bottom - text.bottom };
+    });
+    if (width >= 640) {
+      expect(Math.abs(inset.top - inset.bottom), "INTRO-008: equal space above and below the biography").toBeLessThan(1);
+    } else {
+      expect(inset.top, "phone biography top inset").toBe(32);
+    }
     await expect(page.locator("#portfolio-name")).toHaveCSS("display", width < 640 ? "none" : "block");
     const toggle = projectsToggle(page);
     await expect(toggle).toHaveAttribute("aria-controls", width < 1024 ? "mobile-projects" : "project-list");

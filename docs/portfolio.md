@@ -63,7 +63,7 @@
 | INTRO-005 | Sweep across 52% of viewport height, centred as the biography clears the header. |
 | INTRO-006 | Hold for another 4% before exit. Keep the ink moving. |
 | INTRO-007 | Phones omit the wordmark and hold. |
-| INTRO-008 | Start framed and static with reduced motion or no JavaScript. |
+| INTRO-008 | Start framed and static with reduced motion or no JavaScript. Centre the biography vertically within the artwork from 640px. On phones, keep the 32px top inset. |
 | RENDER-001 | Use the poster without WebGL and allow CSS reflection when motion is enabled. |
 | RENDER-002 | Switch immediately on context loss and supply forced-colour alternatives. |
 | RENDER-003 | Suspend invisible rendering and adapt to performance limits. |

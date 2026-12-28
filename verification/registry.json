@@ -361,7 +361,7 @@
         "ids": ["INTRO-008"],
         "implementation": "complete",
         "sources": ["src/pages/index.astro", "src/components/HomepageContent.astro"],
-        "tests": ["tests/e2e/background.spec.ts", "tests/e2e/homepage-typography.spec.ts"],
+        "tests": ["tests/e2e/background.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/acceptance/layout.spec.ts"],
         "manual": false
       },
       {
