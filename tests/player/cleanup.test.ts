@@ -10,8 +10,6 @@ import test, { type TestContext } from "node:test";
 type FixtureMode = "normal" | "fail" | "hang" | "forced-timeout" | "encoder-timeout" | "early-exit";
 const encoderTimeoutMs = 120_000;
 
-// Run only on the hosted Linux runner. Uses the real backend entry point with
-// a deterministic ffmpeg stand-in; real encoding remains covered by player runs.
 async function checkCleanup(t: TestContext, modes: FixtureMode[]) {
   assert.equal(process.platform, "linux", "hosted Linux only");
   const root = mkdtempSync(join(tmpdir(), "anya-cleanup-regression-"));
@@ -86,7 +84,6 @@ else if (process.env.FIXTURE_MODE === 'fail' && path.basename(output) !== 'film.
             const dirs = readdirSync(temp).filter(name => name !== "anya-player-media-other-run" && name.startsWith("anya-player-media-"));
             return dirs.some(name => readdirSync(join(temp, name)).includes("master.m3u8"));
           });
-          // Health confirms the server has bound before shutdown.
           await waitFor(async () => {
             try { return (await fetch("http://127.0.0.1:54338/health", { signal: AbortSignal.timeout(500) })).status === 200; } catch { return false; }
           });
@@ -100,15 +97,14 @@ else if (process.env.FIXTURE_MODE === 'fail' && path.basename(output) !== 'film.
             child.kill("SIGKILL");
             await waitForExit();
             assert.ok(encoderLive(encoder, group), "fault must leave encoder alive");
-            continue; // The finally block must also handle a dead group leader.
+            continue;
           }
           if (mode === "forced-timeout") {
             await delay(100);
             assert.ok(encoderLive(encoder, group));
-            continue; // Exercise the harness's process-group failsafe while the encoder is alive.
+            continue;
           }
           if (mode === "encoder-timeout") {
-            // Leave the backend running so execFile's own deadline terminates ffmpeg.
             partialMedia = generated.output;
             assert.equal(readFileSync(partialMedia, "utf8"), "partial media");
           } else {

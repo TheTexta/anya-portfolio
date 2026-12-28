@@ -3,8 +3,6 @@ import { HttpError } from "./http.server";
 
 export const PUBLIC_COPY_MAX_AGE_MS = 5 * 60 * 1000;
 
-// Only transport failures and backend 5xx responses may use the public prose.
-// Missing rows, denied access and invalid content must instead fail closed.
 export class PortfolioOutage extends HttpError {
   constructor() {
     super(503, "The portfolio is temporarily unavailable.");
@@ -27,7 +25,6 @@ export function createPublicCopyLoader(read: () => Promise<PortfolioRecord>, now
       const attempt = ++generation;
       const observedAt = now();
       try {
-        // Always revalidate: this is outage-only fallback, not a fresh-read cache.
         const record = await read();
         if (attempt === generation) {
           snapshot = {
@@ -50,7 +47,6 @@ export function createPublicCopyLoader(read: () => Promise<PortfolioRecord>, now
         }
         const age = snapshot ? now() - snapshot.observedAt : Infinity;
         if (snapshot?.scope === scope && age >= 0 && age < PUBLIC_COPY_MAX_AGE_MS) {
-          // Never lend callers the retained object or refresh its timestamp.
           return structuredClone(snapshot.record);
         }
         invalidate();

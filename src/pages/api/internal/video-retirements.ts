@@ -26,14 +26,11 @@ async function emptyBody(request: Request): Promise<boolean> {
     return false;
   } finally {
     clearTimeout(timer);
-    // An uncooperative sender/cancel hook must not hold this response open.
     void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
 
-// Deliberately separate from cookie-authenticated editor routes. Possession of
-// this server-only secret grants only one bounded retirement batch, not publishing.
 export const ALL: APIRoute = async ({ request }) => {
   if (request.method !== "POST") {
     const response = json({ error: "Method not allowed." }, 405);
@@ -48,15 +45,12 @@ export const ALL: APIRoute = async ({ request }) => {
       !timingSafeEqual(authorization, expected)) {
     return json({ error: "Unauthorized." }, 401);
   }
-  // No IDs, references, URLs, tokens or options are accepted in query/body.
   if (new URL(request.url).search || !await emptyBody(request)) return json({ error: "Send an empty POST without query parameters." }, 400);
   try {
     const url = env("SUPABASE_URL");
     const key = env("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) throw new Error("Unavailable");
     const deadline = AbortSignal.timeout(25_000);
-    // Independent of CMS/publishing flags so withdrawal can finish during a UI
-    // rollback. Every database call is capped at 4s within the overall deadline.
     const client = createClient(url, key, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { fetch: (input, init) => fetch(input, {
@@ -67,7 +61,6 @@ export const ALL: APIRoute = async ({ request }) => {
     const result = await reconcileVideoRetirements(client, deadline);
     return json(result, result.failed ? 503 : 200);
   } catch {
-    // Fixed diagnostics only: never echo upstream errors, content or credentials.
     return json({ error: "Video retirement is temporarily unavailable." }, 503);
   }
 };

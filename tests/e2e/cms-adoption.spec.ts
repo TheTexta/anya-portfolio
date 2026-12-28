@@ -31,7 +31,7 @@ async function signIn(page: Page) {
   await page.getByLabel("Password", { exact: true }).fill("test-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.locator("#portfolio-editor")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Portfolio paragraph", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Biography", exact: true })).toBeVisible();
 }
 test.beforeEach(async ({ context, request }) => {
   await context.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
@@ -72,7 +72,7 @@ test("matched adoption captures of actual login, publishing, picker and removal 
     await capture(`posts-${width}`);
   }
   await page.goto(`/admin/posts/${id}`);
-  await expect(page.getByRole("textbox", { name: "Post body" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.locator("#block-image").click();
@@ -110,7 +110,7 @@ test("native adopted actions and field labels preserve hidden and destructive co
     await expect(page.locator(`#${control}`)).toHaveClass(/cms-action/);
   }
   await expect(page.getByLabel("Category 1", { exact: true }).locator("..")).toHaveClass(/cms-field/);
-  for (const name of ["Contact paragraph", "Contact email", "LinkedIn URL", "Category label 1", "Featured project 1"]) {
+  for (const name of ["Contact paragraph", "Contact email", "LinkedIn URL", "Placement label 1 (optional)", "Featured project 1"]) {
     expect(await page.getByLabel(name, { exact: true }).evaluate(node => !!node.closest(".cms-field"))).toBe(true);
   }
   await page.goto("/admin/posts");
@@ -125,7 +125,7 @@ test("native adopted actions and field labels preserve hidden and destructive co
   await expect(page.locator("#delete-confirm")).toHaveAttribute("data-tone", "danger");
   await page.keyboard.press("Escape");
   await page.goto(`/admin/posts/${id}`);
-  await expect(page.getByRole("textbox", { name: "Post body" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
   for (const control of ["post-save", "post-publish", "post-unpublish", "post-delete-confirm", "post-delete", "post-download",
     "post-publish-confirm", "post-delete-cancel", "history-more", "post-retry", "block-paragraph", "block-heading", "block-image",
     "block-video", "block-link", "block-undo", "block-redo", "post-link-remove", "post-link-cancel", "block-up", "block-down",
@@ -156,7 +156,7 @@ for (const surface of ["homepage", "post"] as const) {
     let writes = 0;
     if (surface === "post") {
       await page.goto(`/admin/posts/${id}`);
-      await expect(page.getByRole("textbox", { name: "Post body" })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
       await page.route(`**/api/admin/publishing/posts/${id}`, async route => {
         if (route.request().method() !== "PUT") return route.fulfill({ json: post });
         writes++; await gate;
@@ -164,13 +164,20 @@ for (const surface of ["homepage", "post"] as const) {
       });
       await page.locator("#post-title").fill("Private pending fixture");
     } else {
-      await page.route("**/api/admin/content", async route => {
-        writes++; await gate; return route.fulfill({ json: { revision: 1 } });
+      await page.route("**/api/admin/homepage", async route => {
+        const input = route.request().postDataJSON();
+        if (input.action === "save") return route.continue();
+        expect(input).toEqual({ action: "publish", revision: 1, publishedRevision: 0, catalogueRevision: "0" });
+        writes++; await gate;
+        return route.continue();
       });
       await page.locator("#contact-email").fill("editor@example.test");
+      await page.locator("#publish").click();
+      await expect(page.getByRole("dialog", { name: "Review homepage changes" })).toBeVisible();
     }
-    const target = page.locator(surface === "post" ? "#post-save" : "#publish");
-    const neighbour = page.locator(surface === "post" ? "#post-publish" : "#publish");
+    const target = page.locator(surface === "post" ? "#post-save" : "#homepage-publish-confirm");
+    await expect(target).toBeEnabled();
+    const neighbour = page.locator(surface === "post" ? "#post-publish" : "#homepage-publish-confirm");
     const before = await neighbour.boundingBox();
     await target.click(); await expect.poll(() => writes).toBe(1);
     const pending = await neighbour.boundingBox();
@@ -190,7 +197,7 @@ for (const surface of ["homepage", "post"] as const) {
 test("native action appearance, density, keyboard cancellation and route remount remain scoped", async ({ page }) => {
   await fixtures(page); await signIn(page);
   await page.goto(`/admin/posts/${id}`);
-  await expect(page.getByRole("textbox", { name: "Post body" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
   const action = page.locator("#block-image"), root = page.locator(".cms");
   await expect(action).toHaveCSS("font-size", "12px");
   await expect(action).toHaveCSS("text-transform", "uppercase");
@@ -217,10 +224,10 @@ test("native action appearance, density, keyboard cancellation and route remount
     expect(reads).toBe(mount);
     await page.locator("#media-upload-cancel").focus(); await page.keyboard.press("Space");
     await expect(page.locator("#media-library")).toBeHidden();
-    await expect(page.getByRole("textbox", { name: "Post body" })).toBeFocused();
+    await expect(page.getByRole("textbox", { name: "Project body" })).toBeFocused();
     if (mount === 1) {
       await page.goto("/admin/posts"); await page.goto(`/admin/posts/${id}`);
-      await expect(page.getByRole("textbox", { name: "Post body" })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
     }
   }
   expect(await page.locator("[data-cms-workspace]").count()).toBe(1);

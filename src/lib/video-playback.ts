@@ -5,7 +5,7 @@ import "./shared-video/player.css";
 
 type PlaybackState = { time: number; playing: boolean };
 type NativeSwitch = { source: string; state: PlaybackState };
-const interruptedSwitches = new WeakMap<HTMLVideoElement, NativeSwitch>();
+const sameTurnSwitches = new WeakMap<HTMLVideoElement, NativeSwitch>();
 
 function sourceIdentity(url: string, video: HTMLVideoElement) {
   const source = new URL(url, video.ownerDocument.baseURI);
@@ -14,7 +14,8 @@ function sourceIdentity(url: string, video: HTMLVideoElement) {
 
 /** Prefer MSE for seamless quality switches; retain native-only Safari playback. */
 export function attachVideoPlayback(
-  video: HTMLVideoElement, url: string, quality?: VideoQualityHost, mode: "film" | "preview" = "film",
+  video: HTMLVideoElement, url: string, quality?: VideoQualityHost, mode: "film" | "preview" | "project" = "film",
+  resumeAt?: number,
 ): () => void {
   let disposed = false;
   let player: import("hls.js").default | undefined;
@@ -26,13 +27,12 @@ export function attachVideoPlayback(
   let expectedPauses = 0;
   let restoringMetadata = false;
   const source = sourceIdentity(url, video);
-  const interrupted = interruptedSwitches.get(video);
-  interruptedSwitches.delete(video);
+  const interrupted = sameTurnSwitches.get(video);
+  sameTurnSwitches.delete(video);
   if (interrupted?.source === source) pending = interrupted.state;
   const controller = new AbortController();
   const cropUntil = Number(video.dataset.cropUntil);
   if (cropUntil > 0) {
-    // Keep the player size stable when a film switches to full-frame credits.
     const updateCrop = () => {
       video.style.objectFit = video.currentTime >= cropUntil ? "contain" : "";
     };
@@ -40,14 +40,14 @@ export function attachVideoPlayback(
     video.addEventListener("seeking", updateCrop, { signal: controller.signal });
     updateCrop();
   }
-  const start = Number(video.dataset.start) || 0;
+  const start = resumeAt ?? (Number(video.dataset.start) || 0);
   if (start > 0) {
     // Native HLS and automatic loops can return to the encoded black leader.
     const skipLeader = () => {
       if (video.currentTime < start - 0.01 && video.duration > start) video.currentTime = start;
     };
-    video.addEventListener("loadedmetadata", skipLeader, { signal: controller.signal });
-    video.addEventListener("seeking", skipLeader, { signal: controller.signal });
+    video.addEventListener("loadedmetadata", skipLeader, { once: true, signal: controller.signal });
+    if (video.loop) video.addEventListener("seeking", skipLeader, { signal: controller.signal });
   }
   const nativeSupported = !!video.canPlayType("application/vnd.apple.mpegurl");
   let manifestParsed = false;
@@ -63,8 +63,6 @@ export function attachVideoPlayback(
   }
   function offer(choices: readonly VideoQuality[], select: (id: string) => void) {
     if (disposed || !quality || !choices.length) return;
-    // UI failure is not a media failure. The host synchronously restores its
-    // preferred selection (or Auto) before any first HLS fragment is requested.
     try { quality.setChoices(choices.map(({ id, label }) => ({ id, label })), id => { if (!disposed) select(id); }); }
     catch { /* Keep HLS playing even when optional controls cannot be rendered. */ }
   }
@@ -81,9 +79,7 @@ export function attachVideoPlayback(
       });
     } catch { /* A blocked resume leaves useful Play controls on the same video. */ }
   }
-  function beforeMetadata() {
-    // A host renewal may restore its own interim paused/time-zero snapshot in
-    // this dispatch. The unfinished native switch has the authoritative intent.
+  function preserveSwitchIntentDuringMetadata() {
     restoringMetadata = true;
     queueMicrotask(() => { restoringMetadata = false; });
   }
@@ -102,11 +98,13 @@ export function attachVideoPlayback(
       const state = pending;
       pending = undefined;
       if (!state) return;
-      if (state.time > 0) {
+      // Clear a native poster at zero without undoing an authored opening seek.
+      const pausedAtStart = !state.playing && video.poster && video.currentTime === 0;
+      if (state.time > 0 || pausedAtStart) {
         try { video.currentTime = Number.isFinite(video.duration) ? Math.min(state.time, video.duration) : state.time; }
         catch { /* Some native streams are not seekable until their first frame. */ }
       }
-      if (state.playing) tryPlay(request);
+      if (state.playing && (mode !== "project" || !video.paused)) tryPlay(request);
       else video.pause();
     };
     video.addEventListener("loadedmetadata", restoreMetadata, { once: true });
@@ -115,7 +113,6 @@ export function attachVideoPlayback(
     const request = ++nativeRequest;
     pending = state;
     restorePending(request);
-    // Disable element autoplay: changing quality on a paused film must not play.
     video.autoplay = false;
     if (!video.paused) expectedPauses++;
     nativeUrl = target;
@@ -146,9 +143,8 @@ export function attachVideoPlayback(
           if (target && target !== nativeUrl) restoreNative(target, pending ?? snapshot());
         });
       };
-      // The player's own renewal metadata listener restores its playhead first.
-      // Otherwise an early manifest response could snapshot time zero.
-      if (video.readyState >= 1 && !pending) publish();
+      const playheadReady = video.readyState >= 1 && !pending;
+      if (playheadReady) publish();
       else {
         const ready = () => { video.removeEventListener("loadedmetadata", ready); queueMicrotask(publish); };
         video.addEventListener("loadedmetadata", ready, { once: true });
@@ -158,6 +154,7 @@ export function attachVideoPlayback(
   }
   function startNative(state = pending) {
     if (disposed || usingNative) return;
+    if (!state && mode === "project") state = snapshot();
     usingNative = true;
     player?.destroy();
     player = undefined;
@@ -169,7 +166,7 @@ export function attachVideoPlayback(
   }
   video.addEventListener("error", unavailable);
   video.addEventListener("play", startLoading);
-  video.addEventListener("loadedmetadata", beforeMetadata, true);
+  video.addEventListener("loadedmetadata", preserveSwitchIntentDuringMetadata, true);
   void import("hls.js").then(({ default: Hls }) => {
     if (disposed) return;
     if (!Hls.isSupported()) return nativeSupported ? startNative() : unavailable();
@@ -210,15 +207,14 @@ export function attachVideoPlayback(
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       manifestParsed = true;
       choices();
-      // A paused private refresh still needs metadata to restore its position.
       if (!disposed && player === hls && (video.autoplay || video.preload !== "none" || !video.paused)) startLoading();
     });
     hls.on(Hls.Events.LEVELS_UPDATED, choices);
-    // A refreshed native fallback may recover on MSE this time. Preserve an
-    // interrupted native switch's state in that case too.
     if (pending) restorePending(++nativeRequest);
     hls.loadSource(url);
+    const handoff = mode === "project" && !video.paused;
     hls.attachMedia(video);
+    if (handoff && video.paused) tryPlay(nativeRequest);
     if (!video.paused) startLoading();
   }).catch(() => {
     if (!disposed) {
@@ -231,10 +227,10 @@ export function attachVideoPlayback(
     disposed = true;
     if (pending) {
       const carry = { source, state: pending };
-      interruptedSwitches.set(video, carry);
-      // Only the immediate replacement attachment may inherit an unfinished
-      // native switch; later mounts must not resurrect an abandoned playhead.
-      queueMicrotask(() => { if (interruptedSwitches.get(video) === carry) interruptedSwitches.delete(video); });
+      sameTurnSwitches.set(video, carry);
+      queueMicrotask(() => {
+        if (sameTurnSwitches.get(video) === carry) sameTurnSwitches.delete(video);
+      });
     }
     controller.abort();
     clearRestore();
@@ -242,7 +238,7 @@ export function attachVideoPlayback(
     video.removeEventListener("play", startLoading);
     video.removeEventListener("play", rememberPlay);
     video.removeEventListener("pause", rememberPause);
-    video.removeEventListener("loadedmetadata", beforeMetadata, true);
+    video.removeEventListener("loadedmetadata", preserveSwitchIntentDuringMetadata, true);
     player?.destroy();
     video.pause();
     video.removeAttribute("src");
@@ -251,8 +247,20 @@ export function attachVideoPlayback(
 }
 
 /** One presentation prop; playback and fullscreen remain tied to the original video. */
-export function createFilmPlayer(video: HTMLVideoElement, options: Omit<VideoPlayerOptions, "attachSource"> = {}) {
-  return enhanceVideoPlayer(video, {
-    ...options, onMeasurement: options.onMeasurement ?? localVideoDiagnostics(), attachSource: attachVideoPlayback,
+export function createFilmPlayer(
+  video: HTMLVideoElement, options: Omit<VideoPlayerOptions, "attachSource"> = {}, mode: "film" | "project" = "film",
+) {
+  let resumeAt: number | undefined;
+  const header = video.hasAttribute("data-project-film") && video.ownerDocument.querySelector("body > header");
+  const player = enhanceVideoPlayer(video, {
+    ...(header && { qualityMenuTopInset: () => header.getBoundingClientRect().bottom }),
+    ...options, onMeasurement: options.onMeasurement ?? localVideoDiagnostics(),
+    attachSource: (video, url, quality) => attachVideoPlayback(video, url, quality, mode, resumeAt),
   });
+  if (mode === "film" && !video.dataset.start) return player;
+  return { ...player, setSource(url: string, source?: Parameters<typeof player.setSource>[1]) {
+    if (!source?.preserve) resumeAt = undefined;
+    else if (video.readyState >= 1 || video.currentTime > 0) resumeAt = video.currentTime;
+    player.setSource(url, source);
+  } };
 }

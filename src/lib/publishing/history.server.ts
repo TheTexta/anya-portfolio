@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HttpError } from "../cms/http.server";
-import { identifier, parseBlocks, revision, text } from "./content";
+import { identifier, parseBlocks, parseProjectDetails, revision, text } from "./content";
 import { databaseError, rpc } from "./database.server";
 import { savePost } from "./operations.server";
 
@@ -14,12 +14,13 @@ export async function readHistoryVersion(client: SupabaseClient, id: string, sou
   if (!/^(0|[1-9][0-9]{0,9})$/.test(source)) throw new HttpError(400, "Invalid history revision.");
   const sourceRevision = revision(Number(source));
   const { data, error } = await client.from("anya_work_post_history")
-    .select("title, category_id, blocks").eq("post_id", identifier(id)).eq("revision", sourceRevision).maybeSingle();
+    .select("title, category_id, blocks, project_details").eq("post_id", identifier(id)).eq("revision", sourceRevision).maybeSingle();
   databaseError(error);
   if (!data) throw new HttpError(404, "Saved version not found.");
   return {
     revision: sourceRevision, title: text(data.title, "Title", 200),
-    categoryId: identifier(data.category_id), blocks: parseBlocks(data.blocks),
+    categoryId: identifier(data.category_id), blocks: parseBlocks(data.blocks, { stored: true }),
+    projectDetails: parseProjectDetails(data.project_details),
   };
 }
 
@@ -42,13 +43,6 @@ export async function restoreDraft(
   const postId = identifier(id);
   const currentRevision = revision(input.revision);
   const sourceRevision = revision(input.sourceRevision);
-  const { data, error } = await client.from("anya_work_post_history")
-    .select("title, category_id, blocks").eq("post_id", postId).eq("revision", sourceRevision).maybeSingle();
-  databaseError(error);
-  if (!data) throw new HttpError(404, "Saved version not found.");
-  // Reuse exactly the current save path: validate text/blocks, strip media URLs,
-  // require live asset/category IDs, reject stale tabs and in-flight publication.
-  return savePost(client, postId, {
-    revision: currentRevision, title: data.title, categoryId: data.category_id, blocks: data.blocks,
-  });
+  const draft = await readHistoryVersion(client, postId, String(sourceRevision));
+  return savePost(client, postId, { ...draft, revision: currentRevision });
 }

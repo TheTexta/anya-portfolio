@@ -10,23 +10,22 @@ related_targets:
 
 # Portfolio editor
 
-Mode: Operate. Audience: Anya, maintaining the homepage and publishing her work without code.
-Scope: protected sign-in, Homepage and Blog posts navigation, biography/link previews, résumé replacement, and ordered category controls.
+Mode: Operate. Anya edits her homepage and publishes projects without code.
 
 ## Direction contract
 
-THESIS: Separate the two editing jobs. Homepage presents the biography and its link details first, with résumé and categories below. Blog posts opens a dedicated writing workspace.
+THESIS: Keep [Homepage, Projects and Media](../../docs/cms-requirements.md) distinct.
 
-OWN-WORLD: Shared CMS release 1.0.0 now supplies the user-requested portfolio-workspace monochrome square visual system: self-hosted Red Hat Text/Display, shared navigation and system/light/dark tokens. This applies only under the admin `.cms` boundary; preserve public Inter/Source Serif styling. Inputs and actions have explicit labels and keyboard focus; primary buttons and form fields have 44px minimum heights. Inline linked phrases retain the paragraph's natural line boxes.
+OWN-WORLD: Follow the [workspace boundary](../../docs/shared-workspace.md). Preserve the public design inside private previews.
 
-STORY: Sign in, rewrite text, select words to link, adjust the selected link's preview, inspect an inline preview, then explicitly publish. Errors retain edits and explain recovery.
+STORY: Edit a phrase, choose its destination, preview the draft and review what will go live.
 
-FIRST VIEWPORT: Shared workspace navigation precedes a compact title/action header and publication status. Paragraph tools and text own the wider desktop column; the selected link's fields and preview occupy the adjacent narrower column. At phone widths they stack in that reading order. Posts retain their writing workflow with library reuse, block navigation/reordering, private device-width content previews, publication review and plain-text revision comparison.
+FIRST VIEWPORT: Keep publication status visible above the [biography editor](../../DESIGN.md#administration).
 
-FORM: User-pinned simple editor in the established visual world; no new visual identity or concept tournament. seed: none (unavailable).
+FORM: Keep the established editing layout.
 
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+FINISH: Record review findings and [image provenance](../../src/assets/SOURCES.md).
 
 ## Boundaries and states
 
-The CMS-disabled state is a setup message, never a bypass. Handle absent selection, no links, invalid destinations, upload validation/failure, session expiry, publishing, revision conflict, and success. See `docs/admin-cms.md` and `docs/work-publishing.md` for the two publishing workflows.
+Check disabled access and recovery in [Homepage](../../docs/admin-cms.md) and [Projects](../../docs/work-publishing.md).

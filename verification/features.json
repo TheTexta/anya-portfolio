@@ -39,6 +39,8 @@
         "tests/player/playwright.config.ts",
         "tests/player/backend.ts",
         "tests/player/player.spec.ts",
+        "tests/player/cinematic.spec.ts",
+        "tests/player/media-preview.spec.ts",
         "tests/player/early-preview.spec.ts",
         "tests/player/quality-adapter.spec.ts",
         "tests/player/quality-real.spec.ts"

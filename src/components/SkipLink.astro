@@ -1,0 +1,32 @@
+---
+interface Props { target: string }
+---
+<a class="skip-link recovery-action" data-work-background href={`#${Astro.props.target}`}>
+  <span class="link-ink">Skip to content</span>
+</a>
+
+<script is:inline>
+  document.currentScript.previousElementSibling.addEventListener("click", event => {
+    if (document.readyState === "complete" || event.defaultPrevented || event.button !== 0 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = document.getElementById(event.currentTarget.hash.slice(1));
+    if (!target) return;
+    // A native fragment during loading can refocus the target after the reader tabs on.
+    event.preventDefault();
+    target.focus({ preventScroll: true });
+    target.scrollIntoView();
+  });
+</script>
+
+<style>
+  .skip-link {
+    position: fixed;
+    inset-block-start: max(.5rem, env(safe-area-inset-top));
+    inset-inline-start: max(.5rem, env(safe-area-inset-left));
+    z-index: 40;
+    padding-inline: .75rem;
+    background: white;
+    color: black;
+  }
+  .skip-link:not(:focus) { clip-path: inset(50%); }
+</style>

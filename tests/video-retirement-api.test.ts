@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { APIContext } from "astro";
 import { ALL } from "../src/pages/api/internal/video-retirements";
 
-const secret = "1a".repeat(32); // synthetic; never use this value in a deployment
+const secret = "1a".repeat(32);
 const base = "https://anya.example.test/api/internal/video-retirements";
 
 test("scheduler endpoint fails closed: POST + dedicated header only, no cookies/query/body overrides", async () => {

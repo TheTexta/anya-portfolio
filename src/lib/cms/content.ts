@@ -62,13 +62,21 @@ function text(value: unknown, name: string, max: number, required = false): stri
 
 export function safeLink(value: unknown): string {
   const href = text(value, "Link address", 2048, true).trim();
+  let url: URL;
   try {
-    const url = new URL(href);
+    url = new URL(href);
     if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error();
-    return url.href;
   } catch {
     throw new ContentError("Enter a complete https:// or http:// link without a username or password.");
   }
+  // Node and browser engines differ on escaping these two path characters.
+  url.pathname = url.pathname.replace(/[\^|]/g, encodeURIComponent);
+  return text(url.href, "Link address", 2048, true);
+}
+
+export function internationalHostname(href: string): string | undefined {
+  const { hostname } = new URL(href);
+  return /(^|\.)xn--/.test(hostname) ? hostname : undefined;
 }
 
 export function parseContact(value: unknown): ContactContent {
@@ -88,25 +96,25 @@ export function parseContact(value: unknown): ContactContent {
 
 function parseCaseStudies(value: unknown): CaseStudySlot[] {
   if (!Array.isArray(value) || value.length !== caseStudyLabels.length) {
-    throw new ContentError("Use three case study slots. Leave unused projects empty.");
+    throw new ContentError("Use three Selected work placements. Leave unused placements empty.");
   }
   const slugs = new Set<string>();
   return value.map((item, i) => {
     const slot = object(item);
-    const label = text(slot.label, `Category label ${i + 1}`, 40, true).trim();
+    const label = slot.label === "" ? "" : text(slot.label, `Category label ${i + 1}`, 40, true).trim();
     const slug = slot.slug;
     if (slug !== null) {
       if (typeof slug !== "string" || slug.length > 100 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
-        throw new ContentError("Choose a published project for each case study.");
+        throw new ContentError("Choose a published project for each Selected work placement.");
       }
-      if (slugs.has(slug)) throw new ContentError("Choose a different project for each case study.");
+      if (slugs.has(slug)) throw new ContentError("Choose a different project for each Selected work placement.");
       slugs.add(slug);
     }
     return { label, slug };
   });
 }
 
-export function parseDocument(value: unknown): PortfolioDocument {
+export function parseDocument(value: unknown, options?: { allowEmptyBiography?: boolean }): PortfolioDocument {
   const doc = object(value);
   if (doc.version !== 1 || !Array.isArray(doc.segments) || !Array.isArray(doc.links) ||
       doc.segments.length > 500 || doc.links.length > 50) {
@@ -120,7 +128,7 @@ export function parseDocument(value: unknown): PortfolioDocument {
     if (!LINK_ID.test(id) || ids.has(id)) throw new ContentError("Each link must have a unique identifier.");
     ids.add(id);
     let image: PreviewImage | null = null;
-    if (link.image !== null) {
+    if (link.image !== null && link.image !== undefined) {
       const candidate = object(link.image);
       if (candidate.kind === "bundled" && (candidate.id === "tvm" || candidate.id === "post-credits")) {
         image = { kind: "bundled", id: candidate.id };
@@ -133,10 +141,10 @@ export function parseDocument(value: unknown): PortfolioDocument {
     return {
       id,
       href: safeLink(link.href),
-      title: text(link.title, "Preview title", 160, true).trim(),
-      summary: text(link.summary, "Preview description", 600).trim(),
+      title: text(link.title ?? "", "Preview title", 160).trim(),
+      summary: text(link.summary ?? "", "Preview description", 600).trim(),
       image,
-      imageAlt: text(link.imageAlt, "Image description", 200, image !== null).trim(),
+      imageAlt: text(link.imageAlt ?? "", "Image description", 200, image !== null).trim(),
     };
   });
 
@@ -159,10 +167,16 @@ export function parseDocument(value: unknown): PortfolioDocument {
     if (previous && previous.linkId === linkId) previous.text += valueText;
     else segments.push(linkId ? { text: valueText, linkId } : { text: valueText });
   }
-  if (length > 20000 || !segments.some((segment) => segment.text.trim())) {
+  if (length > 20000 || (!options?.allowEmptyBiography && !segments.some((segment) => segment.text.trim()))) {
     throw new ContentError("Write a paragraph of between 1 and 20,000 characters.");
   }
   if (links.some((link) => !used.has(link.id))) throw new ContentError("Remove unused link details before publishing.");
+  for (const link of links) {
+    if (!link.title) {
+      link.title = segments.filter(segment => segment.linkId === link.id)
+        .map(segment => segment.text).join(" ").trim().slice(0, 160) || "Link";
+    }
+  }
   const document: PortfolioDocument = { version: 1, segments, links };
   if (doc.caseStudies !== undefined) document.caseStudies = parseCaseStudies(doc.caseStudies);
   if (doc.contact !== undefined) document.contact = parseContact(doc.contact);

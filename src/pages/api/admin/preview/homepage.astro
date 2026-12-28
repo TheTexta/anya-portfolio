@@ -1,0 +1,31 @@
+---
+import HomepageContent from "../../../../components/HomepageContent.astro";
+import PrivatePreviewDocument from "../../../../components/PrivatePreviewDocument.astro";
+import { defaultContact } from "../../../../lib/cms/contact";
+import { parseDocument } from "../../../../lib/cms/content";
+import { readJson } from "../../../../lib/cms/http.server";
+import { authorizePreview, previewError } from "../../../../lib/cms/preview.server";
+import { text } from "../../../../lib/publishing/content";
+import { loadCaseStudies, loadWorkIndex } from "../../../../lib/publishing/public.server";
+import { hasAvailableResume } from "../../../../lib/publishing/resume.server";
+
+let document, index, studies, hasResume;
+try {
+  await authorizePreview(Astro);
+  const { contact, ...input } = await readJson(Astro.request);
+  document = parseDocument(input, { allowEmptyBiography: true });
+  document.contact = contact && typeof contact === "object" && "message" in contact
+    ? { ...defaultContact, message: text(contact.message, "Contact paragraph", 600, false) }
+    : defaultContact;
+  [index, hasResume] = await Promise.all([
+    loadWorkIndex().catch(() => null),
+    hasAvailableResume().catch(() => false),
+  ]);
+  studies = await loadCaseStudies(document.caseStudies, index).catch(() => []);
+} catch (error) {
+  return previewError(error);
+}
+---
+<PrivatePreviewDocument kind="homepage">
+  <HomepageContent document={document} index={index} studies={studies} hasResume={hasResume} privatePreview />
+</PrivatePreviewDocument>

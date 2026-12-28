@@ -5,6 +5,24 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { offlineBuildEnvironment, supportedNodeVersion } from "../scripts/local-environment.mjs";
 
+test("CMS-011: preflight emits only validated international hosts and suppresses partial output", () => {
+  const preflight = (urls: string[]) => spawnSync(process.execPath,
+    ["--import", "tsx", "scripts/check-homepage-links.mjs"], {
+      input: urls.map(href => JSON.stringify({ href })).join("\n"), encoding: "utf8",
+    });
+  const links = ["https://ordinary.example/", "https://xn--bcher-kva.example/private?q=secret",
+    "https://xn--bcher-kva.example:8443/other"];
+  const valid = preflight(links);
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.deepEqual(JSON.parse(valid.stdout), ["xn--bcher-kva.example"]);
+  const invalid = preflight([...links, "https://xn--abc.example/secret", "https://example.test"]);
+  assert.equal(invalid.status, 1);
+  assert.equal(invalid.stdout, "");
+  assert.match(invalid.stderr, /row 4/);
+  assert.match(invalid.stderr, /row 5/);
+  assert.doesNotMatch(invalid.stderr, /secret|example/);
+});
+
 test("local Node diagnostic matches the supported release range", () => {
   for (const version of ["22.23.4", "v22.23.4", "22.24.0", "22.99.99"]) assert.equal(supportedNodeVersion(version), true);
   for (const version of ["20.99.99", "22.23.3", "22.22.99", "23.0.0", "garbage"]) assert.equal(supportedNodeVersion(version), false);

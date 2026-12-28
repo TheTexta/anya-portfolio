@@ -3,17 +3,23 @@ import EditorialParagraph from "./EditorialParagraph.astro";
 import type { ContactContent } from "../lib/cms/content";
 import { contactParts } from "../lib/cms/contact";
 
-interface Props { contact?: ContactContent; hasResume: boolean }
-const { contact, hasResume } = Astro.props;
-// A biography-only outage snapshot has no live contact destinations.
+interface Props { contact?: ContactContent; hasResume: boolean; resumeUnavailable?: boolean; privatePreview?: boolean }
+const { contact, hasResume, resumeUnavailable, privatePreview } = Astro.props;
 const parts = contact ? contactParts(contact, hasResume) : [{ text: "Contact details are temporarily unavailable.", href: undefined }];
 ---
 
 <section id="contact" aria-label="Contact" tabindex="-1"
-  class="relative isolate flex min-h-[calc(100svh-var(--header-height)-var(--footer-height))] items-center justify-center overflow-clip py-20 focus:outline-none">
+  class="relative isolate flex min-h-[calc(100svh-var(--header-height)-var(--footer-height))] flex-col items-center justify-center overflow-clip py-20 focus:outline-none">
   <EditorialParagraph class="relative text-pretty">
-    {parts.map(({text, href}) => href ? <a href={href} class="link-ink decoration-dotted">{text}</a> : text)}
+    {parts.map(({text, href}) => href ? <a href={privatePreview ? undefined : href} role={privatePreview ? "link" : undefined}
+      aria-disabled={privatePreview || undefined} aria-describedby={href === "/resume" ? "resume-download" : undefined}
+      class="link-ink decoration-dotted">{text}</a> : text)}
   </EditorialParagraph>
+  {(!contact || resumeUnavailable) && <div class="mt-4 w-5/6 max-w-(--editorial-width)">
+    {contact && <p>The résumé is temporarily unavailable.</p>}
+    <a href={`${Astro.url.pathname}${Astro.url.search}`} class="recovery-action"><span class="link-ink">Retry</span></a>
+  </div>}
+  {hasResume && <span id="resume-download" hidden>Downloads a PDF.</span>}
 </section>
 
 <style>
@@ -31,8 +37,8 @@ const parts = contact ? contactParts(contact, hasResume) : [{ text: "Contact det
 
   const contact = document.querySelector<HTMLElement>("#contact")!;
   const paragraph = contact.querySelector("p")!;
+  const hasDestinations = Boolean(paragraph.querySelector("a"));
   const motion = matchMedia("(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)");
-  // A decorative text-only layer keeps links, selection and focus on the original.
   const ink = paragraph.cloneNode(false) as HTMLParagraphElement;
   ink.classList.add("ink");
   const letters: HTMLSpanElement[] = [];
@@ -76,7 +82,8 @@ const parts = contact ? contactParts(contact, hasResume) : [{ text: "Contact det
   }
 
   contact.addEventListener("pointermove", event => {
-    if (!motion.matches || event.pointerType === "touch" || event.buttons) return wake.leave();
+    if (!hasDestinations || !motion.matches || event.pointerType === "touch" || event.buttons || !document.getSelection()?.isCollapsed) return wake.leave();
+    if (!event.movementX && !event.movementY) return;
     wake.move(event.clientX, event.clientY, event.timeStamp);
     if (!frame) frame = requestAnimationFrame(registerInk);
   }, { passive: true });
@@ -88,6 +95,11 @@ const parts = contact ? contactParts(contact, hasResume) : [{ text: "Contact det
     ink.hidden = true;
   }
   contact.addEventListener("pointerleave", () => wake.leave());
+  contact.addEventListener("pointerdown", resetInk);
+  document.addEventListener("selectionchange", () => {
+    if (frame && !document.getSelection()?.isCollapsed) resetInk();
+  });
+  document.addEventListener("keydown", resetInk);
   window.addEventListener("blur", resetInk);
   document.addEventListener("visibilitychange", resetInk);
   motion.addEventListener("change", resetInk);

@@ -6,14 +6,12 @@ test.use({launchOptions: {args: ["--use-angle=swiftshader", "--enable-unsafe-swi
 
 const fragment = await readFile(new URL("../../src/components/folded-stripes.frag", import.meta.url), "utf8");
 
-// Independently remap the complete pigment weights, but reuse the actual light
-// field instead of duplicating its math. Its mask independence is checked below.
-const start = fragment.indexOf("  vec3 violet = vec3(");
-const end = fragment.indexOf("  // Fixed to the paper", start);
+const start = fragment.indexOf("  vec3 ink = mix(");
+const end = fragment.indexOf("  vec2 paper =", start);
 if (start < 0 || end < 0) throw new Error("Cannot locate the marbled pigment block");
 const reference = fragment.slice(0, start) + `
-  vec3 violet = vec3(0.69, 0.07, 0.76), red = vec3(0.95, 0.055, 0.23);
-  vec3 rose = vec3(1.0, 0.36, 0.56), indigo = vec3(0.48, 0.10, 0.70);
+  vec3 violet = vec3(176, 18, 194)/255.0, red = vec3(242, 14, 59)/255.0;
+  vec3 rose = vec3(255, 92, 143)/255.0, indigo = vec3(122, 26, 179)/255.0;
   vec4 weights = vec4((1.0 - pool)*(1.0 - blush), pool*(1.0 - blush), blush, 0.0);
   weights *= 1.0 - lip;
   weights.y += lip;
@@ -24,7 +22,7 @@ const reference = fragment.slice(0, start) + `
 
   float grooves;
   vec3 glint = discHighlight(paperInk, level, hover, grooves);
-  vec3 print = mix(mix(paperInk, vec3(1.0, 0.98, 1.0), glint), mix(nameInk, indigo, glint), glyphCoverage());
+  vec3 print = mix(mix(paperInk, vec3(255, 250, 255)/255.0, glint), mix(nameInk, indigo, glint), glyphCoverage());
 ` + fragment.slice(end);
 const grainReturn = "  return print + (0.035 + 0.030*bleed)*grain;";
 if (!fragment.includes(grainReturn)) throw new Error("Cannot locate the final grain mixture");
@@ -58,8 +56,6 @@ async function render(page: Page, source: string, frame: typeof still, masks: nu
       precision highp float;
       #define varying in
       #define texture2D texture
-      #define MARBLED_INK 1
-      #define DISC_FINISH 1
       out vec4 fragColor;
       #define gl_FragColor fragColor
       ${source}`);
@@ -102,7 +98,7 @@ async function pixelDifference(left: Buffer, right: Buffer) {
   return {max, mean: total / a.length, outlierFraction: above12 / a.length};
 }
 
-test("D remaps every pigment and pearl to indigo using one mask-independent reflection", async ({ page }) => {
+test("the marbling remaps every pigment and pearl to indigo using one mask-independent reflection", async ({ page }) => {
   const frames = [
     still,
     {width: 341, height: 600, time: 2.3, seed: [-0.7, 0.4, 0.8, -0.2], hover: 0.75},
@@ -147,11 +143,10 @@ test("a pearly reflection crosses only the letters and leaves the original ink b
   expect(await render(page, fragment, frame, [0, 255], 1)).toEqual(initial);
 });
 
-test("D's fallback pair is encoded from the same corrected zero-time artwork", async ({ page }) => {
+test("the fallback pair is encoded from the same zero-time artwork", async ({ page }) => {
   const images = await render(page, fragment, still, [0, 255]);
   for (const [index, suffix] of ["", "-name"].entries()) {
     const asset = await readFile(new URL(`../../src/assets/marbled-disc${suffix}.webp`, import.meta.url));
-    // Apply the documented encoding settings before comparing decoded pixels.
     const encoded = await sharp(Buffer.from(images[index]!, "base64")).webp({quality: 90}).toBuffer();
     const metadata = await sharp(asset).metadata();
     expect([metadata.width, metadata.height]).toEqual([still.width, still.height]);
@@ -162,4 +157,29 @@ test("D's fallback pair is encoded from the same corrected zero-time artwork", a
     expect(max, suffix || "paper").toBeLessThanOrEqual(24);
     expect(mean, suffix || "paper").toBeLessThan(0.5);
   }
+});
+
+test("seven deterministic references preserve the curl, paper and glints", async ({ page }) => {
+  const frames = [
+    {seed: [0, 0, 0, 0], time: 0},
+    {seed: [-0.7, 0.4, 0.8, -0.2], time: 2.3},
+    {seed: [0.6, -0.8, -0.5, 0.9], time: 8.1},
+    {seed: [-0.83, -0.28, -0.72, 0.35], time: 4},
+    {seed: [0.46, 0.73, 0.29, -0.85], time: 6.9},
+    {seed: [0.23, -0.47, 0.91, 0.11], time: 11},
+    {seed: [-0.39, 0.88, -0.19, -0.66], time: 15},
+  ];
+  const width = 170, height = 300;
+  const samples = [];
+  for (const [index, frame] of frames.entries()) {
+    const [image] = await render(page, fragment, {...still, ...frame, width, height}, [0]);
+    samples.push({input: Buffer.from(image!, "base64"), left: index * width, top: 0});
+  }
+  const composite = await sharp({
+    create: {width: width * frames.length, height, channels: 3, background: "black"},
+  }).composite(samples).webp({quality: 90}).toBuffer();
+  const reference = await readFile(new URL("../fixtures/artwork-reference.webp", import.meta.url));
+  const {mean, outlierFraction} = await pixelDifference(reference, composite);
+  expect(mean).toBeLessThan(0.5);
+  expect(outlierFraction).toBeLessThanOrEqual(0.00001);
 });

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fromBodyBlocks, inlineToText, textToInline, toBodyBlocks } from "../src/scripts/publishing-blocks";
 import { safeLink, type WorkBlock } from "../src/scripts/publishing-api";
+import { parseBlocks } from "../src/lib/publishing/content";
 import { fingerprintVideo, sameVideoFile, videoContentType } from "../src/scripts/publishing-videos";
 import { transferVideo, type MultipartVideoState } from "../src/lib/shared-video/upload";
 
@@ -9,11 +10,21 @@ test("BlockNote adapters round-trip ordered text, UTF-16 links, and media metada
   const blocks: WorkBlock[] = [
     { type: "heading", text: "A film project" },
     { type: "paragraph", text: "Watch 🎬 TVM.", links: [{ start: 9, end: 12, href: "https://tvmtelevision.com/" }] },
-    { type: "image", assetId: "image-id", url: "/private/image-id", alt: "Anya behind the camera.", caption: "On set." },
+    { type: "image", assetId: "image-id", url: "/private/image-id", alt: "Anya behind the camera.", caption: "On set.",
+      dimensions: {width: 930, height: 680} },
     { type: "video", videoId: "video-id", caption: "Original film.", playbackUrl: "https://media.example.test/master.m3u8", posterUrl: "https://media.example.test/poster.jpg" },
     { type: "paragraph", text: "After the screening." },
   ];
   assert.deepEqual(fromBodyBlocks(toBodyBlocks(blocks)), blocks);
+});
+
+test("lost-save recovery compares identical serialized captioned images after a server round trip", () => {
+  const assetId = "00000000-0000-4000-8000-000000000001";
+  const submitted = fromBodyBlocks(toBodyBlocks([
+    {type:"image", assetId, alt:"Anya directing", caption:"On set."},
+    {type:"image", assetId, alt:"", decorative:true, caption:"Closing shot."},
+  ]));
+  assert.equal(JSON.stringify(parseBlocks(submitted)), JSON.stringify(submitted));
 });
 
 test("inline links retain surrogate-pair offsets and consecutive same-address text", () => {

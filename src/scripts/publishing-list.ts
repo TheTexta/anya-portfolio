@@ -1,4 +1,4 @@
-import { message, PublishingError, requestPublishing, type WorkCategory, type WorkPost } from "./publishing-api";
+import { message, publicationState, PublishingError, requestPublishing, type WorkCategory, type WorkPost } from "./publishing-api";
 
 type ListedPost = Omit<WorkPost, "blocks">;
 
@@ -39,7 +39,7 @@ function initialize() {
     const post = selected;
     if (!post || !review.open || deleting || confirm.disabled) return;
     deleting = true; cancel.disabled = true; confirm.disabled = true;
-    feedback.textContent = "Deleting post…";
+    feedback.textContent = "Deleting project…";
     try {
       const result = await requestPublishing<{ deletedId: string }>(`/posts/${encodeURIComponent(post.id)}/delete`, "POST", {
         revision: post.revision, slug: post.slug, confirm: "delete-permanently",
@@ -55,7 +55,7 @@ function initialize() {
       needsRefresh.add(post.id);
       render();
       feedback.textContent = error instanceof PublishingError && error.status < 500
-        ? error.message : "Deletion not confirmed. Reload the list to check whether the post is still there.";
+        ? error.message : "Deletion not confirmed. Reload the list to check whether the project is still there.";
       cancel.textContent = "Close";
     } finally {
       deleting = false; cancel.disabled = false;
@@ -65,23 +65,23 @@ function initialize() {
 
   function render() {
     const list = get("post-list"); list.replaceChildren();
-    const visible = posts.filter((post) => filter.value === "all" || post.status === filter.value);
+    const visible = posts.filter((post) => filter.value === "all" || publicationState(post).value === filter.value);
     for (const post of visible) {
       const row = document.createElement("li"); row.className = "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-5";
       const link = document.createElement("a"); link.href = `/admin/posts/${encodeURIComponent(post.id)}`;
-      link.className = "min-w-0 flex-1 py-2 text-base font-medium underline underline-offset-4 break-words focus-visible:outline-2 focus-visible:outline-offset-4";
-      link.textContent = post.title || "Untitled post";
+      link.className = "cms-link cms-target cms-project-link min-w-0 flex-1 py-2 wrap-anywhere";
+      link.textContent = post.title || "Untitled project";
       const info = document.createElement("div"); info.className = "flex flex-wrap items-center gap-x-5 gap-y-2 text-sm";
       const categoryName = document.createElement("span"); categoryName.textContent = categories.find((item) => item.id === post.categoryId)?.name || "Uncategorised";
       const state = document.createElement("span"); state.className = "border border-black px-2 py-1";
-      state.textContent = post.status === "published" ? "Published" : "Draft";
+      state.textContent = publicationState(post).label;
       info.append(categoryName, state);
       if (needsRefresh.has(post.id)) {
-        const note = document.createElement("span"); note.textContent = "Reload to check this post.";
+        const note = document.createElement("span"); note.textContent = "Reload to check this project.";
         info.append(note);
       } else if (post.status === "draft" && Number.isSafeInteger(post.revision)) {
         const remove = document.createElement("button");
-        remove.type = "button"; remove.className = "cms-link min-h-11"; remove.textContent = "Delete";
+        remove.type = "button"; remove.className = "cms-link cms-target"; remove.textContent = "Delete";
         remove.setAttribute("aria-label", `Delete “${post.title}”`);
         remove.setAttribute("aria-haspopup", "dialog");
         remove.addEventListener("click", () => reviewDeletion(post));
@@ -90,14 +90,15 @@ function initialize() {
       row.append(link, info); list.append(row);
     }
     list.hidden = !visible.length;
-    const summary = visible.length ? `${visible.length} ${visible.length === 1 ? "post" : "posts"}.`
-      : posts.length ? "No posts match this filter." : "No posts yet. Create your first draft above.";
+    const summary = visible.length ? `${visible.length} ${visible.length === 1 ? "project" : "projects"}.`
+      : posts.length ? "No projects match this filter." : "No projects yet. Create your first draft above.";
     get("posts-status").textContent = mediaCleanupPending
-      ? `${summary} Older video links may still work while cleanup is pending. Refresh this page in a few minutes.`
+      ? `${summary} Film cleanup is pending. Refresh this page in a few minutes.`
       : summary;
   }
   async function load() {
-    get("posts-retry").hidden = true; get("posts-status").textContent = "Loading posts…";
+    get("posts-retry").hidden = true; get("posts-status").textContent = "Loading projects…";
+    get("new-post-status").textContent = "Wait for project categories to load.";
     try {
       const [categoryResult, result] = await Promise.all([
         requestPublishing<{ categories: WorkCategory[] }>("/categories"),
@@ -106,9 +107,12 @@ function initialize() {
       categories = categoryResult.categories; posts = result.posts; mediaCleanupPending = result.mediaCleanupPending;
       category.replaceChildren(new Option("Choose a category", ""));
       categories.forEach((item) => category.append(new Option(item.name, item.id)));
-      category.disabled = !categories.length; create.disabled = !categories.length; render();
-      get("new-post-status").textContent = categories.length ? "" : "Add a work category in Homepage before creating a post.";
-    } catch (error) { get("posts-status").textContent = message(error); get("posts-retry").hidden = false; }
+      category.disabled = !categories.length; create.disabled = !categories.length; filter.disabled = false; render();
+      get("new-post-status").textContent = categories.length ? "" : "Add a category under Homepage → Project categories to create a project.";
+    } catch (error) {
+      get("posts-status").textContent = message(error); get("posts-retry").hidden = false;
+      get("new-post-status").textContent = "Project categories could not load. Choose Try again below.";
+    }
   }
   get("posts-retry").addEventListener("click", () => void load());
   filter.addEventListener("change", render);

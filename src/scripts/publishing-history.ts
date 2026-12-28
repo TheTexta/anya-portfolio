@@ -1,4 +1,4 @@
-import { message, requestPublishing, type WorkBlock } from "./publishing-api";
+import { message, requestPublishing, type WorkPost } from "./publishing-api";
 import { describeDraft } from "./publishing-review";
 
 type HistoryPage = {
@@ -8,7 +8,7 @@ type HistoryPage = {
 
 export function installHistory(
   path: string, current: () => number, restore: (revision: number) => Promise<void>,
-  draft: () => { title: string; categoryId: string | null; blocks: WorkBlock[] },
+  draft: () => Pick<WorkPost, "title" | "categoryId" | "blocks" | "projectDetails">,
   categoryName: (id: string | null) => string,
 ) {
   const dialog = document.querySelector<HTMLDialogElement>("#post-history")!;

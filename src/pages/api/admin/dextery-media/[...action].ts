@@ -46,7 +46,7 @@ export const ALL: APIRoute = async ({ cookies, request }) => {
     if (collection && write) {
       const { filename, size, contentType, fingerprint } = await readJson(request);
       if (!isSharedMediaType(contentType)) {
-        throw new HttpError(415, "Choose an image, GIF, audio file or PDF. Upload films in the post editor.");
+        throw new HttpError(415, "Choose an image, GIF, audio file or PDF. Upload films in the project editor.");
       }
       const headers = new Headers({ "Content-Type": "application/json" });
       const key = request.headers.get("Idempotency-Key");

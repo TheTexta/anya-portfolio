@@ -34,9 +34,9 @@ async function openEditor(page: Page, options: { previewReady?: boolean; diagnos
   await page.getByLabel("Email", { exact: true }).fill("anya@example.test");
   await page.getByLabel("Password", { exact: true }).fill("test-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Portfolio editor" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Homepage", exact: true })).toBeVisible();
   await page.goto(`/admin/posts/${id}${options.diagnostics ? "?videoDiagnostics=1" : ""}`);
-  await expect(page.getByRole("textbox", { name: "Post body" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
   return { state, draft, writes, reads: () => reads, previews: () => previews };
 }
 
@@ -54,22 +54,48 @@ test.beforeEach(async ({ context }) => {
   await context.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
 });
 
+for (const mode of ["native", "viewport"]) {
+  test(`CMS-026/PLAYER-020: keyboard exits ${mode} fullscreen in the private project frame`, async ({ page }) => {
+    const fixture = await openEditor(page, { previewReady: true });
+    await expect.poll(fixture.previews).toBe(1);
+    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    const preview = page.frameLocator("#post-preview iframe");
+    const player = preview.locator(".video-player");
+    const video = player.locator("video");
+    await player.getByRole("button", { name: "Pause video", exact: true }).click();
+    await expect(video).toHaveJSProperty("paused", true);
+    if (mode === "viewport") await player.evaluate(node => Object.defineProperty(node, "requestFullscreen", { value: undefined }));
+    const enter = player.getByRole("button", { name: "Enter fullscreen" });
+    await enter.press("Space");
+    await expect(player).toHaveAttribute("data-fullscreen", "true");
+    if (mode === "native") await expect.poll(() => player.evaluate(node => document.fullscreenElement === node)).toBe(true);
+    else await expect(player).toHaveAttribute("data-fullscreen-fallback", "true");
+    await expect(player.getByRole("button", { name: "Exit fullscreen" })).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(enter).toBeFocused();
+    await expect(video).toHaveJSProperty("paused", true);
+    await page.getByRole("button", { name: "Back to writing" }).click();
+    await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
+  });
+}
+
 test("early variant previews preserve playback across polling and full readiness without persisting signed URLs", async ({ page }, info) => {
   test.setTimeout(45_000);
   const diagnostics = measurements(page);
   const fixture = await openEditor(page, { previewReady: true });
-  await expect(page.locator("#video-job-list")).toContainText("Limited private preview available");
+  await expect(page.locator("#video-job-list")).toContainText("Ready to preview");
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
   await expect.poll(fixture.previews).toBe(1);
   await expect(page.getByRole("button", { name: "Save draft", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Preview", exact: true }).click();
-  const video = page.locator("#post-preview video");
+  const preview = page.frameLocator("#post-preview iframe");
+  const video = preview.locator("video");
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(.2);
   await expect(video).toHaveJSProperty("videoHeight", 144);
   await expect(video).not.toHaveAttribute("poster", /.+/);
-  await expect(page.locator("#post-preview-body")).toContainText("Other qualities are still processing");
-  await page.locator("#post-preview").getByRole("button", { name: "Pause video", exact: true }).click();
-  await page.locator("#post-preview").getByRole("button", { name: "Unmute audio", exact: true }).click();
+  await expect(preview.locator("article")).toContainText("Other qualities are still processing");
+  await preview.getByRole("button", { name: "Pause video", exact: true }).click();
+  await preview.getByRole("button", { name: "Unmute audio", exact: true }).click();
   await video.evaluate((v: HTMLVideoElement) => { v.currentTime = 4; v.dataset.fixtureIdentity = "original"; });
   const source = await video.getAttribute("src");
   const reads = fixture.reads();
@@ -83,16 +109,17 @@ test("early variant previews preserve playback across polling and full readiness
 
   await page.screenshot({ path: info.outputPath("early-preview-desktop.png"), fullPage: true, style: "astro-dev-toolbar {display:none!important}" });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Mobile", exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("early-preview-mobile.png"), fullPage: true, style: "astro-dev-toolbar {display:none!important}" });
   fixture.state.status = "ready";
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled({ timeout: 8_000 });
   await expect.poll(fixture.previews).toBe(2);
-  expect(await video.getAttribute("src")).toBe(source); // no automatic variant -> master replacement
+  expect(await video.getAttribute("src")).toBe(source);
   await expect(video).toHaveJSProperty("currentTime", 4);
-  await expect(page.locator("#post-preview-body")).not.toContainText("Other qualities are still processing");
+  await expect(preview.locator("article")).not.toContainText("Other qualities are still processing");
 
-  await page.getByRole("button", { name: "Refresh private playback: Synthetic private film.", exact: true }).click();
+  await preview.getByRole("button", { name: "Refresh private playback: Synthetic private film.", exact: true }).click();
   await expect.poll(fixture.previews).toBe(3);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeCloseTo(4, 0);
   await expect(video).toHaveJSProperty("paused", true);
@@ -105,21 +132,23 @@ test("early variant previews preserve playback across polling and full readiness
   expect(JSON.stringify(fixture.writes)).not.toMatch(/playbackUrl|posterUrl|expiresAt|fresh=|previewReady/);
   const journal = await page.evaluate(id => localStorage.getItem(`anya:publishing:videos:${id}`), id);
   expect(journal).not.toMatch(/playbackUrl|posterUrl|expiresAt|fresh=|previewReady|durationMs/);
-  expect(diagnostics).toEqual([]); // off without the explicit local flag
+  expect(diagnostics).toEqual([]);
 });
 
 test("an older processing API without a marker waits for full readiness before requesting a private preview", async ({ page }) => {
   test.setTimeout(30_000);
   const fixture = await openEditor(page);
   await page.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(page.locator("#post-preview .video-player")).toBeHidden();
+  const preview = page.frameLocator("#post-preview iframe");
+  await expect(preview.locator(".video-player")).toHaveCount(1);
+  await expect(preview.locator(".video-player")).toBeHidden();
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
   const reads = fixture.reads();
   await expect.poll(fixture.reads, { timeout: 8_000 }).toBeGreaterThan(reads);
   expect(fixture.previews()).toBe(0);
   fixture.state.status = "ready";
   await expect.poll(fixture.previews, { timeout: 8_000 }).toBe(1);
-  await expect(page.locator("#post-preview video")).toBeVisible();
+  await expect(preview.locator("video")).toBeVisible();
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
 });
 
@@ -128,7 +157,7 @@ test("opt-in local diagnostics receive real player frames and transfer summaries
   await openEditor(page, { previewReady: true, diagnostics: true });
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await expect.poll(() => diagnostics.some(value => value.type === "first-frame")).toBe(true);
-  const video = page.locator("#post-preview video");
+  const video = page.frameLocator("#post-preview iframe").locator("video");
   await video.evaluate(v => v.dispatchEvent(new Event("waiting")));
   await expect.poll(() => diagnostics.some(value => value.type === "rebuffer")).toBe(true);
   await video.evaluate(v => v.dispatchEvent(new CustomEvent("playback-unavailable")));

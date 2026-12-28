@@ -1,5 +1,3 @@
-// Exercise actual PostgreSQL row-lock waits, not just sequential PGlite calls.
-// No host mounts, network, configured DB credentials, port or existing database.
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { readFileSync, readdirSync } from "node:fs";
@@ -62,7 +60,6 @@ try {
       100,'image/webp','${editor}','2026-12-01');`);
   await race(reserve, save, /Unknown asset/);
   await race(remove, publish, /Post not found/);
-  // A second pair of fresh IDs exercises both reverse lock orders.
   const newIds = text => text.replaceAll(post, post.slice(0, -1) + "2").replaceAll(image, image.slice(0, -1) + "2");
   sql(newIds(`set role service_role; select anya_work_create_post('${post}','draft-2','Draft','${category}','${editor}');
     insert into anya_work_assets values ('${image}', 'image','work/images/${image}.webp','${"a".repeat(64)}',

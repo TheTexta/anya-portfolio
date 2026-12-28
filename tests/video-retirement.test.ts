@@ -40,7 +40,6 @@ test("retirement batches: bounded expiry/claims, failure fairness, fencing, cras
       insert into public.anya_work_video_refs(operation_id, video_id, reference, desired)
       select id, 'original', 'anya-work:' || post_id || ':' || id, false from public.anya_work_publications;
     `);
-    // Exercise the migration against an existing backlog, not just an empty DB.
     await db.exec(await readFile(new URL("../supabase/migrations/202612120002_anya_video_retirement.sql", import.meta.url), "utf8"));
     await db.exec("set role service_role");
     const snapshot = (await db.query("select id, slug, title, revision, published_revision, blocks from public.anya_work_posts")).rows;
@@ -62,19 +61,17 @@ test("retirement batches: bounded expiry/claims, failure fairness, fencing, cras
       from public.anya_work_video_refs where retirement_claim = $1
     `, [claim])).rows;
     assert.ok(retryState.every((row) => row.retirement_attempts === 1 && row.seconds === 120));
-    // Simulated overlap: committed leases prevent the same batch being claimed.
     const second = await take(nextClaim);
     assert.equal(second.length, 6);
     assert.ok(second.every((ref) => !first.some((other) => other.operation_id === ref.operation_id)));
-    for (const ref of first) assert.equal(await finish(ref, claim, false), true); // permanent failures
+    for (const ref of first) assert.equal(await finish(ref, claim, false), true);
     for (const ref of second) assert.equal(await finish(ref, nextClaim), true);
     const last = await take(nextClaim);
-    assert.equal(last.length, 1); // failures did not starve the seventh or thirteenth row
+    assert.equal(last.length, 1);
     assert.equal(await finish(last[0]!, nextClaim), true);
-    assert.equal((await take(nextClaim)).length, 0); // no retry storm
+    assert.equal((await take(nextClaim)).length, 0);
     assert.equal(await call("anya_work_video_retirement_pending"), true);
 
-    // No acknowledgement / process death: retry only once its durable lease is due.
     await db.exec("update public.anya_work_video_refs set retirement_next_attempt_at = now() - interval '1 second' where not synced");
     const crashed = await take(claim);
     assert.equal(crashed.length, 6);
@@ -82,7 +79,7 @@ test("retirement batches: bounded expiry/claims, failure fairness, fencing, cras
     await db.exec("update public.anya_work_video_refs set retirement_next_attempt_at = now() - interval '1 second' where not synced");
     const recovered = await take(nextClaim);
     assert.deepEqual(recovered.map((ref) => ref.reference).sort(), crashed.map((ref) => ref.reference).sort());
-    assert.equal(await finish(crashed[0]!, claim), false); // late worker cannot acknowledge a newer claim
+    assert.equal(await finish(crashed[0]!, claim), false);
     assert.equal(await finish(recovered[0]!, nextClaim), true);
     await db.exec("update public.anya_work_video_refs set retirement_attempts = 2147483647, retirement_next_attempt_at = now() - interval '1 second' where not synced");
     const capped = await take(claim);
@@ -97,8 +94,7 @@ test("retirement batches: bounded expiry/claims, failure fairness, fencing, cras
     assert.deepEqual((await db.query("select operation_id, video_id, reference from public.anya_work_video_refs order by operation_id")).rows, refsBefore);
     assert.equal((await db.query("select * from public.anya_work_published_posts")).rows.length, 0);
 
-    // A live generation of the same film must never be retired.
-    await call("anya_work_begin_publication", [post, 0, "publish", live]); // no blocks yet
+    await call("anya_work_begin_publication", [post, 0, "publish", live]);
     await db.query("insert into public.anya_work_video_refs(operation_id, video_id, reference, desired, synced) values ($1, 'original', $2, true, true)", [live, `anya-work:${post}:${live}`]);
     assert.equal((await take(claim)).length, 0);
     assert.equal(await finish({ operation_id: live, video_id: "original", reference: "" }, claim), false);
@@ -109,7 +105,6 @@ test("retirement batches: bounded expiry/claims, failure fairness, fencing, cras
     assert.equal((await db.query<{ state: string }>("select state from public.anya_work_publications where id = $1", [live])).rows[0]!.state, "aborted");
     await finish(expired[0]!, claim);
 
-    // Seven abandoned posts require two passes: expiry itself is bounded too.
     await db.exec(`
       reset role;
       insert into public.anya_work_posts(id, slug, title, category_id, created_by)

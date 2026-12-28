@@ -1,4 +1,3 @@
-/* Host adapter only. The shared release and all public styles stay unchanged. */
 /* Elastic overscroll exposes the document behind a full-page workspace. */
 :is(html, body):has(.cms-workspace:not([data-cms-inline])) {
   color-scheme: light dark;
@@ -16,7 +15,21 @@
 .anya-admin > .admin-skip:focus { transform: none; outline: 2px solid #000; outline-offset: 3px; }
 .cms .admin-login { min-height: calc(100dvh - 6rem); }
 .cms :is(h1, h2, h3) { font-family: var(--cms-display); }
-.cms h1:not(.cms-heading) { font-size: 1.75rem; line-height: 1.2; }
+.cms h1:not(.cms-heading) { font-size: 1.75rem; line-height: 1.2; font-weight: 500; }
+.cms h1.cms-heading { font-size: 1.75rem; line-height: 1.2; font-weight: 500; }
+.cms :is(.cms-target, .cms-masthead a, .cms-masthead button, .cms-masthead select, .cms-footer a) {
+  min-block-size: max(var(--cms-target), var(--cms-target-min, 0px));
+  min-inline-size: max(var(--cms-target), var(--cms-target-min, 0px));
+  align-content: center;
+}
+.cms a.cms-target { display: inline-flex; align-items: center; }
+.cms .cms-project-link { font: 500 1rem/1.5 var(--cms-text); text-transform: none; letter-spacing: normal; }
+.cms .cms-target:hover:not(:disabled) { text-decoration: underline; text-underline-offset: .25em; }
+.cms #admin-main { scroll-margin-block-start: 5rem; }
+.cms .publishing-file,
+.cms #post-body .bn-block-content:not([data-content-type="heading"]) { font-size: 1rem; }
+.cms .publishing-file::file-selector-button { min-block-size: max(var(--cms-target), var(--cms-target-min, 0px)); }
+.cms #media-decorative { accent-color: var(--cms-ink); }
 .cms [class~="border-black"], .cms [class~="divide-black"] > * { border-color: var(--cms-rule); }
 .cms :is(input, textarea, select, dialog, .block-command-menu, .publishing-editor.bn-editor, .publishing-editor .bn-editor),
 .cms [class~="bg-white"] { background-color: var(--cms-canvas); color: var(--cms-ink); }
@@ -60,8 +73,12 @@
 .cms .publishing-inline-field { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--cms-space-3); }
 .cms #media-library .cms-gallery-caption summary { min-height: 2.75rem; padding-block: 0.5rem; }
 .cms .cms-review { overflow-y: auto; }
-.cms #publish-review-summary { white-space: pre-line; }
+.cms #publish-review-summary { white-space: pre-line; overflow-wrap: anywhere; }
 .cms #post-history { width: min(64rem, 94vw); }
 @media (max-width: 639px) {
   .cms .history-comparison { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  .cms :focus-visible { outline-color: Highlight; }
+  .cms .cms-action[data-tone="primary"] { border-color: ButtonText; }
 }

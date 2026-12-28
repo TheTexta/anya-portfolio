@@ -1,0 +1,57 @@
+---
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/source-serif-4/opsz.css";
+import "../styles/global.css";
+
+interface Props { kind: "homepage" | "project" }
+const { kind } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Private {kind} preview</title>
+  </head>
+  <body id="top" tabindex="-1" data-private-preview={kind} data-variant={kind === "homepage" ? "e" : undefined}
+    class="bg-white font-sans text-black antialiased selection:bg-black selection:text-white focus:outline-none">
+    <slot />
+  </body>
+</html>
+
+<script>
+  import "../scripts/link-input";
+
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+    const href = link.getAttribute("href");
+    if (href?.startsWith("#")) continue;
+    if (link.closest(".sheet") && href === "/#contact") link.setAttribute("href", "#contact");
+    else {
+      link.removeAttribute("href");
+      link.setAttribute("role", "link");
+      link.setAttribute("aria-disabled", "true");
+    }
+  }
+  document.addEventListener("click", event => {
+    const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[href]");
+    if (!link) return;
+    event.preventDefault();
+    const href = link.getAttribute("href");
+    const target = href?.startsWith("#") ? document.getElementById(href.slice(1)) : null;
+    if (!target) return;
+    requestAnimationFrame(() => {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView();
+    });
+  }, true);
+  document.addEventListener("auxclick", event => {
+    if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
+  }, true);
+</script>
+
+<style is:global>
+  html { scroll-padding-top: var(--header-height); }
+  body[data-private-preview] astro-dev-toolbar { display: none; }
+</style>

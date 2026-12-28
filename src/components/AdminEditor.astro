@@ -1,157 +1,89 @@
 ---
-import type { PortfolioRecord } from "../lib/cms/content";
-import { serializedForHtml, uploadedImageIds } from "../lib/cms/content";
-import { bundledImages } from "../lib/cms/bundled-images";
-import { publicImageUrl } from "../lib/cms/config.server";
-import { contactFrames } from "../lib/cms/contact-frames.server";
+import { serializedForHtml, type PortfolioRecord } from "../lib/cms/content";
+import { publishingEnabled } from "../lib/publishing/config.server";
+import { loadCaseStudies, loadWorkIndex } from "../lib/publishing/public.server";
 import AdminHeader from "./admin/AdminHeader.astro";
 import HomepageSettings from "./admin/HomepageSettings.astro";
 import CaseStudySettings from "./admin/CaseStudySettings.astro";
 import ContactSettings from "./admin/ContactSettings.astro";
-import { publishingEnabled } from "../lib/publishing/config.server";
-import { biographyHref, loadWorkIndex } from "../lib/publishing/public.server";
-import { defaultDocument } from "../lib/cms/default-content";
+import HomepageDialogs from "./admin/HomepageDialogs.astro";
 
-interface Props { record: PortfolioRecord; canUpload: boolean }
-const { record, canUpload } = Astro.props;
-const index = publishingEnabled() ? await loadWorkIndex().catch(() => null) : null;
-const groups = index?.categories.filter(group => group.posts.length);
-const initial = {
-  record, canUpload,
-  frames: contactFrames(index),
-  automatic: defaultDocument.links.map(link => ({
-    id: link.id, href: link.href, project: biographyHref(link, index, Astro.url.origin),
-  })),
-  bundled: { tvm: bundledImages.tvm.src, "post-credits": bundledImages["post-credits"].src },
-  uploaded: Object.fromEntries(uploadedImageIds(record.document).map(id => [id, publicImageUrl(id)])),
-};
-const button = "cms-action";
+interface Props { record: PortfolioRecord }
+const { record } = Astro.props;
+const publishing = publishingEnabled();
+const index = publishing ? await loadWorkIndex().catch(() => null) : null;
+const choices = index?.categories.flatMap(group => group.posts.map(({ slug }) => ({ slug, label: "" }))) ?? [];
+const previews = await Promise.all(
+  Array.from({ length: Math.ceil(choices.length / 30) }, (_, i) =>
+    loadCaseStudies(choices.slice(i * 30, (i + 1) * 30), index)),
+).then(batches => batches.flat().flatMap(({ slug, media }) => media ? [{ slug, src: media.src, alt: media.alt }] : []))
+  .catch(() => null);
+const initial = { index, previews };
 ---
 <div id="portfolio-editor" class="cms-body">
-  <AdminHeader title="Portfolio editor" description="Publish changes to update your homepage.">
-      <button id="publish" class={button} data-tone="primary" type="button" aria-busy="false" disabled>
-        <span id="publish-label" class="cms-action-label" aria-hidden="false">Publish changes</span>
-        <span id="publish-pending" class="cms-action-label" aria-hidden="true">Publishing…</span>
-      </button>
+  <AdminHeader title="Homepage" description="Edits save privately. Review your changes before making them live." showTitle>
+    <button id="save-homepage" class="cms-action" data-tone="secondary" type="button" aria-describedby="editor-status" disabled>Save draft</button>
+    <button id="preview-homepage" class="cms-action" data-tone="secondary" type="button" disabled>Preview</button>
+    <button id="homepage-history" class="cms-action" data-tone="secondary" type="button" disabled>History</button>
+    <button id="publish" class="cms-action" data-tone="primary" type="button" aria-describedby="editor-status" disabled>Publish changes</button>
   </AdminHeader>
-  <main id="admin-main" class="pt-8">
-    <p id="editor-status" role="status" aria-live="polite" class="mb-8 min-h-6 max-w-prose text-sm leading-relaxed">Loading the editor…</p>
-    <noscript><p class="mb-8 border border-black p-4">Enable JavaScript to edit your paragraph. The public portfolio works without it.</p></noscript>
-    <div class="grid items-start gap-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] lg:gap-12">
-      <section aria-labelledby="paragraph-heading" class="min-w-0">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <h2 id="paragraph-heading" class="text-lg font-medium">Paragraph</h2>
-          <button id="toggle-preview" type="button" aria-pressed="false" class="cms-link">Preview paragraph</button>
-        </div>
-        <p id="paragraph-help" class="mt-2 max-w-prose text-sm leading-relaxed">Select words to add a link, or a linked phrase to change its destination.</p>
-        <div id="edit-surface" class="mt-5 border border-black">
-          <div role="toolbar" aria-label="Paragraph tools" class="flex flex-wrap gap-1 border-b border-black p-2">
-            <button id="add-link" type="button" class={button} data-tone="secondary" disabled>Add link</button>
-            <button id="remove-link" type="button" class={button} data-tone="secondary" disabled>Unlink</button>
-            <button id="undo" type="button" class={button} data-tone="secondary" disabled>Undo</button>
-            <button id="redo" type="button" class={button} data-tone="secondary" disabled>Redo</button>
+  <main id="admin-main" tabindex="-1" class="pt-8">
+    <p id="editor-status" role="status" class="min-h-6 max-w-prose text-sm leading-relaxed">Loading the saved homepage…</p>
+    <p id="homepage-revisions" class="mt-1 max-w-prose text-sm"></p>
+    <div id="homepage-recovery" hidden class="mt-4 space-y-3 border border-black p-4">
+      <p id="homepage-error" role="alert" class="text-sm"></p>
+      <div class="flex flex-wrap gap-2">
+        <button id="homepage-retry" class="cms-action" data-tone="secondary" type="button">Check latest saved version</button>
+        <button id="homepage-export" class="cms-action" data-tone="secondary" type="button">Download recovery copy</button>
+      </div>
+    </div>
+    <noscript><p class="mt-4 border border-black p-4">Enable JavaScript to edit the homepage.</p></noscript>
+
+    <div id="homepage-fields" inert class="mt-8">
+      <section aria-labelledby="paragraph-heading" class="grid items-start gap-7 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] lg:gap-12">
+        <div class="min-w-0">
+          <h2 id="paragraph-heading" class="text-lg font-medium">Biography</h2>
+          <p id="paragraph-help" class="mt-2 max-w-prose text-sm leading-relaxed">Select words to add a link. Select a linked phrase to edit its destination. Pasted text stays plain.</p>
+          <div class="mt-5 border border-black">
+            <div role="group" aria-label="Biography tools" class="flex flex-wrap gap-1 border-b border-black p-2">
+              <button id="add-link" type="button" class="cms-action" data-tone="secondary" disabled>Add link</button>
+              <button id="undo" type="button" class="cms-action" data-tone="secondary" disabled>Undo</button>
+              <button id="redo" type="button" class="cms-action" data-tone="secondary" disabled>Redo</button>
+            </div>
+            <div id="paragraph-input" class="min-w-0 p-4 text-base leading-relaxed sm:p-6 [&_.ProseMirror]:min-h-40 [&_.ProseMirror]:whitespace-pre-wrap [&_.ProseMirror]:wrap-anywhere [&_.ProseMirror]:outline-none [&_.ProseMirror]:focus-visible:outline-2 [&_.ProseMirror]:focus-visible:outline-offset-4"></div>
           </div>
-          <div id="paragraph-input" class="min-h-64 p-5 text-lg leading-relaxed sm:p-6 [&_.ProseMirror]:min-h-52 [&_.ProseMirror]:whitespace-pre-wrap [&_.ProseMirror]:break-words [&_.ProseMirror]:outline-none [&_.ProseMirror]:focus-visible:outline-2 [&_.ProseMirror]:focus-visible:outline-offset-4 [&_.ProseMirror]:focus-visible:outline-black"></div>
-        </div>
-        <div id="paragraph-preview" hidden class="mt-5 min-h-64 border border-black px-6 py-12">
-          <p id="preview-copy" class="text-center text-xl leading-relaxed sm:text-2xl"></p>
-          <p class="mt-8 text-center text-sm">Select a linked phrase to edit its destination.</p>
-        </div>
-        <div class="mt-7">
-          <h3 class="text-sm font-medium">Links in this paragraph</h3>
+          <h3 class="mt-5 text-sm font-medium">Biography links</h3>
           <div id="link-list" class="mt-2 flex flex-wrap gap-2"></div>
         </div>
-      </section>
-      <section aria-labelledby="link-heading" class="min-w-0 border-t border-black pt-7 lg:border-t-0 lg:pt-0">
-        <h2 id="link-heading" class="text-lg font-medium">Link destination</h2>
-        <p id="link-empty" class="mt-2 max-w-prose text-sm leading-relaxed">Select a linked phrase to edit it.</p>
-        <form id="link-form" hidden class="mt-5" autocomplete="off">
-          <fieldset id="link-fields" class="min-w-0 space-y-5">
-            <legend class="sr-only">Selected link details</legend>
-            <p id="linked-words" class="break-words text-sm leading-relaxed"></p>
-            {groups?.length ? (
-              <div class="cms-field">
-                <label for="link-project" class="cms-field-label">Published project</label>
-                <select id="link-project">
-                  <option value="auto" hidden>Newest project</option>
-                  <option value="">Custom URL</option>
-                  {groups.map(group => (
-                    <optgroup label={group.name}>
-                      {group.posts.map(post => <option value={`/work/${post.slug}`}>{post.title}</option>)}
-                    </optgroup>
-                  ))}
-                </select>
-              </div>
-            ) : null}
-            <p id="link-auto" hidden class="text-sm">This phrase follows the newest project in its category. Choose a project to keep it linked to that work.</p>
-            <label class="cms-field" for="link-href"><span class="cms-field-label">Destination</span>
-              <input id="link-href" data-field="href" type="url" maxlength="2048" required placeholder="https://" />
+        <div class="min-w-0 border-t border-black pt-5 lg:border-t-0 lg:pt-0">
+          <h3 class="text-lg font-medium">Link destination</h3>
+          <p id="link-empty" class="mt-2 text-sm">Select a linked phrase to edit its destination.</p>
+          <form id="link-form" hidden class="mt-4 space-y-4" autocomplete="off">
+            <p class="break-words text-sm">Selected phrase: <strong id="linked-words"></strong></p>
+            <label class="cms-field" for="link-project">
+              <span class="cms-field-label">Destination type</span>
+              <select id="link-project" aria-describedby="link-destination-status">
+                <option value="">Custom URL</option>
+                <optgroup id="link-automatic-options" label="Automatic · newest published project"></optgroup>
+                <optgroup id="link-pinned-options" label="Specific published project"></optgroup>
+              </select>
             </label>
-            <p class="text-sm">Preview details are saved but don’t appear in the introduction.</p>
-            <label class="cms-field" for="link-title"><span class="cms-field-label">Preview title</span>
-              <input id="link-title" data-field="title" type="text" maxlength="160" required />
+            <label class="cms-field" for="link-href">
+              <span class="cms-field-label">Custom URL</span>
+              <input id="link-href" type="url" maxlength="2048" placeholder="https://" aria-describedby="link-destination-status" />
             </label>
-            <label class="cms-field" for="link-summary"><span class="cms-field-label">Preview description</span>
-              <textarea id="link-summary" data-field="summary" maxlength="600" rows="3"></textarea>
-            </label>
-            <div>
-              <div class="cms-field">
-                <label for="link-image" class="cms-field-label">Preview image</label>
-                <select id="link-image">
-                  <option value="none">No image</option>
-                  <option value="tvm">TVM logo</option>
-                  <option value="post-credits">Post-Credits cover</option>
-                  <option value="upload" hidden>Uploaded image</option>
-                </select>
-              </div>
-              <label for="image-upload" class="mt-3 block text-sm">Upload a replacement</label>
-              <input id="image-upload" type="file" accept="image/jpeg,image/png,image/webp" disabled={!canUpload}
-                class="mt-2 block w-full min-w-0 text-sm file:mr-3 file:min-h-11 file:cursor-pointer file:border file:border-black file:bg-white file:px-3 file:py-2 file:text-black file:hover:bg-black file:hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-50" />
-              <p class="mt-2 text-sm leading-relaxed">JPEG, PNG, or WebP. Up to 5 MB and 24 megapixels. {canUpload ? "Uploads stay private until you publish." : "Uploads will be available when image storage is configured."}</p>
-              <p id="upload-status" role="status" aria-live="polite" class="mt-2 text-sm leading-relaxed"></p>
-            </div>
-            <div id="image-alt-label" class="cms-field">
-              <label class="cms-field-label" for="link-image-alt">Image description</label>
-              <input id="link-image-alt" data-field="imageAlt" type="text" maxlength="200" aria-describedby="image-alt-help" />
-              <p id="image-alt-help" class="mt-2 text-sm leading-relaxed">Briefly describe the image for people using screen readers.</p>
-            </div>
-          </fieldset>
-        </form>
-        <div id="selected-preview" hidden class="mt-8 border border-black p-4 text-sm leading-normal">
-          <h3 class="sr-only">Selected link preview</h3>
-          <img id="selected-image" alt="" width="512" height="320" hidden class="mb-3 h-40 w-full object-contain" />
-          <p id="selected-title" class="break-words font-medium"></p>
-          <p id="selected-summary" class="mt-1 break-words"></p>
+            <p id="link-destination-status" class="text-sm" role="status"></p>
+            <button id="remove-link" type="button" class="cms-action" data-tone="secondary">Unlink</button>
+          </form>
         </div>
       </section>
+
+      <CaseStudySettings publishing={publishing} />
+      <ContactSettings contact={record.document.contact} />
     </div>
-    {publishingEnabled() && <CaseStudySettings slots={record.document.caseStudies} index={index} />}
-    <ContactSettings contact={record.document.contact} />
-    <section aria-labelledby="stills-heading" class="mt-14 border-t border-black pt-9">
-      <h2 id="stills-heading" class="text-lg font-medium">Contact stills</h2>
-      <p class="mt-2 max-w-prose text-sm leading-relaxed">
-        This gallery is read-only while the homepage photo trail is paused.
-        Published images have public URLs but won’t appear on the homepage.
-      </p>
-      <fieldset id="stills-fields" disabled class="pointer-events-none mt-5 min-w-0 opacity-50 grayscale">
-        <label for="stills-input" class="block text-sm font-medium">Upload contact stills</label>
-        <input id="stills-input" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={!canUpload}
-          class="publishing-file mt-2" />
-        <div class="cms-gallery-summary mt-4">
-          <p id="stills-count"></p>
-          <div class="flex flex-wrap gap-x-5">
-            <button type="button" id="stills-clear" class="cms-link min-h-11" hidden>Use film frames</button>
-            <button type="button" id="stills-reset" class="cms-link min-h-11" hidden>Undo still changes</button>
-          </div>
-        </div>
-        <p id="stills-status" role="status" class="mt-2 text-sm leading-relaxed"></p>
-        <div id="stills-list" class="cms-gallery mt-4" role="group" aria-labelledby="stills-count">
-          <span class="cms-gallery-frame" aria-hidden="true"></span>
-        </div>
-      </fieldset>
-    </section>
-    <HomepageSettings />
+    <HomepageSettings publishing={publishing} />
   </main>
+  <HomepageDialogs />
 </div>
 <script id="editor-data" type="application/json" set:html={serializedForHtml(initial)} />
 <script>

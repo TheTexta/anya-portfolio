@@ -1,0 +1,203 @@
+---
+import "@fontsource-variable/source-serif-4/opsz.css";
+import "../lib/shared-video/player.css";
+import { filmPresentation } from "../lib/publishing/film-presentation.server";
+import { trackSource } from "../lib/publishing/film-text";
+import { projectContent, projectCredit, type ProjectDetails } from "../lib/publishing/project-details";
+import type { WorkBlock, WorkLink } from "../lib/publishing/content";
+
+interface Props {
+  title: string;
+  blocks: WorkBlock[];
+  categoryName?: string;
+  projectDetails?: ProjectDetails;
+  saveData?: boolean;
+  privatePreview?: boolean;
+  showAllProjects?: boolean;
+}
+const { title, blocks, categoryName, projectDetails, saveData, privatePreview, showAllProjects } = Astro.props;
+const opening = blocks[0];
+const content = projectContent(title, blocks);
+const credit = projectCredit(projectDetails ?? {});
+
+function runs(text: string, links: WorkLink[] = []) {
+  const spans: { text: string; href?: string }[] = [];
+  let offset = 0;
+  for (const {start, end, href} of links) {
+    spans.push({text: text.slice(offset, start)}, {text: text.slice(start, end), href});
+    offset = end;
+  }
+  spans.push({text: text.slice(offset)});
+  return spans;
+}
+---
+<article id="project" tabindex="-1" class="work-width wrap-anywhere focus:outline-none">
+  {content.map((block) => {
+    if (block.type === "title" || block.type === "paragraph" || block.type === "heading") {
+      const Tag = block.type === "title" ? "h1" : block.type === "heading" ? "h2" : "p";
+      const text = <Tag class="font-editorial font-normal">
+        {runs(block.text, block.links).map(run => run.href ? <a href={privatePreview ? undefined : run.href}
+          role={privatePreview ? "link" : undefined} aria-disabled={privatePreview || undefined}
+          class="link-ink underline decoration-dotted underline-offset-4">{run.text}</a> : run.text)}
+      </Tag>;
+      if (block.type !== "title") return text;
+      return <div class="project-title">
+        {text}
+        {categoryName && <p class="mt-2 font-medium">{categoryName}</p>}
+        {credit && <p class="project-credit">{credit}</p>}
+      </div>;
+    }
+    if (block.type === "image") return <figure class="photograph">
+      <img src={block.url} alt={block.alt} loading={block === opening ? "eager" : "lazy"}
+        width={block.dimensions?.width} height={block.dimensions?.height}
+        style={{ "--photo-ratio": block.dimensions && block.dimensions.width / block.dimensions.height }}
+        class="max-h-[85svh] max-w-full object-contain" />
+      {!block.decorative && <>
+        <div class="image-recovery" hidden>
+          <p>{block.alt}</p>
+          <p data-image-message></p>
+          <button type="button" class="recovery-action"><span class="link-ink">Retry</span></button>
+        </div>
+        <span class="sr-only" role="alert"></span>
+        <span class="sr-only" role="status"></span>
+      </>}
+      {block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}
+    </figure>;
+    if (block.type === "video" && (privatePreview || block.playbackUrl)) {
+      const film = filmPresentation.get(block.videoId);
+      return <figure class:list={["film", { cropped: film?.crop }]} style={{ "--crop": film?.crop, "--crop-position": film?.position }}>
+        <video data-project-film controls muted={!privatePreview} playsinline preload={privatePreview ? "metadata" : "none"}
+          src={block.playbackUrl && (film?.start ? `${block.playbackUrl}#t=${film.start}` : block.playbackUrl)}
+          data-opening-film={block === opening ? "" : undefined} data-save-data={saveData ? "" : undefined}
+          data-preview-video={privatePreview ? block.videoId : undefined} data-crop-until={film?.cropUntil}
+          poster={privatePreview ? undefined : film?.poster ?? block.posterUrl}
+          data-preview-poster={privatePreview ? film?.poster : undefined}
+          data-stream={block.playbackUrl} data-start={film?.start}
+          aria-label={block.caption || title} class="w-full bg-black object-contain">
+          {block.track && <track kind={block.track.kind} srclang={block.track.language} src={trackSource(block.track)} />}
+        </video>
+        {(block.caption || block.transcript) && <figcaption class="mt-2 text-sm">
+          {block.caption}
+          {block.transcript && <details class="mt-2">
+            <summary class="standalone-focus min-h-[44px] cursor-pointer py-2 text-base">Transcript</summary>
+            <p class="whitespace-pre-wrap font-editorial text-lg leading-relaxed">{block.transcript}</p>
+          </details>}
+        </figcaption>}
+        {privatePreview && <div class="private-film-access mt-3 text-sm leading-relaxed">
+          <p data-preview-availability role="status" hidden></p>
+          <p data-preview-status role="status"></p>
+          <button type="button" data-preview-renew aria-label={`Refresh private playback${block.caption ? `: ${block.caption}` : ""}`}
+            class="mt-2 min-h-11 border border-current px-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2">Refresh private playback</button>
+        </div>}
+      </figure>;
+    }
+  })}
+  {showAllProjects && <a href={privatePreview ? undefined : "/#all-projects"} role={privatePreview ? "link" : undefined}
+    aria-disabled={privatePreview || undefined} class="recovery-action mt-16 font-medium lg:mt-24"><span class="link-ink">All projects</span></a>}
+</article>
+
+<script>
+  import "../scripts/project-images";
+  for (const image of document.querySelectorAll<HTMLImageElement>(".photograph img:not([width])")) {
+    if (image.naturalWidth) image.dataset.legacyLoaded = "";
+    else image.addEventListener("load", () => { image.dataset.legacyLoaded = ""; }, { once: true });
+  }
+</script>
+
+<style>
+  article {
+    --opening: 2rem;
+    --title-gap: 1.5rem;
+    --media-gap: 2rem;
+    max-width: 66rem;
+    padding-top: var(--opening);
+  }
+  @media (width >= 40rem) {
+    article { --opening: 3rem; --title-gap: 2rem; }
+  }
+  @media (width >= 64rem) {
+    article { --opening: 4rem; --media-gap: 3rem; }
+  }
+  h1, h2 { text-wrap: balance; }
+  h1 { font-size: var(--project-heading); line-height: 1.04; letter-spacing: -.04em; }
+  h2 { font-size: var(--project-subheading); line-height: 1.25; letter-spacing: -.02em; }
+  article > p { font-size: 1.125rem; line-height: 1.625; white-space: pre-line; }
+  article > p + p { margin-top: 1.5rem; }
+  article > h2 + p { margin-top: 1rem; }
+  article > * + h2 { margin-top: min(var(--opening), 3rem); }
+  article > * + figure, article > figure + p { margin-top: var(--media-gap); }
+  article > figure + .project-title, article > .project-title + :is(h2, p, figure) { margin-top: var(--title-gap); }
+  .photograph { display: grid; justify-content: center; grid-template-columns: fit-content(100%); }
+  .photograph img[width] { max-width: min(100%, calc(85svh * var(--photo-ratio))); }
+  @media (scripting: enabled) {
+    .photograph img:not([width], [data-legacy-loaded]) { width: 16rem; aspect-ratio: auto 4 / 3; }
+  }
+  @media (scripting: none) {
+    .photograph:has(img:not([width])) { min-height: min(12rem, 60vw); align-content: center; }
+  }
+  .photograph figcaption { contain: inline-size; }
+  .photograph[hidden] { display: none; }
+  .photograph[data-decorative-failed] { grid-template-columns: 100%; }
+  .photograph[data-decorative-failed] figcaption { contain: none; }
+  .photograph > img:not([hidden]) { grid-area: 1 / 1; }
+  .photograph[data-image-failed] > img { visibility: hidden; }
+  .image-recovery { padding: .5rem; }
+  .photograph[data-image-failed] .image-recovery { grid-area: 1 / 1; align-self: center; justify-self: center; }
+  .image-recovery [data-image-message] { margin-top: .25rem; }
+  .image-recovery button { cursor: pointer; }
+  .image-recovery button[aria-disabled="true"] { cursor: default; }
+  .film {
+    --controls: 48px;
+    --picture-height: max(6rem, 100svh - var(--header-height) - var(--opening) - var(--controls) - 1rem);
+  }
+  @media (width <= 472px) {
+    .film { --controls: 88px; }
+  }
+  .film video { aspect-ratio: auto 16 / 9; max-height: var(--picture-height); }
+  @media (height <= 420px) {
+    .cropped { --controls: 88px; }
+  }
+  .cropped > :global(.video-player:not([data-fullscreen="true"])), .cropped > video:not(:fullscreen) {
+    max-width: calc(var(--picture-height) * var(--crop));
+    margin-inline: auto;
+  }
+  .cropped video {
+    aspect-ratio: var(--crop);
+    object-fit: cover;
+    object-position: var(--crop-position, center);
+  }
+  .film :global([data-fullscreen="true"]) video,
+  .film video:fullscreen { max-height: 100%; object-fit: contain; object-position: center; }
+  :global(.video-player:has(> video[data-project-film]) .video-player__time) {
+    font-size: .875rem;
+    line-height: 1.5;
+  }
+  @container video-player (width < calc(220px + 4rem)) {
+    :global(.video-player:has(> video[data-project-film]) .video-player__time) {
+      grid-area: 3 / 1 / 4 / -1;
+      justify-self: center;
+      min-width: 0;
+    }
+  }
+  @media (forced-colors: active) {
+    :global(.video-player:has(> video[data-project-film]) > .video-player__controls) {
+      --video-player-ink: ButtonText;
+      --video-player-paper: ButtonFace;
+      border-block: 1px solid ButtonText;
+    }
+    :global(.video-player:has(> video[data-project-film]) .video-player__play-glyph > span) {
+      forced-color-adjust: none;
+      background: ButtonText;
+    }
+    :global(.video-player:has(> video[data-project-film]) .video-player__seek::-webkit-slider-runnable-track),
+    :global(.video-player:has(> video[data-project-film]) .video-player__seek::-webkit-slider-thumb) {
+      forced-color-adjust: none;
+      background: ButtonText;
+    }
+    :global(.video-player:has(> video[data-project-film]) .video-player__seek::-moz-range-track),
+    :global(.video-player:has(> video[data-project-film]) .video-player__seek::-moz-range-thumb) {
+      forced-color-adjust: none;
+      background: ButtonText;
+    }
+  }
+</style>

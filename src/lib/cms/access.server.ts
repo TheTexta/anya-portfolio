@@ -3,7 +3,6 @@ import { projectAccess } from "../shared-cms/access";
 import { env } from "./config.server";
 import { HttpError } from "./http.server";
 
-/** Anya's existing RPC/RLS remains authoritative; shared enforcement is not enabled. */
 export async function verifyEditor(client: SupabaseClient) {
   const { data: { user }, error } = await client.auth.getUser();
   if (error || !user) throw new HttpError(401, "Your session has ended. Sign in again before publishing.");

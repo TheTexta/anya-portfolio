@@ -18,10 +18,10 @@ const post = {
 };
 
 test("local published Works are opt-in, anonymous, published-only and gated out of production", { timeout: 120_000 }, async () => {
-  const requests: { method?: string; path: string; authorization?: string; cookie?: string }[] = [];
+  const requests: { method?: string; path: string; order: string | null; authorization?: string; cookie?: string }[] = [];
   const backend = createServer((request, response) => {
     const url = new URL(request.url!, "http://127.0.0.1");
-    requests.push({ method: request.method, path: url.pathname, authorization: request.headers.authorization, cookie: request.headers.cookie });
+    requests.push({ method: request.method, path: url.pathname, order:url.searchParams.get("order"), authorization: request.headers.authorization, cookie: request.headers.cookie });
     response.setHeader("Content-Type", "application/json");
     if (request.method !== "GET" || request.headers.authorization !== "Bearer local-test-anon") {
       response.writeHead(403).end("{}");
@@ -46,7 +46,6 @@ test("local published Works are opt-in, anonymous, published-only and gated out 
   const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
   Object.assign(process.env, values);
   try {
-    // Exercise Astro/Vite's literal compile-time gate, not a NODE_ENV substitute.
     for (const development of [true, false]) {
       const server = await dev({
         root: fileURLToPath(new URL("../", import.meta.url)), configFile: false, output: "server", logLevel: "silent",
@@ -68,7 +67,9 @@ test("local published Works are opt-in, anonymous, published-only and gated out 
         if (development) {
           assert.match(home, /href="\/work\/published-film/);
           assert.match(home, /<h3\b[^>]*><a href="\/work\/published-film"/);
-          assert.match(await (await read("/?variant=d")).text(), /Read more/);
+          const legacy = await (await read("/?variant=d")).text();
+          assert.match(legacy, /<h3\b[^>]*><a href="\/work\/published-film"/);
+          assert.doesNotMatch(legacy, /Read more/);
           assert.ok(home.includes(`src="https://anya-portfolio-liard.vercel.app/api/publishing/images/${imageId}"`));
           assert.doesNotMatch(home, /untrusted\.example|index\.m3u8/);
           assert.equal(published.status, 200);
@@ -77,6 +78,8 @@ test("local published Works are opt-in, anonymous, published-only and gated out 
           assert.ok(html.includes(`src="${playbackUrl}"`));
           assert.doesNotMatch(html, /untrusted\.example/);
           assert.ok(requests.length > 0);
+          assert.ok(requests.some(r => r.path.endsWith("/anya_work_categories") && r.order === "position.asc"), "INDEX-001: CMS category order");
+          assert.ok(requests.some(r => r.path.endsWith("/anya_work_published_posts") && r.order === "published_at.desc,slug.asc"), "INDEX-001: newest first");
           assert.ok(requests.every((request) => request.method === "GET" &&
             request.authorization === "Bearer local-test-anon" && !request.cookie &&
             ["/rest/v1/anya_work_categories", "/rest/v1/anya_work_published_posts"].includes(request.path)));

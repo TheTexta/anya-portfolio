@@ -1,19 +1,22 @@
 # Anya Kasuri
 
-## Research for new visual directions
+Start with [product intent](PRODUCT.md), [design conventions](DESIGN.md) and
+the affected [requirements](docs/design-coverage.md). Follow confirmed decisions,
+then requirements and exceptions, then approved references. If they conflict,
+stop and ask. Keep public pages, the editor and shared playback separate.
 
-When the brief calls for a new visual direction here, research relevant public
-examples automatically before recommending options. Skip external research for
-routine fixes, approved designs and extensions of established patterns unless
-requested. Keep private material and unreleased client details out of searches.
+Get owner approval before changing direction, interaction models, editorial
+ownership, architecture, requirement lifecycle, exceptions, baselines or release
+rules. Preserve stricter checks. Deployment needs separate authorisation.
 
-Read PRODUCT.md and DESIGN.md. For public work, study editorial film portfolios,
-motion-led typography and project indexes. Evaluate how the marbled introduction
-hands attention to the work, including navigation on touch screens and the
-experience with reduced motion.
+Update the [registry](verification/registry.json) and linked specifications
+together. Follow the [verification policy](docs/verification.md). For a baseline
+change, show paired captures, affected IDs and reasons. Require independent
+review of substantial changes. Report each [accessibility exception](docs/accessibility.md)
+separately. `ART-007` covers only the existing artwork.
 
-Link the examples you actually inspected. Explain which design decision each
-informs and what would conflict with this site's identity. If browsing is
-unavailable, say so and distinguish existing references from new research.
-Give a short written comparison with a recommendation. Wait for my choice
-before prototyping only the selected direction.
+For a new visual direction, research public examples without disclosing private
+material. Link the examples you inspected and explain where each fits or conflicts
+with Anya's work. Disclose browsing limits. Recommend one option and wait for the
+owner's choice before prototyping it. Skip research for routine fixes and
+extensions of approved designs unless requested.

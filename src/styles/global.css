@@ -3,44 +3,69 @@
 @theme {
   --font-sans: "Inter Variable", sans-serif;
   --font-editorial: "Source Serif 4 Variable", serif;
-  --color-ink: #04000f;
+  --color-ink: #000;
   --radius-media: 8px;
 }
 
 :root {
-  --header-height: 3.5rem;
+  --editorial-width: 75rem;
+  --project-heading: 2rem;
+  --project-subheading: 1.375rem;
+  --header-row-height: 3.5rem;
+  --header-height: var(--header-row-height);
   --footer-height: 0px;
+  --motion-flash: 60ms;
+  --motion-fast: 150ms;
+  --motion-normal: 220ms;
+  --motion-slow: 320ms;
+}
+
+.font-editorial { font-optical-sizing: auto; }
+.recovery-action {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
 }
 
 .work-width { margin-inline: auto; }
-@media (width < 19.75rem) {
-  :root { --header-height: max(88px, 3.5rem); }
-}
-@media (width >= 42rem) {
-  :root { --header-height: 3rem; }
+@media (width >= 40rem) {
+  :root { --header-row-height: 3rem; }
   .work-width { width: calc(100% - 2rem); }
 }
 @media (width >= 64rem) {
-  :root { --footer-height: 1rem; }
+  :root {
+    --footer-height: 2.75rem;
+    --project-heading: 2.75rem;
+    --project-subheading: 1.5rem;
+  }
   .work-width { width: calc((100% + 1rem) * 5 / 6 - 1rem); }
 }
 
-/* Plain links draw from the left, then retract towards the right. */
+:where(a.link-ink, :is(a, button):has(> .link-ink), .standalone-focus):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+:is(footer, .sheet) > a:focus-visible { outline: none; }
+:is(footer, .sheet) > a:focus-visible > span {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
 .link-ink {
   --stroke: 1.5px;
   --stroke-y: calc(50% + .5em + var(--stroke) / 2);
   --active: 0;
-  --draw: 140ms;
+  --draw: var(--motion-fast);
   background-image: linear-gradient(currentColor, currentColor);
   background-repeat: no-repeat;
-  background-position: calc(100% - 100% * var(--active)) var(--stroke-y);
+  background-position: calc(100% * var(--active)) var(--stroke-y);
   background-size: calc(100% * var(--active)) var(--stroke);
-  transition: background-size var(--draw) cubic-bezier(.23, 1, .32, 1);
+  transition: background-size var(--draw) cubic-bezier(.23, 1, .32, 1), background-position-x 0s var(--draw);
 }
-footer .link-ink { --stroke: 1px; --stroke-y: 100%; }
+footer .link-ink { --stroke: 1px; --stroke-y: calc(50% + .55em); }
 
-/* Each tile has a fixed centre. Close half the gap on each side of every
-   dot, then hand the line back to the native decoration after it reopens. */
 @property --dot-gap {
   syntax: "<length>";
   inherits: false;
@@ -50,7 +75,7 @@ footer .link-ink { --stroke: 1px; --stroke-y: 100%; }
   .link-ink.decoration-dotted {
     --dot: round(nearest, var(--stroke), 1px);
     --dot-gap: calc(var(--dot) / 2 - (var(--dot) / 2 + .5px) * var(--active));
-    --handoff: calc(140ms * (1 - var(--active)));
+    --handoff: calc(var(--motion-fast) * (1 - var(--active)));
     box-decoration-break: clone;
     background-image: linear-gradient(to right,
       transparent calc(var(--dot-gap) - .5px),
@@ -64,23 +89,41 @@ footer .link-ink { --stroke: 1px; --stroke-y: 100%; }
     text-decoration-color: var(--dot-color, currentColor);
   }
 }
-a:focus-visible.link-ink, a:focus-visible > .link-ink {
+a:focus-visible.link-ink, :is(a, button):focus-visible > .link-ink {
   --active: 1;
-  --draw: 380ms;
+  --draw: var(--motion-slow);
   --dot-color: transparent;
 }
 @media (hover: hover) {
-  a:hover.link-ink, a:hover > .link-ink {
+  :root:not([data-touch]) a:hover.link-ink, :root:not([data-touch]) :is(a, button):hover > .link-ink {
     --active: 1;
-    --draw: 380ms;
+    --draw: var(--motion-slow);
     --dot-color: transparent;
+  }
+}
+:root[data-touch] a[data-pressed].link-ink,
+:root[data-touch] a[data-pressed] > .link-ink {
+  --active: 1;
+  --dot-color: transparent;
+}
+:root[data-touch] .link-ink { transition: none; }
+@media (scripting: none) and (hover: none) {
+  a:active.link-ink, a:active > .link-ink {
+    --active: 1;
+    --dot-color: transparent;
+    transition: none;
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .link-ink, .link-ink.decoration-dotted { transition: none; }
 }
 @media (forced-colors: active) {
-  a:is(:hover, :focus-visible).link-ink, a:is(:hover, :focus-visible) > .link-ink {
-    text-decoration: underline solid currentColor;
+  a .link-ink, a.link-ink, button .link-ink {
+    background: none;
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+  }
+  :is(a, button):is(:hover, :focus-visible, :active) > .link-ink, a:is(:hover, :focus-visible, :active).link-ink {
+    text-decoration-style: solid;
   }
 }

@@ -1,16 +1,16 @@
 import { HttpError } from "../cms/http.server";
+import { detailFields, type ProjectDetails } from "./project-details";
+import { trackProblem, type FilmTrack } from "./film-text";
 
 export type WorkLink = { start: number; end: number; href: string };
+export type ImageDimensions = { width: number; height: number };
 export type WorkBlock =
-  | { type: "paragraph" | "heading"; text: string; links?: WorkLink[] }
-  | { type: "image"; assetId: string; alt: string; caption?: string; url?: string }
-  | { type: "video"; videoId: string; caption?: string; playbackUrl?: string; posterUrl?: string };
+  | { type: "paragraph"; text: string; links?: WorkLink[] }
+  | { type: "heading"; text: string; links?: WorkLink[] }
+  | { type: "image"; assetId: string; alt: string; decorative?: true; caption?: string; url?: string; dimensions?: ImageDimensions }
+  | { type: "video"; videoId: string; caption?: string; track?: FilmTrack; transcript?: string; playbackUrl?: string; posterUrl?: string };
 
-export const DEFAULT_CATEGORIES = [
-  { id: "00000000-0000-4000-8000-000000000101", name: "Film projects" },
-  { id: "00000000-0000-4000-8000-000000000102", name: "Social media" },
-  { id: "00000000-0000-4000-8000-000000000103", name: "TVM Productions" },
-] as const;
+export { DEFAULT_CATEGORIES } from "./categories";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const VIDEO_ID = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -21,6 +21,19 @@ export function text(value: unknown, name: string, max: number, required = true)
   return value;
 }
 
+export function parseProjectDetails(value: unknown = {}, options?: { preview?: boolean }): ProjectDetails {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      Object.keys(value).some(name => !detailFields.some(field => field.key === name))) {
+    throw new HttpError(400, "Invalid project details.");
+  }
+  const details: ProjectDetails = {};
+  for (const { key, label, max } of detailFields) {
+    if (Object.hasOwn(value, key)) details[key] = text(Reflect.get(value, key), label, max).trim();
+  }
+  if (details.year && !options?.preview && !/^[0-9]{4}$/.test(details.year)) throw new HttpError(400, "Use four digits for the production year.");
+  return details;
+}
+
 export function identifier(value: unknown): string {
   if (typeof value !== "string" || !UUID.test(value)) throw new HttpError(400, "This item could not be found.");
   return value;
@@ -28,7 +41,7 @@ export function identifier(value: unknown): string {
 
 export function revision(value: unknown): number {
   if (!Number.isSafeInteger(value) || (value as number) < 0 || (value as number) > 2_000_000_000) {
-    throw new HttpError(400, "Reload this post before saving.");
+    throw new HttpError(400, "Check the latest saved project before saving.");
   }
   return value as number;
 }
@@ -46,7 +59,6 @@ export function parseLinks(value: unknown, content: string): WorkLink[] | undefi
         /^https?:\/\/[^/?#]*@/i.test(href) || /[\s\\]/.test(href) || url.href.length > 2048) {
       throw new HttpError(400, "Use a complete HTTP or HTTPS link without credentials.");
     }
-    // A range must not split either half of a UTF-16 surrogate pair.
     for (const offset of [item.start, item.end]) {
       if (offset > 0 && offset < content.length && /[\uD800-\uDBFF]/.test(content[offset - 1]!) &&
           /[\uDC00-\uDFFF]/.test(content[offset]!)) throw new HttpError(400, "A text link must include whole characters.");
@@ -59,8 +71,26 @@ export function parseLinks(value: unknown, content: string): WorkLink[] | undefi
   return links;
 }
 
-/** Persist identifiers and text only; client-supplied media URLs are never trusted. */
-export function parseBlocks(value: unknown): WorkBlock[] {
+function parseTrack(value: unknown): FilmTrack {
+  if (!value || typeof value !== "object" || !("kind" in value && "language" in value && "vtt" in value) ||
+      (value.kind !== "captions" && value.kind !== "subtitles")) throw new HttpError(400, "Invalid film track.");
+  const track = { kind: value.kind, language: text(value.language, "Track language", 63), vtt: text(value.vtt, "WebVTT", 80000) } satisfies FilmTrack;
+  const problem = trackProblem(track);
+  if (problem) throw new HttpError(400, problem);
+  return track;
+}
+
+function isImageDimension(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 1024;
+}
+
+export function parseImageDimensions(value: unknown): ImageDimensions | undefined {
+  if (!value || typeof value !== "object" || !("width" in value && "height" in value)) return undefined;
+  const { width, height } = value;
+  return isImageDimension(width) && isImageDimension(height) ? { width, height } : undefined;
+}
+
+export function parseBlocks(value: unknown, { stored = false, preview = false } = {}): WorkBlock[] {
   if (!Array.isArray(value) || value.length > 200) throw new HttpError(400, "Use no more than 200 content blocks.");
   let length = 0;
   const blocks = value.map((item): WorkBlock => {
@@ -72,19 +102,32 @@ export function parseBlocks(value: unknown): WorkBlock[] {
       const links = parseLinks(item.links, content);
       return { type: item.type, text: content, ...(links === undefined ? {} : { links }) };
     }
-    if (item.type === "image") return {
-      type: "image", assetId: identifier(item.assetId), alt: text(item.alt, "Image description", 500), ...caption,
-    };
+    if (item.type === "image") {
+      if (item.decorative !== undefined && (item.decorative !== true || item.alt !== "")) {
+        throw new HttpError(400, "Decorative images need an empty description.");
+      }
+      return {
+        type: "image", assetId: identifier(item.assetId),
+        ...(item.decorative ? { decorative: true, alt: "" } : { alt: text(item.alt, "Image description", 500, !preview) }),
+        ...caption,
+      };
+    }
     if (item.type === "video" && typeof item.videoId === "string" && VIDEO_ID.test(item.videoId)) {
-      return { type: "video", videoId: item.videoId, ...caption };
+      return { type: "video", videoId: item.videoId, ...caption,
+        ...(item.track === undefined ? {} : { track: parseTrack(item.track) }),
+        ...(item.transcript === undefined ? {} : { transcript: text(item.transcript, "Transcript", 80000) }) };
     }
     throw new HttpError(400, "Invalid content block.");
   });
   const serialized = JSON.stringify(blocks);
   if (length > 60_000 || serialized.length > 80_000 || new TextEncoder().encode(serialized).length > 140_000) {
-    throw new HttpError(400, "This post is too long.");
+    throw new HttpError(400, "This project is too long.");
   }
-  return blocks;
+  return stored || preview ? blocks.map((block, index) => {
+    if (block.type !== "image") return block;
+    const dimensions = parseImageDimensions(value[index].dimensions);
+    return dimensions ? { ...block, dimensions } : block;
+  }) : blocks;
 }
 
 export function mediaIds(blocks: WorkBlock[], kind: "image" | "video"): string[] {

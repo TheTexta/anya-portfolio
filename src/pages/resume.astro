@@ -1,35 +1,15 @@
 ---
-import "@fontsource-variable/inter/wght.css";
-import "@fontsource/instrument-serif/latin-400-italic.css";
-import "../styles/global.css";
-import Analytics from "@vercel/analytics/astro";
-import { hasPublishedResume } from "../lib/publishing/public.server";
+import PublicRecovery from "../components/PublicRecovery.astro";
+import { loadResumeDownload } from "../lib/publishing/resume.server";
 
+const resume = await loadResumeDownload();
+if (resume.kind === "download") return resume.response;
+
+const unavailable = resume.kind === "unavailable";
+Astro.response.status = unavailable ? 503 : 404;
 Astro.response.headers.set("Cache-Control", "no-store");
-let message = "A résumé hasn’t been published yet.";
-try {
-  if (await hasPublishedResume()) {
-    return new Response(null, { status: 302, headers: { Location: "/api/publishing/resume", "Cache-Control": "no-store" } });
-  }
-} catch {
-  Astro.response.status = 503;
-  message = "The résumé is temporarily unavailable. Please try again shortly.";
-}
 ---
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/favicon.ico" />
-    <title>Résumé — Anya Kasuri</title>
-  </head>
-  <body class="bg-white font-sans text-[#280a20] antialiased">
-    <main class="mx-auto flex min-h-dvh max-w-3xl flex-col items-start justify-center gap-5 px-6">
-      <h1 class="font-['Instrument_Serif',serif] text-5xl italic">Résumé</h1>
-      <p>{message}</p>
-      <a href="/" class="py-2 text-sm"><span class="link-ink underline decoration-dotted underline-offset-4">Back to Anya’s portfolio</span></a>
-    </main>
-    {import.meta.env.PROD && <Analytics />}
-  </body>
-</html>
+<PublicRecovery title="Résumé"
+  message={unavailable ? "The résumé is temporarily unavailable. Please try again shortly." : "A résumé hasn’t been published yet."}
+  back={{ href: "/#contact", label: "Contact" }} retryHref={unavailable ? "/resume" : undefined} />

@@ -11,8 +11,10 @@ type Kind = "image" | "homepage" | "video" | "pdf";
 export type Upload = {
   id: string; kind: Kind; createdAt: string; size: number | null; dimensions: string | null;
   label: string | null; placements: number; blocked: string | null; pending: boolean;
+  usedInPublishedProject?: boolean;
   locations: { title: string; postId: string; visibility: string; revision: number }[];
   videoStatus?: string;
+  previewReady?: boolean;
 };
 
 function mediaKind(value: unknown): Kind {
@@ -23,11 +25,25 @@ function mediaKind(value: unknown): Kind {
 export async function inspectUploads(client: SupabaseClient, params: URLSearchParams) {
   const filter = params.get("kind") ?? "all";
   const offset = params.get("offset") ?? "0";
+  const search = (params.get("q") ?? "").trim().toLowerCase();
   if (!/^(0|[1-9]\d{0,6})$/.test(offset)) throw new HttpError(400, "Choose a valid media page.");
-  const items = await rpc<Upload[]>(client, "anya_inspect_uploads", {
-    p_kind: filter === "all" ? filter : mediaKind(filter), p_offset: Number(offset),
-  });
-  return { items: items.slice(0, 12), more: items.length > 12 };
+  if (search.length > 100 || /\p{Cc}/u.test(search)) throw new HttpError(400, "Use up to 100 characters to search Media.");
+  const kind = filter === "all" ? filter : mediaKind(filter);
+  let cursor = Number(offset);
+  const items: Upload[] = [];
+  for (let page = 0; page < 8; page++) {
+    const rows = await rpc<Upload[]>(client, "anya_inspect_uploads", { p_kind: kind, p_offset: cursor });
+    for (const item of rows.slice(0, 12)) {
+      if (items.length === 12) return { items, more: true, nextOffset: cursor };
+      cursor++;
+      if (!search || [item.label, item.id, ...item.locations.map(use => use.title)].some(
+        value => value?.toLowerCase().includes(search),
+      )) items.push(item);
+    }
+    if (rows.length <= 12) return { items, more: false, nextOffset: null };
+    if (!search || items.length === 12) break;
+  }
+  return { items, more: true, nextOffset: cursor };
 }
 
 export async function inspectUpload(client: SupabaseClient, kind: Kind, id: string): Promise<Upload> {
@@ -42,13 +58,12 @@ export async function inspectUpload(client: SupabaseClient, kind: Kind, id: stri
     const state = parseVideoState(details);
     if (state.id !== id) throw new Error();
     item.videoStatus = state.status;
+    item.previewReady = state.previewReady;
     item.size = state.size ?? null;
     if (typeof details.filename === "string") item.label = details.filename.slice(0, 255);
     if (state.status !== "ready" || !Array.isArray(details.references) || details.references.length !== 0) {
       item.blocked ??= "Only finished, private films without public links can be removed.";
     } else if (!item.blocked && env("CMS_MEDIA_DELETE_ENABLED") === "true") {
-      // A legacy or remotely processed upload may look ready without having
-      // verifiable ownership of every output. Do not reserve it on this site.
       item.blocked = "The video service couldn’t verify every file for removal.";
       const review = await videoRequest(`/videos/${id}/delete-unused`);
       if (review.id === id && review.eligible === true && Object.keys(review).length === 2) item.blocked = null;

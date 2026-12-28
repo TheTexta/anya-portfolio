@@ -3,23 +3,6 @@
 Anya Kasuri’s portfolio introduces her work and organisations, with project pages
 and an optional protected publishing workspace at `/admin`.
 
-## Features
-
-- A full-screen marbled introduction that recedes with native scrolling, with a Projects dropdown on desktop and a full-screen index on mobile.
-- A lead project and up to two supporting stories, followed by an always-visible index of published projects grouped by category.
-- Dotted biography links open published projects directly, including without JavaScript.
-- A category index with individual project pages, and a résumé download when a PDF is published.
-- Protected Homepage, Blog posts and [Media](docs/media-library.md#media-workspace) workspaces for text, images, résumé PDFs and original films.
-  Posts support private autosave, [draft history and restore](docs/draft-history.md),
-  an [in-editor media library](docs/media-library.md) with the shared image
-  contact sheet, explicit publication and reviewed permanent deletion of saved,
-  unpublished posts from either their editor or the post list. Uploaded files stay
-  in the library.
-- A [shared admin workspace](docs/shared-workspace.md) with monochrome Red Hat
-  typography, compact navigation and an **Account** menu for appearance/sign-out,
-  a linked portfolio footer, publishing review, private responsive
-  content previews and revision comparison; public styling remains independent.
-
 ## Run locally
 
 Use Node.js **22.23.4 or a newer 22.x release** and npm. `.nvmrc` selects Node 22.
@@ -56,47 +39,12 @@ server-only; never expose them through `PUBLIC_*` variables or commit them.
 
 ## Checks
 
-`npm run check:features` validates the [feature map](verification/features.json),
-native Astro CMS hashes and browser imports. Update `verification/check.mjs`
-and `verification/imports.mjs` together from the infrastructure toolkit.
-The [film player suite](docs/film-player.md#focused-local-checks) uses a
-separate Playwright config. Run `node scripts/dex.mjs verify anya --feature film.playback`
-from the sibling infrastructure checkout to check the player pins and playback.
-
-```sh
-npm run doctor        # Read-only local Node/dependency diagnostic
-npm run verify        # Lint and diagnostics + unit/isolated integration tests + safe offline build
-npm run check         # Feature checks, ESLint, Astro and TypeScript diagnostics
-npm run lint          # Correctness checks for JavaScript, TypeScript and Astro
-npm run lint:fix      # Apply ESLint's automatic fixes
-npm test              # Unit and isolated integration tests
-npm run test:unit     # Same suite as npm test
-npm run test:coverage # Same suite, with a Node coverage report for loaded src/**/*.ts files
-npm run test:e2e      # Local browser fixtures; Chrome by default
-npm run build         # Production build
-```
-
-ESLint checks Astro templates and scripts as well as standalone source, scripts
-and tests. Type-aware promise checks run for the library, API routes and
-middleware. Coverage is informational and does not include Astro templates or
-browser-only execution. The [isolated film-player suite](docs/film-player.md)
-has its own Playwright configuration.
-
-`verify` builds with CMS/publishing disabled, no inherited backend credentials or
-local environment files, and fetch/TCP access blocked. It writes local build output;
-it is not a deployment or a production-health check. It does not replace the
-stronger browser acceptance in CI. See [local operations and outage fallback](docs/local-operations.md).
-
-The isolated private-host retirement requester tests also require Python 3
-(standard library only; no Python packages).
-
-[Checks](.github/workflows/checks.yml) runs on pull requests and pushes to `main`
-or `fix/ci-*` branches. The `check` job uses the lockfile and covers lint,
-diagnostics, tests, a disabled-CMS build and loopback browser acceptance,
-including player cleanup. It uses no production credentials. CI uses Node 22 and Playwright
-Chromium (`PLAYWRIGHT_CHANNEL=chromium`); local tests still default to Chrome.
-Fixtures with a request guard block requests outside loopback unless explicitly
-intercepted. Fixture-backed failure diagnostics are retained for seven days.
+Run `npm run verify` for local checks and an offline build. The retirement
+requester checks require Python 3 with its standard library. For browser,
+database, playback and release checks, follow the
+[verification procedure](docs/local-operations.md#reproduce-a-verification-report).
+See the [CI workflow](.github/workflows/checks.yml) for hosted checks.
+Keep production credentials out of CI. Failure diagnostics last seven days.
 Pull requests to `main` require `check`, `Vercel`, `Repair policy` and
 `Repair release`.
 
@@ -111,26 +59,14 @@ and required test ports. These local tests do not replace approved backend accep
 
 ## Architecture and design
 
-- Astro server rendering on Vercel, using TypeScript and vanilla JavaScript
-  rather than a frontend framework.
 - Production builds use Vercel Web Analytics on public HTML pages. The admin
-  workspace and direct résumé PDF redirects don’t send page views.
-- The homepage layers a white Source Serif 4 biography over procedural Three.js
-  artwork and a desktop-only SVG wordmark. E is the default (including unknown or
-  retired `?variant=b` values) and uses D’s pearlescent print. `?variant=a` is a
-  fixed original-print backup and `?variant=c` keeps the alternate marbling.
-- `src/components/WorksEdition.astro` renders [Selected work](http://localhost:4321/#selected-works)
-  and the [All projects index](http://localhost:4321/#all-projects) on `/` and `/?variant=e`. Use the published Works
-  development option above to see them locally.
-- A, C and `?variant=d` use `src/components/CaseStudies.astro` for the stacked [Figma layout](https://www.figma.com/design/P5gauYoTKwX8KMVYytOVHu/Anyas-site?node-id=1-96)
-  with fitted excerpts, images and aspect-ratio-aware video previews from the selected published projects. Configure them in
-  **Homepage → Case studies**.
-- **Homepage → Contact** edits the `#contact` paragraph, email and LinkedIn
-  destinations. The résumé link appears only when a published PDF is available.
-  Pink and violet shadows follow the pointer over the text. The photo trail is
-  paused; the [Contact stills gallery](docs/admin-cms.md#image-lifecycle) is read-only in the CMS.
-- The optional CMS uses Supabase Auth/Postgres with site-specific editor access
-  and separate private/published R2 image storage.
+  workspace and direct résumé downloads don’t send page views.
+- Use the published Works development option to preview
+  [Selected work](http://localhost:4321/#selected-works) and
+  [All projects](http://localhost:4321/#all-projects) locally.
+- The CMS requires site-specific editor access and separate private and
+  published R2 image storage. Retired [Contact stills](docs/admin-cms.md#image-lifecycle)
+  remain stored.
 
 ## Documentation
 
@@ -138,11 +74,14 @@ and required test ports. These local tests do not replace approved backend accep
   recovery, and recorded deployment/acceptance evidence.
 - [Shared workspace](docs/shared-workspace.md): authoring improvements, host/theme
   boundaries and server-only shared-access shadow comparison.
-- [Project publishing](docs/work-publishing.md): categories, résumé, post editor, shared film service and rollout.
+- [Project publishing](docs/work-publishing.md): categories, résumé, project editor, shared film service and rollout.
+- [Draft history](docs/draft-history.md): restore a revision or review permanent deletion.
 - [Media release gates](docs/media-library.md#media-workspace): inspection can ship
   with file removal disabled; film-service upgrades precede separately enabling
   removals, not inspection-only app deployment.
 - [Local operations and outage fallback](docs/local-operations.md): verification,
   read-only diagnostics and the five-minute public-prose-only outage limit.
 - [Design system](DESIGN.md) and [product scope](PRODUCT.md).
+- [Requirements and coverage](docs/design-coverage.md): interview decisions, implementation, automated checks and manual sign-off.
+- [Selected work and projects](docs/projects.md) and [film playback](docs/film-player.md): component rules, exceptions and verification.
 - [Image sources and attribution](src/assets/SOURCES.md).

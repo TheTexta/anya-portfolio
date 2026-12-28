@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_CATEGORIES, parseBlocks, slugBase } from "../src/lib/publishing/content";
+import { DEFAULT_CATEGORIES, parseBlocks, parseProjectDetails, slugBase } from "../src/lib/publishing/content";
 import { caseStudyPreview, loadPublishedPost, loadWorkIndex, publicBlocks } from "../src/lib/publishing/public.server";
 import { assetResponse, localS3Endpoint, MAX_FILE_BYTES, readUpload, validatePdf } from "../src/lib/publishing/storage.server";
 import { createVideo, deliveryUrl, loadVideoPolicy, parseParts, parseVideoPreview, parseVideoState, videoRequest } from "../src/lib/publishing/video.server";
@@ -14,13 +14,27 @@ test("case studies keep the full paragraph text for layout and choose the first 
   const video = { type: "video", videoId: "film", playbackUrl: "/film.m3u8" } as const;
   assert.deepEqual(caseStudyPreview([video]), {excerpt: "", media: null});
   assert.deepEqual(caseStudyPreview([video, image]), {excerpt: "", media: {src: image.url, alt: image.alt}});
+  assert.deepEqual(caseStudyPreview([{...video, posterUrl:"/first.webp"}, {...video, posterUrl:"/second.webp"}]).media?.fallbackImage,
+    {src:"/second.webp", alt:""});
   const preview = caseStudyPreview([
     {type: "heading", text: "Film title"},
     {...video, posterUrl: "/poster.webp"}, image,
     {type: "paragraph", text: "  A\n   film. "}, {type: "paragraph", text: "On set. ".repeat(40)},
   ]);
-  assert.deepEqual(preview.media, {src: "/poster.webp", alt: "", stream: video.playbackUrl, videoId: video.videoId});
+  assert.deepEqual(preview.media, {src: "/poster.webp", alt: "", stream: video.playbackUrl, videoId: video.videoId,
+    fallbackImage: {src: image.url, alt: image.alt}});
   assert.equal(preview.excerpt, `A film. ${"On set. ".repeat(40).trim()}`);
+});
+
+test("PROJECT-015 and MEDIA-023 validate credits and distinguish deliberate decoration from missing alt", () => {
+  assert.deepEqual(parseProjectDetails({role:" Writer ", year:"2026"}), {role:"Writer", year:"2026"});
+  for (const invalid of [null, [], {year:"20"}, {role:" "}, {organisation:"a".repeat(121)}, {homepageExcerpt:"x".repeat(601)}, {privateUrl:"url"}]) {
+    assert.throws(() => parseProjectDetails(invalid));
+  }
+  const image = { type:"image", assetId:DEFAULT_CATEGORIES[0].id, alt:"" };
+  assert.throws(() => parseBlocks([image]));
+  assert.throws(() => parseBlocks([{...image, decorative:true, alt:"Credits"}]));
+  assert.deepEqual(parseBlocks([{...image, decorative:true}]), [{...image, decorative:true}]);
 });
 
 test("video state forwards measured progress and drops unknown or malformed telemetry", () => {
@@ -95,6 +109,19 @@ test("published views use server URLs and do not accept credential-bearing deliv
   assert.equal(tooLarge.retryable, false);
   assert.match(tooLarge.error!, /smaller export/);
   assert.throws(() => parseParts([{ partNumber: 1, etag: "a" }, { partNumber: 1, etag: "b" }]));
+});
+
+test("ACCESS-018: only valid stored image dimensions reach the reader", () => {
+  const image = { type: "image", assetId: DEFAULT_CATEGORIES[0].id, alt: "A still" };
+  const dimensions = { width: 512, height: 1024 };
+  assert.deepEqual(parseBlocks([{ ...image, dimensions }]), [image]);
+  assert.deepEqual(publicBlocks([{ ...image, dimensions }]), [
+    { ...image, dimensions, url: `/api/publishing/images/${image.assetId}` },
+  ]);
+  for (const invalid of [undefined, null, { width: 0, height: 100 }, { width: 100 }, { width: 1025, height: 100 },
+    { width: 1.5, height: 100 }, { width: "512", height: 1024 }]) {
+    assert.deepEqual(parseBlocks([{ ...image, dimensions: invalid }], { stored: true }), [image]);
+  }
 });
 
 test("resume bytes are checked and always delivered as sandboxed attachments", async () => {
@@ -180,7 +207,6 @@ test("video reservation retries forward identity and register the same ID withou
     };
     const input = { filename: "original.mov", size: 40 * 1024 ** 3, contentType: "video/quicktime",
       fingerprint: "original-fingerprint", idempotencyKey: "original-fingerprint" };
-    // The UI persists its key in JSON rather than setting a request header.
     await createVideo(client, "editor", input);
     await createVideo(client, "editor", input, "original-fingerprint");
     await assert.rejects(createVideo(client, "editor", input, "different-key"), /do not match/);

@@ -9,9 +9,19 @@ interface Props extends WorkIndex {
 const { categories, currentSlug, unavailable, location = "desktop" } = Astro.props;
 const groups = categories.filter(group => group.posts.length);
 const Heading = location === "archive" ? "h3" : "h2";
+const retry = new URL(Astro.url);
+if (location === "archive") {
+  // Change the query so retry makes a request even when already at the fragment.
+  if (retry.searchParams.has("retry")) retry.searchParams.delete("retry");
+  else retry.searchParams.set("retry", "projects");
+  retry.hash = "all-projects";
+}
 ---
-<div class:list={["groups", location]}>
-  {unavailable ? <p>The project index is temporarily unavailable.</p>
+<div class="groups grid gap-x-6 gap-y-8 font-sans text-base font-medium tracking-normal wrap-anywhere sm:grid-cols-3 lg:gap-x-8">
+  {unavailable ? <div class="col-span-full">
+    <p>The project index is temporarily unavailable.</p>
+    <a class="recovery-action" href={`${retry.pathname}${retry.search}${retry.hash}`}><span class="link-ink">Retry</span></a>
+  </div>
     : !groups.length ? <p>No published projects yet.</p>
     : groups.map(({ name, posts }) => (
       <section>
@@ -19,7 +29,7 @@ const Heading = location === "archive" ? "h3" : "h2";
         <ul>
           {posts.map(({ slug, title }) => (
             <li>
-              <a id={location === "archive" ? undefined : `${location === "mobile" ? "mobile-" : ""}work-${slug}`}
+              <a id={`${location === "desktop" ? "" : `${location}-`}work-${slug}`}
                 href={`/work/${encodeURIComponent(slug)}`}
                 aria-current={slug === currentSlug ? "page" : undefined}><span class="link-ink">{title}</span></a>
             </li>
@@ -30,31 +40,25 @@ const Heading = location === "archive" ? "h3" : "h2";
 </div>
 
 <style>
-  .groups {
-    display: grid;
-    gap: 1.875rem 1.5rem;
-    overflow-wrap: anywhere;
-    font: 500 .875rem/1.35 var(--font-sans);
-  }
   p { grid-column: 1 / -1; }
-  ul { margin-top: .75rem; }
-  a {
+  ul { margin-top: .5rem; }
+  li a {
     display: block;
     align-content: center;
-    min-height: 2.75rem;
-    padding-block: .375rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding-block: .25rem;
     font: 400 1.375rem/1.16 var(--font-editorial);
-    letter-spacing: -.025em;
+    letter-spacing: -.02em;
     text-wrap: pretty;
+  }
+  a[aria-current="page"] span {
+    background-image: none;
+    text-decoration: underline solid;
     text-underline-offset: .12em;
   }
-  a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-  @media (width >= 42rem) {
-    .groups { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: .9375rem; }
-    .archive a { font-size: 1.5625rem; }
-    a { width: fit-content; }
-  }
-  @media (width >= 64rem) {
-    .groups { gap: 2rem; }
+  li a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  @media (width >= 40rem) {
+    li a { width: fit-content; max-width: 100%; font-size: 1.5rem; }
   }
 </style>

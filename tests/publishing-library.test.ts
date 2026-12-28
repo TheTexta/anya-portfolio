@@ -21,7 +21,7 @@ test("private media listing: placements, snapshots, retained journal, bounded li
   const category = "00000000-0000-4000-8000-000000000101";
   const blocks = [
     { type: "image", assetId: image, alt: "A 100% original still" },
-    { type: "image", assetId: image, alt: "A 100% original still" }, // one placement, not two
+    { type: "image", assetId: image, alt: "A 100% original still" },
     { type: "video", videoId: "anya-known-film", caption: "Film behind the scenes" },
   ];
   const calls: string[] = [];
@@ -73,8 +73,6 @@ test("private media listing: placements, snapshots, retained journal, bounded li
       await db.query("select public.anya_work_create_post($1,$2,$3,$4,$5)", [id, slug, title, category, editor]);
     }
     await db.query("select public.anya_work_save_post($1,0,'Current project',$2,$3)", [post, category, JSON.stringify(blocks)]);
-    // Owner-only fixture setup; the application commits snapshots through its
-    // existing definer RPC, not direct service-role inserts into this table.
     await db.exec("reset role");
     await db.query(`
       insert into public.anya_work_publications(id,post_id,revision,action,state,title,category_id,blocks)
@@ -95,7 +93,7 @@ test("private media listing: placements, snapshots, retained journal, bounded li
     assert.deepEqual(page.items.map((item) => item.id), [unplaced, image, historical]);
     const used = page.items.find((item) => item.id === image)!;
     assert.equal(used.label, "A 100% original still");
-    assert.equal(used.usageCount, 2); // duplicate blocks collapse within the same source
+    assert.equal(used.usageCount, 2);
     assert.deepEqual(used.visibility, { draft: true, published: true, history: false, pending: false });
     assert.deepEqual(used.usedIn.map((item) => [item.title, item.visibility]), [
       ["Public project", "published"], ["Current project", "draft"],
@@ -119,7 +117,6 @@ test("private media listing: placements, snapshots, retained journal, bounded li
     assert.notEqual(firstPage.items[0]!.id, secondPage.items[0]!.id);
     assert.equal((await list("kind=image&limit=1&offset=2")).nextOffset, null);
 
-    // All retained generations count, while the response itself stays bounded.
     for (let revision = 2; revision < 17; revision++) {
       await db.query(`
         insert into public.anya_work_publications(id,post_id,revision,action,state,title,category_id,blocks)
@@ -131,8 +128,6 @@ test("private media listing: placements, snapshots, retained journal, bounded li
     assert.equal(manyUses.usedIn.length, 12);
     assert.equal(manyUses.visibility.history, true);
 
-    // A real saved historical revision remains discoverable after its media is
-    // absent from every current draft, publication, and publication journal.
     await db.exec("reset role");
     await db.query(`update public.anya_work_post_history set title = 'Saved draft history',
       blocks = $1 where post_id = $2 and revision = 0`,

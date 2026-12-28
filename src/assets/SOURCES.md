@@ -16,13 +16,13 @@ The violet follows the curved stripes to the edges. Its strength eases down over
 
 Both 682 × 1200 stills are renders of `src/components/folded-stripes.frag`, which adapts the fold geometry of the supplied `folded-stripes.html` study. Render at time zero with `uFoldSeed=vec4(0)`, the pointer off, `uVisibleArea=(1,1)` and `uBufferSize=(682,1200)`. `folded-stripes.webp` uses zero glyph coverage; `folded-stripes-name.webp` uses full glyph coverage and is clipped to the desktop wordmark by CSS. Both receive the same crop in the no-WebGL fallback. The supplied PNG informed the colours, fold density and ink fading; its pixels are not used in either render.
 
-The retired B (infrared) fallback pair and shader path have been removed. The original folded-stripe pair remains for the fixed A backup.
+The original folded-stripe and marbled-ink pairs are historical study assets. No public URL selects these renders.
 
 `marbled-ink.webp` and `marbled-ink-name.webp` use the same render settings with `MARBLED_INK` defined. Their ribbons and grain are procedural; no reference-image pixels are used.
 
-`marbled-disc.webp` and `marbled-disc-name.webp` use the same settings with both `MARBLED_INK` and `DISC_FINISH` defined. Both use the paper's pigment weights, including the red lip, and the same paper-derived concentric tracks and split-colour reflection. The name remaps the pigment palette, including pearl → deep indigo, not the reflection's angle or brightness. Only `marbled-disc-name.webp` was regenerated for that highlight-stop correction. Both are encoded as WebP at quality 90; the paper render is unchanged.
+`marbled-disc.webp` and `marbled-disc-name.webp` were rendered together from the current single shader at the settings above. Both use the paper's pigment weights, red lip, concentric tracks and split-colour reflection. The name remaps the pigment palette, including pearl → deep indigo. Both are encoded as WebP at quality 90. `tests/e2e/disc-pigments.spec.ts` verifies these renders and records the seven seed/time pairs used in `tests/fixtures/artwork-reference.webp`. Review the comparison before accepting any replacement reference.
 
-D's marbled-disc pair is the default fallback; C remains explicitly selectable. The fallback inks share a centred cover crop. Homepage prose and previews use self-hosted Source Serif 4 from `@fontsource-variable/source-serif-4`, including its optical-size axis.
+The marbled-disc pair supplies the fallback on every homepage URL. The fallback inks share a centred cover crop. Homepage prose and previews use self-hosted Source Serif 4 from `@fontsource-variable/source-serif-4`, including its optical-size axis.
 
 The three replacement film posters are frames from Anya’s published 1280 × 720 HLS renditions, decoded with FFmpeg and encoded with Sharp as WebP at quality 82. `aqualung.webp` is from 7.2s, `ssmu-open-air-cinema.webp` from 5.5s and `the-huji-motion.webp` from 1.3s. The upload IDs and display settings live in `src/lib/publishing/film-presentation.server.ts`. Aqualung retains the source framing here so the same crop applies to its still and stream.
 

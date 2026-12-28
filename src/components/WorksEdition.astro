@@ -4,42 +4,43 @@ import ProjectDirectory from "./ProjectDirectory.astro";
 import StudyMedia from "./StudyMedia.astro";
 
 interface Props {
-  studies: Awaited<ReturnType<typeof loadCaseStudies>>;
+  studies: Awaited<ReturnType<typeof loadCaseStudies>> | null;
   index: WorkIndex | null;
 }
 const { studies, index } = Astro.props;
 const categories = index?.categories ?? [];
 const count = new Set(categories.flatMap(group => group.posts.map(post => post.slug))).size;
-const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
 ---
 
-{studies.length > 0 && <section id="selected-works" aria-labelledby="edition-title" class="work-width text-ink">
+{(studies === null || studies.length > 0) && <section id="selected-works" aria-labelledby="edition-title" class="work-width pt-8 sm:pt-12 lg:pt-16 text-black font-medium">
   <div class="edition-heading">
     <h2 id="edition-title">Selected work</h2>
     {count > 0 && <a href="#all-projects"><span class="link-ink">All projects</span> <span aria-hidden="true">↓</span></a>}
   </div>
-  <div class="stories">
-    {studies.map(({ id, title, slug, label, media, excerpt }, position) => (
+  {studies === null ? <>
+    <p>Selected work is temporarily unavailable.</p>
+    <a href={`${Astro.url.pathname}${Astro.url.search}`} class="recovery-action"><span class="link-ink">Retry</span></a>
+  </> : <div class="stories">
+    {studies.map(({ id, title, slug, label, media, summary }, position) => (
       <article id={id} aria-labelledby={`${id}-title`}>
-        {media && <StudyMedia media={media} class="rounded-media" />}
+        {media && <StudyMedia media={media} lead={position === 0} class="rounded-media" />}
         <div class="caption">
           <h3 id={`${id}-title`}><a href={`/work/${encodeURIComponent(slug)}`} class="link-ink decoration-dotted">{title}</a></h3>
           {label && <p class="credit">{label}</p>}
-          {excerpt && <p class="excerpt">{position ? excerpt : sentences.segment(excerpt).containing(0)?.segment.trim()}</p>}
+          {summary && <p class="excerpt">{summary}</p>}
         </div>
       </article>
     ))}
-  </div>
+  </div>}
 </section>}
 
-{count > 0 && <ProjectDirectory categories={categories} count={count} />}
+<ProjectDirectory categories={categories} count={count} unavailable={index === null} />
 
 <style>
   #selected-works {
-    padding-top: 1.375rem;
+    max-width: var(--editorial-width);
     container-type: inline-size;
-    font: 500 .875rem/1.4 var(--font-sans);
-    letter-spacing: -.01em;
+    line-height: 1.4;
   }
   .edition-heading {
     display: flex;
@@ -47,32 +48,37 @@ const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
     align-items: center;
     justify-content: space-between;
     min-height: 2.75rem;
-    margin-bottom: .875rem;
+    margin-bottom: 1rem;
   }
-  .edition-heading a { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
-  .stories { display: grid; gap: 2.5rem 1.5rem; }
+  .edition-heading a { display: flex; align-items: center; gap: .5rem; min-height: 44px; min-width: 44px; }
+  .stories { display: grid; gap: 3rem 1.5rem; }
   article {
     position: relative;
     display: grid;
     min-width: 0;
     align-content: start;
-    gap: .875rem;
+    gap: 1rem;
     overflow-wrap: anywhere;
   }
-  article:first-child { grid-column: 1 / -1; gap: 1rem; }
+  article:first-child { grid-column: 1 / -1; }
   article :global(.study-media) { width: 100%; align-self: center; }
   h3 {
-    font: 400 2rem/1.04 var(--font-editorial);
-    letter-spacing: -.035em;
+    --dot-color: var(--color-black);
+    width: fit-content;
+    padding-bottom: .06em;
+    margin-bottom: -.06em;
+    font: 400 var(--project-heading)/1.04 var(--font-editorial);
+    letter-spacing: -.04em;
     text-wrap: balance;
   }
-  article:first-child h3 {
-    font-size: clamp(2.125rem, 10.25vw, 2.75rem);
-    letter-spacing: -.044em;
-    line-height: 1.05;
+  h3:has(> a:focus-visible) {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
   }
-  @media (width <= 20rem) {
-    article:first-child h3 { font-size: 2rem; }
+  h3:has(> a:focus-visible) > a { outline-style: none; }
+  article:first-child h3 {
+    font-size: clamp(1.75rem, 9.23vw, 2.25rem);
+    line-height: 1.05;
   }
   h3 a {
     --stroke: max(2px, .035em);
@@ -80,15 +86,19 @@ const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
     text-decoration-line: underline;
     text-decoration-thickness: var(--stroke);
     text-underline-offset: .1em;
-    text-decoration-skip-ink: none;
+  }
+  @media (forced-colors: none) {
+    h3 a {
+      paint-order: stroke fill;
+      -webkit-text-stroke: calc(2 * var(--stroke)) white;
+    }
   }
   h3 a::after { content: ""; position: absolute; inset: 0; }
-  a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-  .credit { margin-top: .625rem; }
+  .credit { margin-top: .5rem; }
   .excerpt {
     margin-top: 1rem;
-    font: 400 clamp(1.1875rem, 1.65vw, 1.5625rem)/1.32 var(--font-editorial);
-    letter-spacing: -.013em;
+    font: 400 var(--project-subheading)/1.32 var(--font-editorial);
+    letter-spacing: -.02em;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 4;
@@ -97,33 +107,26 @@ const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
     text-wrap: pretty;
   }
   article:not(:first-child):has(:global(.study-media:not([hidden]))) .excerpt { display: none; }
-  @media (width >= 42rem) {
-    #selected-works { padding-top: 2.5rem; font-size: .9375rem; }
-    .edition-heading { margin-bottom: 1.625rem; }
-    .stories { row-gap: 3rem; }
-    article { gap: 1.125rem; }
-    article:first-child { gap: 1.25rem; }
-    article:first-child h3 { font-size: clamp(2.5rem, 6vw, 3.375rem); line-height: 1.04; }
-    article:first-child .credit { margin-top: .875rem; }
-    h3 { font-size: clamp(2rem, 3.15vw, 2.875rem); }
+  @media (width >= 40rem) {
+    .edition-heading { margin-bottom: 1.5rem; }
+    article:first-child h3 { font-size: clamp(2.25rem, 5vw, 3rem); }
     .excerpt { max-width: 50ch; }
     @container (width >= 36rem) {
-      .stories:has(> :nth-child(3)):not([data-stack]) {
+      .stories:has(> :nth-child(2) :global(.study-media:not([hidden]))):has(> :nth-child(3) :global(.study-media:not([hidden]))):not([data-stack]) {
         grid-template-columns: minmax(0, var(--left, 1fr)) minmax(0, var(--right, 1fr));
       }
     }
   }
   @media (width >= 64rem) {
-    #selected-works { padding-top: 3.875rem; }
     .stories { row-gap: 4rem; }
     article:first-child:has(:global(.study-media:not([hidden]))) {
       grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
-      gap: 2.5rem;
+      gap: 3rem;
       align-items: center;
     }
     article:first-child :global(.study-media) { order: 1; }
-    article:first-child h3 { font-size: clamp(2.4375rem, 4.445vw, 4rem); }
-    .excerpt { margin-top: 1.75rem; max-width: 32ch; }
+    article:first-child h3 { font-size: clamp(2.75rem, 4.445vw, 4rem); }
+    .excerpt { margin-top: 1.5rem; max-width: 32ch; }
   }
 </style>
 
@@ -132,10 +135,9 @@ const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
   if (stories?.children.length === 3) {
     const posters = [...stories.querySelectorAll<HTMLImageElement>("article:not(:first-child) img")];
     if (posters.length === 2) {
-      // StudyMedia writes an inline ratio only for a film presentation crop.
-      // Otherwise use the same intrinsic dimensions as the uncropped poster.
       function ratio(image: HTMLImageElement) {
-        return parseFloat(image.style.aspectRatio) || image.naturalWidth / image.naturalHeight || 16 / 9;
+        return parseFloat(image.style.aspectRatio) || image.naturalWidth / image.naturalHeight ||
+          Number(image.getAttribute("width")) / Number(image.getAttribute("height")) || 16 / 9;
       }
       const sizePair = () => {
         const left = ratio(posters[0]!);
@@ -175,6 +177,14 @@ const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
       image.addEventListener("error", settled, {signal:controller.signal});
     }
   }
+  // A second jump can target the current offset before the first smooth
+  // scroll paints. Cancel that pending scroll before native activation.
+  document.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.target instanceof Element && event.target.closest('a:is([href="#top"], [href="#contact"], [href="#all-projects"])')) {
+      window.scrollTo({top: scrollY, behavior: "instant"});
+    }
+  });
   window.addEventListener("hashchange", followFragment);
   const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
   if (navigation?.type !== "back_forward") followFragment();

@@ -21,26 +21,100 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    # The dispatch check is attached to main, while the job tests the missed SHA.
-    name: ${{ inputs.revision && 'Recovery Anya check' || 'check' }}
+  validate:
     runs-on: ubuntu-latest
+    steps:
+      - name: Validate recovery request
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          if [[ -n "$REVISION" ]]; then
+            test "$GITHUB_REF" = "refs/heads/main"
+            test "$GITHUB_ACTOR_ID" = "368699156"
+            test "$GITHUB_RUN_ATTEMPT" = "1"
+            [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          fi
+
+  additional:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: postgres
+            os: ubuntu-24.04
+          - job: coverage
+            os: ubuntu-24.04
+          - job: player
+            os: macos-15
+          - job: acceptance
+            os: ubuntu-24.04
+          - job: candidates
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+      CMS_ENABLED: "false"
+      PLAYWRIGHT_CHANNEL: chromium
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Preserve previously registered decisions
+        if: matrix.job == 'coverage' && (github.event_name == 'pull_request' || github.event_name == 'push')
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE" == "0000000000000000000000000000000000000000" ]]; then exit 0; fi
+          git cat-file -e "$BASE^{commit}"
+          if git cat-file -e "$BASE:verification/registry.json" 2>/dev/null; then
+            git show "$BASE:verification/registry.json" > "$RUNNER_TEMP/previous.json"
+            npm run check:requirements -- "$RUNNER_TEMP/previous.json"
+          fi
+      - if: matrix.job == 'postgres'
+        run: echo "$(pg_config --bindir)" >> "$GITHUB_PATH"
+      - if: matrix.job == 'player'
+        run: |
+          command -v ffmpeg || brew install ffmpeg
+          npx --no-install playwright install chromium webkit
+      - if: matrix.job == 'acceptance'
+        run: npx --no-install playwright install --with-deps chromium firefox webkit
+      - if: matrix.job == 'candidates'
+        run: npx --no-install playwright install --with-deps chromium
+      - run: node verification/run.mjs "${{ matrix.job }}"
+      - if: matrix.job == 'candidates' && hashFiles('tests/acceptance/approved/linux/visual/*.png') != ''
+        run: node verification/run.mjs visual
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: anya-${{ matrix.job }}-evidence
+          path: |
+            .impeccable/review/verification/*/*.json*
+            .impeccable/review/coverage/coverage-summary.json
+            test-results/
+          include-hidden-files: true
+          retention-days: 7
+
+  primary:
+    needs: validate
+    # The dispatch check is attached to main, while the job tests the missed SHA.
+    name: Anya build and browser
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     env:
       ASTRO_TELEMETRY_DISABLED: "1"
       CMS_ENABLED: "false"
       PLAYWRIGHT_CHANNEL: chromium
     steps:
-      - name: Validate recovery request
-        if: github.event_name == 'workflow_dispatch' && inputs.revision != ''
-        env:
-          REVISION: ${{ inputs.revision }}
-        run: |
-          test "$GITHUB_REF" = "refs/heads/main"
-          test "$GITHUB_ACTOR_ID" = "368699156" # GMK Reviews
-          test "$GITHUB_RUN_ATTEMPT" = "1"
-          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ inputs.revision }}
           persist-credentials: false
@@ -52,7 +126,7 @@ jobs:
           checked_out=$(git rev-parse --verify HEAD)
           test "$checked_out" = "$REVISION"
           printf 'Checked out recovery revision %s\n' "$checked_out"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -63,6 +137,9 @@ jobs:
         run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
       - name: Browser acceptance against loopback fixtures
+        env:
+          ANYA_ADOPTION_PHASE: current
+          ANYA_ADOPTION_EVIDENCE: .impeccable/review/cms-adoption
         run: npm run test:e2e -- --reporter=line
       - name: Check player cleanup on failed encoding, interruption and two normal teardowns
         run: |
@@ -77,7 +154,7 @@ jobs:
             test -z "$remaining"
             echo "Player pass $pass: no abandoned media"
           done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure()
         with:
           name: anya-browser-failures
@@ -88,3 +165,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
+
+  check:
+    name: ${{ inputs.revision && 'Recovery Anya check' || 'check' }}
+    needs: [validate, primary, additional]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          test "${{ needs.validate.result }}" = success
+          test "${{ needs.primary.result }}" = success
+          test "${{ needs.additional.result }}" = success

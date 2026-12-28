@@ -20,13 +20,13 @@ const sharedMedia = env("DEXTERY_MEDIA_ENABLED") === "true";
 <AdminLayout title="Media" authenticated={!errorMessage}>
   <div class="cms-body">
     <AdminHeader title="Media" description="Save drafts before checking where files are used." />
-    <main id="admin-main" class="pt-8">
+    <main id="admin-main" tabindex="-1" class="pt-8">
       {errorMessage ? <p role="alert">{errorMessage}</p> : (
         <section id="uploads" aria-labelledby="uploads-heading">
           {sharedMedia && (
             <form id="shared-media-upload" class="mb-8 space-y-3 border-b border-black pb-6">
               <h2 class="text-lg font-medium">Upload to the shared library</h2>
-              <p id="shared-media-hint" class="text-sm">Add a private JPEG, PNG, WebP, AVIF, GIF, MP3, WAV, Ogg, M4A or PDF. Use the post editor to upload films.</p>
+              <p id="shared-media-hint" class="text-sm">Add a private JPEG, PNG, WebP, AVIF, GIF, MP3, WAV, Ogg, M4A or PDF. Open a project to upload films.</p>
               <div class="flex flex-wrap items-end gap-3">
                 <div class="cms-field min-w-0">
                   <label for="shared-media-file" class="cms-field-label">Choose a file</label>
@@ -34,7 +34,7 @@ const sharedMedia = env("DEXTERY_MEDIA_ENABLED") === "true";
                     accept={sharedMediaTypes.join(",")} aria-describedby="shared-media-hint shared-media-status" disabled />
                 </div>
                 <button id="shared-media-start" type="submit" class="cms-action" data-tone="secondary" disabled>Upload file</button>
-                <button id="shared-media-reset" type="button" class="cms-link min-h-11" hidden>Choose a new upload</button>
+                <button id="shared-media-reset" type="button" class="cms-link cms-target" hidden>Choose a new upload</button>
               </div>
               <p id="shared-media-status" class="text-sm [overflow-wrap:anywhere]" role="status"></p>
             </form>
@@ -44,7 +44,7 @@ const sharedMedia = env("DEXTERY_MEDIA_ENABLED") === "true";
             <div class="cms-field publishing-inline-field"><label for="upload-kind" class="cms-field-label">Show</label>
               <select id="upload-kind">
                 <option value="all">{sharedMedia ? "All site uploads" : "All media"}</option>
-                <option value="image">Blog images</option>
+                <option value="image">Project images</option>
                 <option value="video">Films</option>
                 <option value="homepage">Homepage images</option>
                 <option value="pdf">Résumés</option>
@@ -54,12 +54,21 @@ const sharedMedia = env("DEXTERY_MEDIA_ENABLED") === "true";
               </select>
             </div>
           </div>
+          <form id="upload-search-form" class="mt-4 flex flex-wrap items-end gap-3">
+            <div class="cms-field min-w-0">
+              <label for="upload-search" class="cms-field-label">Search Media</label>
+              <input id="upload-search" type="search" maxlength="100" aria-describedby="upload-search-help" />
+            </div>
+            <button id="upload-find" type="submit" class="cms-action" data-tone="secondary">Search</button>
+            <button id="upload-clear" type="button" class="cms-action" data-tone="quiet" hidden>Clear search</button>
+          </form>
+          <p id="upload-search-help" class="cms-note mt-2">Search by description, saved project or file ID. For shared files, use the filename.</p>
           <p id="upload-status" role="status" tabindex="-1" class="my-4 text-sm">Loading uploads…</p>
           <ul id="upload-list" class="divide-y divide-black border-y border-black"></ul>
           <div class="mt-5 flex flex-wrap gap-3">
             <button id="upload-prev" type="button" class="cms-action" data-tone="secondary" hidden>Previous</button>
             <button id="upload-next" type="button" class="cms-action" data-tone="secondary" hidden>Next</button>
-            <button id="upload-refresh" class="cms-link min-h-11">Refresh</button>
+            <button id="upload-refresh" type="button" class="cms-link cms-target">Refresh</button>
           </div>
           <dialog id="inspect-upload" class="cms-review" aria-labelledby="upload-title" aria-describedby="upload-info upload-note">
             <h2 id="upload-title" class="text-xl font-medium [overflow-wrap:anywhere]"></h2>

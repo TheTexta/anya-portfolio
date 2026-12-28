@@ -7,6 +7,9 @@ import { uploadedImageIds, UUID, type PortfolioDocument } from "./content";
 import { HttpError } from "./http.server";
 import { IMAGE_TYPES, MAX_UPLOAD_BYTES, normalizePreview } from "./images.server";
 
+const signedUploadSeconds = 120;
+const finalizationLeaseMinutes = 30;
+
 function storage() {
   if (!uploadsEnabled()) throw new HttpError(503, "Image uploads are not configured yet. Existing images can still be used.");
   imageBaseUrl();
@@ -45,15 +48,13 @@ export async function startUpload(service: SupabaseClient, userId: string, input
   }
   const { client, staging } = storage();
   const id = randomUUID();
-  // Removal uses the row's age. A delayed insert acknowledgement must not
-  // extend the signed write window beyond that creation-time boundary.
-  const signingDate = new Date();
+  const uploadWindow = { expiresIn: signedUploadSeconds, signingDate: new Date() };
   const { error } = await service.from("anya_portfolio_assets").insert({ id, created_by: userId });
   if (error) throw new HttpError(503, "The upload could not be started. Try again.");
   const url = await getSignedUrl(client, new PutObjectCommand({
     Bucket: staging, Key: `incoming/${id}`, ContentType: input.type as string,
     ContentLength: input.size as number,
-  }), { expiresIn: 120, signingDate });
+  }), uploadWindow);
   return { id, url };
 }
 
@@ -66,10 +67,8 @@ export async function finishUpload(service: SupabaseClient, userId: string, id: 
   const { client, staging } = storage();
   const original = await readObject(client, staging, `incoming/${id}`, MAX_UPLOAD_BYTES);
   const normalized = await normalizePreview(original);
-  // Recover an interrupted writer only beyond the function timeout. Fence
-  // completion by claim and never overwrite a possibly successful prior PUT.
-  if (asset.finalizing_at && Date.now() - Date.parse(asset.finalizing_at) < 30 * 60_000) {
-    throw new HttpError(409, "This upload is being finalized. Check again in 30 minutes.");
+  if (asset.finalizing_at && Date.now() - Date.parse(asset.finalizing_at) < finalizationLeaseMinutes * 60_000) {
+    throw new HttpError(409, `This upload is being finalized. Check again in ${finalizationLeaseMinutes} minutes.`);
   }
   const stamp = new Date().toISOString();
   const update = service.from("anya_portfolio_assets").update({ finalizing_at: stamp }).eq("id", id).eq("status", "pending");
@@ -104,8 +103,6 @@ export async function readPrivatePreview(service: SupabaseClient, id: string) {
   return readObject(client, staging, `ready/${id}.webp`, MAX_UPLOAD_BYTES);
 }
 
-// R2 writes finish before the transactional database publish. A failure never replaces
-// the previous document. Unreferenced objects are retained for explicit owner cleanup.
 export async function promoteImages(service: SupabaseClient, document: PortfolioDocument) {
   const ids = uploadedImageIds(document);
   if (!ids.length) return;
@@ -129,7 +126,6 @@ export async function promoteImages(service: SupabaseClient, document: Portfolio
     const { error: updateError } = await service.from("anya_portfolio_assets").update({ status: "published" }).eq("id", asset.id);
     if (updateError) throw new HttpError(503, "Image publication could not be confirmed. Try again.");
   }
-  // Bound memory and parallel R2 reads for multi-image contact sets.
   const ready = data.filter(asset => asset.status === "ready");
   for (let i = 0; i < ready.length; i += 4) {
     await Promise.all(ready.slice(i, i + 4).map(promote));

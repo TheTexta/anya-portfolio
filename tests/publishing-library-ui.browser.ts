@@ -6,7 +6,6 @@ import ts from "typescript";
 import type { openLibrary } from "../src/scripts/publishing-library";
 import type { MediaLibraryItem, MediaLibraryPage } from "../src/lib/publishing/library.server";
 
-// Opt-in: the normal unit-test step runs before CI installs browser binaries.
 type HarnessWindow = Window & typeof globalThis & {
   openLibrary: typeof openLibrary;
   libraryCleanup: () => void;
@@ -29,7 +28,6 @@ const result = (items: MediaLibraryItem[], nextOffset: number | null = null): Me
 });
 
 test("inline library: native keyboard selection, search/pages, empty/error recovery and teardown", async (t) => {
-  // Compile only the browser modules; no dev server, bundler, or network.
   const script = (await Promise.all(["../lib/shared-cms/gallery", "publishing-api", "publishing-library"].map(async (name) => {
     const source = await readFile(new URL(`../src/scripts/${name}.ts`, import.meta.url), "utf8");
     return ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } })
@@ -59,7 +57,7 @@ test("inline library: native keyboard selection, search/pages, empty/error recov
       if (url.pathname.endsWith(nextImage)) return route.fulfill({
         contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="90"/>',
       });
-      return route.fulfill({ status: 404, body: "" }); // exercise failed-image fallback
+      return route.fulfill({ status: 404, body: "" });
     });
     await page.goto("https://anya.test/library");
     await page.addStyleTag({ content: css });

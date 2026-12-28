@@ -5,10 +5,10 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores([".astro/", ".impeccable/", ".vercel/", "dist/", "playwright-report/", "test-results/"]),
+  globalIgnores([".astro/", ".impeccable/", ".vercel/", ".github/modernize/.runtime/", "dist/", "playwright-report/", "test-results/"]),
   js.configs.recommended,
   {
-    files: ["*.mjs", "scripts/**/*.mjs"],
+    files: ["*.mjs", "scripts/**/*.mjs", "verification/**/*.mjs", "tests/concurrency/**/*.mjs"],
     languageOptions: { globals: globals.nodeBuiltin },
   },
   {
@@ -25,7 +25,6 @@ export default defineConfig(
     rules: { "no-undef": "off" },
   },
   {
-    // These parsers deliberately remove or reject ASCII control characters.
     files: [
       "src/lib/cms/content.ts",
       "src/lib/publishing/{content,library.server,video.server}.ts",

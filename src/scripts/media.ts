@@ -3,9 +3,25 @@ import { createMediaClient, type Asset } from "../lib/dextery-media/dextery-medi
 import { isSharedMediaKind, isSharedMediaType, sharedMediaBase, sharedMediaKinds } from "../lib/shared-media";
 import { PublishingError, requestPublishing } from "./publishing-api";
 
-const names = { image: "Blog image", homepage: "Homepage image", video: "Film", pdf: "Résumé PDF" };
-const name = (item: Upload) => item.label || `${names[item.kind]} ${item.id.slice(0, 8)}`;
-const statusOf = (item: Upload) => item.pending ? `Cleanup pending. ${item.blocked || ""}` : item.blocked || "No saved uses";
+const names = { image: "Project image", homepage: "Homepage image", video: "Film", pdf: "Résumé PDF" };
+const name = (item: Upload) => item.label || (item.kind === "pdf" ? names.pdf : `Untitled ${names[item.kind].toLowerCase()}`);
+const projectUses = (count: number) => `${count} saved project ${count === 1 ? "use" : "uses"}`;
+function usageSummary(item: Upload) {
+  if (item.pending) return "Cleanup pending";
+  const protection = item.blocked === "Public video link or retirement in progress"
+    ? "Film publication reference or retirement in progress" : item.blocked;
+  if (!item.placements) return protection || "No saved project uses";
+  const count = projectUses(item.placements);
+  return protection && protection !== "Used by posts or saved revisions" ? `${count} · ${protection}` : count;
+}
+const useLabels: Record<string, string> = { draft: "Saved draft", history: "Saved history", pending: "Preparing publication", published: "Published project" };
+const filmStatus: Record<string, string> = {
+  uploading: "Upload incomplete. Open the project and reselect the original to resume.",
+  processing: "Processing film",
+  ready: "Ready to preview and publish with a project",
+  published: "Ready to preview and publish with a project",
+  failed: "Processing failed. Open the project to retry or replace this film.",
+};
 const sharedStatus: Record<Asset["status"], string> = {
   uploading: "Upload incomplete. Reselect the original to resume.",
   processing: "Processing…",
@@ -30,6 +46,9 @@ function initialize() {
   const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(`upload-${id}`) as T;
   const button = (id: string) => get<HTMLButtonElement>(id);
   const filter = get<HTMLSelectElement>("kind");
+  const searchInput = get<HTMLInputElement>("search");
+  const clear = button("clear");
+  const find = button("find");
   const list = get("list"), status = get("status"), info = get("info"), preview = get("preview"), note = get("note");
   const previous = button("prev"), next = button("next"), refresh = button("refresh");
   const close = button("close"), remove = button("remove"), confirm = button("confirm");
@@ -38,6 +57,9 @@ function initialize() {
   const shared = createMediaClient(sharedMediaBase);
   const uploadForm = document.querySelector<HTMLFormElement>("#shared-media-upload");
   let offset = 0, generation = 0, listGeneration = 0;
+  let search = "";
+  let continuation: number | null = null;
+  const priorOffsets: number[] = [];
   let poll: number | undefined;
   let selected: Upload | undefined;
   let deleting = false;
@@ -55,7 +77,7 @@ function initialize() {
     const usage = document.createElement("p"); usage.textContent = state;
     body.append(label, metadata, usage);
     const inspect = document.createElement("button");
-    inspect.className = "cms-link min-h-11"; inspect.textContent = "Inspect";
+    inspect.className = "cms-link cms-target"; inspect.textContent = "Inspect";
     inspect.setAttribute("aria-label", `Inspect ${title}`); inspect.setAttribute("aria-haspopup", "dialog");
     inspect.onclick = () => inspectItem(usage);
     li.append(body, inspect);
@@ -67,33 +89,39 @@ function initialize() {
     const kind = filter.value.slice("shared-".length);
     const sharedView = uploadForm && filter.value.startsWith("shared-");
     previous.hidden = next.hidden = true;
-    refresh.disabled = filter.disabled = true;
+    refresh.disabled = filter.disabled = find.disabled = true;
     list.replaceChildren();
     status.textContent = `${notice}Loading uploads…`;
     try {
-      let rows: HTMLLIElement[], more: boolean;
+      let rows: HTMLLIElement[], nextOffset: number | null;
       if (sharedView && isSharedMediaKind(kind)) {
-        const page = await shared.list({ kind, limit: pageSize, offset });
+        const page = await shared.list({ kind, limit: pageSize, offset, q: search || undefined });
         rows = page.items.filter(item => item.project === "anya" && item.kind === kind)
           .map(item => render(item.filename, sharedMediaKinds[kind].name, sharedStatus[item.status], status => void openShared(item, status)));
-        more = offset + pageSize < page.total;
+        nextOffset = offset + pageSize < page.total ? offset + pageSize : null;
       } else {
-        const page = await requestPublishing<{ items: Upload[]; more: boolean }>(`/uploads?kind=${filter.value}&offset=${offset}`);
+        const query = new URLSearchParams({ kind: filter.value, offset: String(offset) });
+        if (search) query.set("q", search);
+        const page = await requestPublishing<{ items: Upload[]; more: boolean; nextOffset?: number | null }>(`/uploads?${query}`);
         rows = page.items.map(item => render(name(item), `${names[item.kind]} · ${new Date(item.createdAt).toLocaleDateString()}`,
-          statusOf(item), () => void open(item), !item.pending && (item.kind === "image" || item.kind === "homepage")
+          usageSummary(item), () => void open(item), !item.pending && (item.kind === "image" || item.kind === "homepage")
             ? photo(item, "h-20 w-24 object-contain object-left") : undefined));
-        more = page.more;
+        nextOffset = page.nextOffset ?? (page.more ? offset + pageSize : null);
       }
       if (request !== listGeneration) return;
-      if (!rows.length && offset) { offset = 0; return await load(notice); }
+      if (!rows.length && offset && !search) { offset = 0; priorOffsets.length = 0; return await load(notice); }
       list.replaceChildren(...rows);
-      previous.hidden = !offset;
-      next.hidden = !more;
-      status.textContent = notice + (rows.length ? `Showing ${offset + 1}–${offset + rows.length}, newest first.` : "No uploads here yet.");
+      continuation = nextOffset;
+      previous.hidden = !priorOffsets.length;
+      next.hidden = nextOffset === null;
+      status.textContent = notice + (search
+        ? rows.length ? `${rows.length} ${rows.length === 1 ? "match" : "matches"} for “${search}”, newest first.`
+          : nextOffset === null ? "No more matching uploads." : "No matches here. Choose Next to search more uploads."
+        : rows.length ? `Showing ${offset + 1}–${offset + rows.length}, newest first.` : "No uploads here yet.");
     } catch {
       if (request === listGeneration) status.textContent = `${notice}Couldn’t load uploads. Refresh to try again.`;
     } finally {
-      if (request === listGeneration) refresh.disabled = filter.disabled = false;
+      if (request === listGeneration) refresh.disabled = filter.disabled = find.disabled = false;
     }
   }
 
@@ -120,26 +148,31 @@ function initialize() {
       get("title").textContent = name(item);
       const details = document.createElement("p");
       details.textContent = [names[item.kind], new Date(item.createdAt).toLocaleString(), item.dimensions,
-        item.size && `${item.size.toLocaleString()} bytes`, item.videoStatus].filter(Boolean).join(" · ");
+        item.size && `${item.size.toLocaleString()} bytes`].filter(Boolean).join(" · ");
       const identity = document.createElement("p"); identity.className = "cms-note"; identity.textContent = `ID: ${item.id}`;
       info.append(details, identity);
       for (const use of item.locations) {
         const link = document.createElement("a"); link.className = "cms-link block";
         link.href = `/admin/posts/${encodeURIComponent(use.postId)}`;
-        link.textContent = `${use.title} (${use.visibility}, revision ${use.revision})`;
+        link.textContent = `${use.title} · ${useLabels[use.visibility] ?? use.visibility} · Revision ${use.revision}`;
         info.append(link);
       }
-      if (item.placements > item.locations.length) info.append(`Showing ${item.locations.length} of ${item.placements} saved uses.`);
-      note.textContent = statusOf(item);
+      if (item.placements > item.locations.length) info.append(`Showing ${item.locations.length} of ${projectUses(item.placements)}.`);
+      const availability = item.videoStatus === "processing" && item.previewReady
+        ? "Ready to preview. Film processing continues before publication."
+        : item.videoStatus ? filmStatus[item.videoStatus] : "";
+      const privatePreview = !item.pending && item.kind !== "video" ? "The Media preview requires an editor account." : "";
+      const liveUse = item.usedInPublishedProject ? "Used on the live site." : "";
+      note.textContent = [usageSummary(item), liveUse, availability, privatePreview].filter(Boolean).join(" · ");
       remove.hidden = item.blocked !== null || item.placements !== 0;
       remove.textContent = item.pending ? "Retry cleanup" : "Delete file";
       if (item.pending) return;
       if (item.kind === "pdf") {
-        const link = document.createElement("a"); link.className = "cms-link";
+        const link = document.createElement("a"); link.className = "cms-link cms-target";
         link.href = `/api/admin/publishing/uploads/${id}/pdf`; link.textContent = "Download PDF"; preview.append(link);
       } else if (item.kind !== "video") {
         preview.append(photo(item, "w-full max-h-[36dvh] object-contain"));
-      } else if (item.videoStatus === "ready" || item.videoStatus === "published") {
+      } else if (item.videoStatus === "ready" || item.videoStatus === "published" || item.previewReady) {
         const [source, { createFilmPlayer }] = await Promise.all([
           requestPublishing<{ playbackUrl: string; posterUrl?: string }>(`/videos/${id}/preview`), import("../lib/video-playback"),
         ]);
@@ -220,8 +253,8 @@ function initialize() {
   const uploader = uploadForm && setupSharedUpload(uploadForm, shared, (asset) => {
     if (!isSharedMediaKind(asset.kind)) return;
     filter.value = `shared-${asset.kind}`;
-    offset = 0;
-    void load();
+    searchInput.value = "";
+    startSearch();
   });
 
   dialog.oncancel = event => { if (deleting || sharedBusy) event.preventDefault(); };
@@ -258,9 +291,20 @@ function initialize() {
       if (dialog.open) close.focus();
     }
   };
-  previous.onclick = () => { offset -= pageSize; void load(); status.focus(); };
-  next.onclick = () => { offset += pageSize; void load(); status.focus(); };
-  filter.onchange = () => { offset = 0; void load(); };
+  function startSearch() {
+    search = searchInput.value.trim();
+    clear.hidden = !search;
+    offset = 0; priorOffsets.length = 0;
+    void load();
+  }
+  previous.onclick = () => { offset = priorOffsets.pop() ?? 0; void load(); status.focus(); };
+  next.onclick = () => {
+    if (continuation === null) return;
+    priorOffsets.push(offset); offset = continuation; void load(); status.focus();
+  };
+  get<HTMLFormElement>("search-form").onsubmit = event => { event.preventDefault(); startSearch(); };
+  clear.onclick = () => { searchInput.value = ""; startSearch(); searchInput.focus(); };
+  filter.onchange = startSearch;
   refresh.onclick = () => void load();
   void load();
 }

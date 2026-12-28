@@ -1,13 +1,12 @@
 import { test, expect, type Locator } from "@playwright/test";
+import { resumePdf } from "../fixtures/resume";
 
-// Hit-test the visible edges, since a clipped marker's layout box spans the row.
 async function expectMarker(target: Locator, marker: string) {
   await expect.poll(() => target.evaluate((node, selector) => {
     const bar = document.querySelector<HTMLElement>(selector)!;
     if (getComputedStyle(bar).opacity !== "1") return [];
     const { left, right } = node.getBoundingClientRect();
     const { top, height } = bar.getBoundingClientRect();
-    // Descenders paint above the underline, so hit-test the clipped layer itself.
     const contains = (x: number) => document.elementsFromPoint(x, top + height / 2).includes(bar);
     bar.style.pointerEvents = "auto";
     const hits = [left - 1, left + 1, right - 1, right + 1].map(contains);
@@ -23,6 +22,9 @@ for (const viewport of [{width: 1440, height: 1000}, {width: 390, height: 844}])
     for (const url of ["/", "/?variant=a", "/?variant=c", "/?variant=d"]) {
       await page.goto(url);
       await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator("body")).toHaveAttribute("data-variant", "e");
+      await expect(page.locator("#selected-works")).toHaveCount(1);
+      await expect(page.locator("#case-studies")).toHaveCount(0);
       const paragraph = page.locator(".biography");
       const wordmark = page.locator("#portfolio-name");
       const artwork = (await page.locator(".artwork").boundingBox())!;
@@ -37,7 +39,12 @@ for (const viewport of [{width: 1440, height: 1000}, {width: 390, height: 844}])
         const credit = (await page.locator("footer span").boundingBox())!;
         expect(credit.x + credit.width / 2).toBeCloseTo(viewport.width / 2, 0);
         expect(credit.y + credit.height / 2).toBeCloseTo(footer.y + footer.height / 2, 0);
-        await expect(page.locator("footer")).toHaveCSS("height", "16px");
+        await expect(page.locator("footer")).toHaveCSS("height", "44px");
+        const attribution = page.getByRole("link", {name:"Designed by dextery.dev", exact:true});
+        await expect(attribution).toHaveAttribute("href", "https://dextery.dev/");
+        await expect(attribution).toHaveCSS("height", "44px");
+        await expect(page.locator("footer")).toHaveCSS("font-size", "14px");
+        await expect(page.locator("footer")).toHaveCSS("font-weight", "500");
         expect(bioBox.y + bioBox.height / 2).toBeCloseTo(artwork.y + artwork.height / 2, 0);
         await expect(paragraph).toHaveCSS("font-size", "64px");
         await expect(wordmark).toHaveCSS("mask-image", /portfolio-wordmark/);
@@ -51,6 +58,8 @@ for (const viewport of [{width: 1440, height: 1000}, {width: 390, height: 844}])
       await expect(paragraph).toHaveCSS("font-family", '"Source Serif 4 Variable", serif');
       await expect(paragraph).toHaveCSS("font-style", "normal");
       await expect(paragraph).toHaveCSS("font-weight", "400");
+      await expect(paragraph).toHaveCSS("font-optical-sizing", "auto");
+      await expect(paragraph).toHaveCSS("letter-spacing", "normal");
       expect(await page.evaluate(() => ({
         loaded: [...document.fonts].some(face => face.family === "Source Serif 4 Variable" && face.status === "loaded"),
         overflow: document.documentElement.scrollWidth > innerWidth,
@@ -68,6 +77,29 @@ for (const viewport of [{width: 1440, height: 1000}, {width: 390, height: 844}])
     }
   });
 }
+
+test("GRID-003/004, TYPE-005, COLOR-004: editorial widths and ink survive dark mode and fallback type", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"reduce",colorScheme:"dark"});
+  await page.route("**/*.woff2*", route => route.abort());
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const contact = page.locator("#contact > p:not(.ink)");
+  await expect(contact).toHaveCSS("color","rgb(0, 0, 0)");
+  await expect(page.locator("body")).toHaveCSS("background-color","rgb(255, 255, 255)");
+  await expect(page.locator("#all-projects")).toHaveCSS("border-top","1px solid rgb(185, 182, 191)");
+  for (const width of [320,352,390,639,640,641,768,1024,1920,2560]) {
+    await page.setViewportSize({width,height:840});
+    const bio = page.locator(".biography");
+    const expected = width < 640 ? (width - 32) * 5/6 : width < 1024 ? width - 64 : Math.min(1200, (width - 16) * 5/6 - 16);
+    for (const element of [bio, contact]) {
+      const box = (await element.boundingBox())!;
+      expect(box.width).toBeCloseTo(expected, 1);
+      expect(box.x * 2 + box.width).toBeCloseTo(width, 1);
+      await expect(element).toHaveCSS("text-align",width < 640 ? "left" : "justify");
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toEqual(width);
+  }
+});
 
 test("dotted links fill each gap without shifting wrapped text; plain links sweep across", async ({ page }) => {
   await page.goto("/");
@@ -103,11 +135,11 @@ test("dotted links fill each gap without shifting wrapped text; plain links swee
   expect(await lines()).toEqual(initial);
   const jump = page.locator(".edition-heading .link-ink");
   await jump.hover();
-  await expect(jump).toHaveCSS("background-position-x", "0%");
   await expect(jump).toHaveCSS("background-size", "100% 1.5px");
-  await page.mouse.move(8, 95);
   await expect(jump).toHaveCSS("background-position-x", "100%");
+  await page.mouse.move(8, 95);
   await expect(jump).toHaveCSS("background-size", "0% 1.5px");
+  await expect(jump).toHaveCSS("background-position-x", "0%");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator("#study-1 a").focus();
   await page.keyboard.press("Tab");
@@ -120,8 +152,6 @@ test("dotted links fill each gap without shifting wrapped text; plain links swee
 });
 
 test("the travelling underline follows engagement and collapses only after fading in place", async ({ page }) => {
-  // Exercise the header's motion without the independent WebGL artwork's
-  // software rendering competing for frames on CI.
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof getContext>) {
@@ -160,15 +190,27 @@ test("the travelling underline follows engagement and collapses only after fadin
   expect(await projects.boundingBox()).toMatchObject({x:16});
   await idle();
   await page.mouse.wheel(0, 120);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(120);
   await idle();
-  await projects.hover();
-  await page.locator("#work-index a").last().hover();
+  // Locator.hover scrolls the sticky trigger into view, dismissing temporary menus.
+  const point = async (label: Locator) => {
+    const box = (await label.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  await point(projects);
+  await expect(page.locator("#work-index summary")).toHaveAttribute("aria-expanded", "true");
+  await expect(marker).toHaveCSS("transition-duration", "0.06s");
+  await expect(page.locator("[data-fold-panel]")).toHaveCSS("clip-path", "inset(0px)");
+  const last = page.locator("#work-index a").last();
+  await point(last);
+  expect(await last.evaluate(el => el.matches(":hover"))).toBe(true);
+  expect(await page.evaluate(() => scrollY)).toBe(120);
   await expectMarker(projects, ".nav-underline");
   await expectAligned();
-  await name.hover();
+  await point(name);
   await expect(page.locator("#work-index summary")).toHaveAttribute("aria-expanded", "false");
   await expectMarker(name, ".nav-underline");
-  await contact.hover();
+  await point(contact);
   await expectMarker(contact, ".nav-underline");
   await page.mouse.move(1090, 24);
   await expect(marker).toHaveCSS("opacity", "1");
@@ -179,12 +221,15 @@ test("the travelling underline follows engagement and collapses only after fadin
   await expectAligned();
   await page.mouse.move(400, 85);
   await idle();
+  await expect(marker).toHaveCSS("transition-duration", "0.15s");
   await projects.click();
   await page.mouse.move(900, 500);
   await expectMarker(projects, ".nav-underline");
   await page.mouse.click(900, 500);
   await idle();
   await page.reload();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", {name:"Skip to content"})).toBeFocused();
   await page.keyboard.press("Tab");
   await expectMarker(projects, ".nav-underline");
   await page.keyboard.press("Tab");
@@ -204,192 +249,34 @@ test("the travelling underline follows engagement and collapses only after fadin
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 });
 
-test("the category turns up inside the Projects trigger and still opens the dropdown", async ({ page }) => {
-  await page.emulateMedia({reducedMotion:"no-preference"});
-  await page.goto("/?variant=d");
-  await page.evaluate(() => document.fonts.ready);
-  const trigger = page.locator("#work-index summary");
-  const name = page.locator(".site-name");
-  const before = await name.boundingBox();
-  await expect(trigger).toHaveAccessibleName("Projects");
-  await expect(page.locator("#case-studies nav")).toHaveCount(0);
-  const turn = await trigger.evaluate(async el => {
-    document.querySelector("#study-1")!.scrollIntoView();
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    return el.getAnimations({subtree:true}).map(a => {
-      a.pause();
-      a.currentTime = 45;
-      return (a.effect as KeyframeEffect).target!.getBoundingClientRect().top;
-    });
-  });
-  expect(turn).toHaveLength(2);
-  expect(Math.min(...turn)).toBeLessThan(0);
-  expect(Math.max(...turn)).toBeGreaterThan(20);
-  // Interrupt the first turn before it finishes.
-  await page.locator("#study-2").evaluate(el => el.scrollIntoView());
-  await expect(trigger).toHaveAccessibleName("Production, Projects");
-  await expect(trigger).toHaveText("Production");
-  expect(await name.boundingBox()).toEqual(before);
-  // Move onto the sticky header without Playwright scrolling the target to centre.
-  const box = (await trigger.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.locator("#project-list")).toBeVisible();
-  await expect(trigger).toHaveText("Production");
-  await expectMarker(trigger.locator("span"), ".nav-underline");
-  await page.keyboard.press("Escape");
-  await expect(trigger).toHaveAttribute("aria-expanded", "false");
-});
-
-test("study copy uses the space above a separate Read more row at each width", async ({page}) => {
-  await page.emulateMedia({reducedMotion:"reduce"});
-  await page.goto("/?variant=d");
-  await page.evaluate(() => document.fonts.ready);
-  const long = page.locator("#study-1 .summary");
-  const short = page.locator("#study-3 .summary");
-  async function measure(box: Locator) {
-    return box.evaluate(el => {
-      const span = el.querySelector("span")!;
-      const link = el.querySelector("a")!.getBoundingClientRect();
-      const column = el.getBoundingClientRect();
-      const article = el.closest("article")!;
-      const media = article.querySelector(".study-media")!.getBoundingClientRect();
-      const title = article.querySelector("h2")!.getBoundingClientRect();
-      const range = new Range();
-      range.selectNodeContents(span);
-      const last = [...range.getClientRects()].at(-1)!;
-      return {
-        chars: span.innerText.length,
-        remaining: link.top - last.bottom,
-        separate: span.getBoundingClientRect().bottom <= link.top,
-        pinned: link.right === column.right && link.bottom === column.bottom,
-        ratio: media.width / media.height,
-        mediaBottom: article.getBoundingClientRect().bottom - media.bottom,
-        titleTop: Math.round(title.top - article.getBoundingClientRect().top),
-        linkFromBottom: article.getBoundingClientRect().bottom - link.bottom,
-      };
-    });
-  }
-  await expect(long.locator("span")).toHaveText(/…$/);
-  const desktop = await measure(long);
-  expect(desktop.chars).toBeGreaterThan(700);
-  expect(Math.abs(desktop.remaining)).toBeLessThan(20);
-  expect(desktop).toMatchObject({separate:true, pinned:true, mediaBottom:0, titleTop:0, linkFromBottom:0});
-  expect(desktop.ratio).toBeCloseTo(16/9, 3);
-  await short.scrollIntoViewIfNeeded();
-  await expect.poll(async () => (await measure(short)).ratio).toBeCloseTo(4/3, 3);
-  expect((await measure(short)).mediaBottom).toBe(0);
-  await page.setViewportSize({width:390,height:844});
-  await long.scrollIntoViewIfNeeded();
-  await expect(long.locator("span")).toHaveCSS("-webkit-line-clamp", "12");
-  const mobile = await measure(long);
-  expect(mobile.ratio).toBeCloseTo(16/9, 3);
-  expect(mobile).toMatchObject({separate:true, pinned:true, titleTop:233, linkFromBottom:0});
-  expect((await measure(short)).ratio).toBeCloseTo(4/3, 3);
-  await expect(short.locator("span")).toHaveText("A second published project with a long title.");
-  expect((await measure(short)).pinned).toBe(true);
-  await page.setViewportSize({width:1440,height:1000});
-  await expect.poll(async () => (await measure(long)).chars).toBe(desktop.chars);
-});
-
-test("desktop alternates by visible study, while phones always put the still first", async ({page, request}) => {
-  const state = "http://127.0.0.1:54329/__state";
-  await page.emulateMedia({reducedMotion:"reduce"});
-  await request.post(state, {data:{withdrawn:["screen-test"]}});
-  try {
-    await page.goto("/?variant=d");
-    await page.evaluate(() => document.fonts.ready);
-    const rows = page.locator("#case-studies article");
-    const rowGap = () => rows.evaluateAll(([first, second]) =>
-      second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom);
-    const positions = () => rows.evaluateAll(articles => articles.map(article => {
-      const title = article.querySelector("h2")!;
-      const text = title.getBoundingClientRect();
-      const copy = title.parentElement!.getBoundingClientRect();
-      const frame = article.querySelector(".study-media")!.getBoundingClientRect();
-      return {
-        gap: Math.max(frame.left - copy.right, copy.left - frame.right, text.top - frame.bottom),
-        gutters: [Math.round(Math.min(text.left, frame.left)), Math.round(innerWidth - Math.max(text.right, frame.right))],
-        mediaLeft: frame.left < text.left,
-        title: getComputedStyle(title).textAlign,
-      };
-    }));
-    for (const width of [1920, 1440, 1024]) {
-      await page.setViewportSize({width, height:900});
-      expect(await rowGap()).toBe(32);
-      expect(await positions()).toEqual([
-        {gap:16, gutters:[16,16], mediaLeft:false, title:"start"},
-        {gap:16, gutters:[16,16], mediaLeft:true, title:"right"},
-      ]);
-    }
-    await page.setViewportSize({width:390, height:844});
-    expect(await rowGap()).toBe(48);
-    expect(await positions()).toEqual(Array(2).fill({gap:32, gutters:[16,16], mediaLeft:false, title:"justify"}));
-  } finally {
-    await request.post(state, {data:{withdrawn:[]}});
-  }
-});
-
-test("the desktop header follows studies in both directions without stealing focus", async ({page}) => {
-  await page.setViewportSize({width:1440, height:780});
+test("CORE-003/005: a legacy URL retains the single editorial layout and fixed Projects label", async ({page}) => {
   await page.goto("/?variant=d");
   const trigger = page.locator("#work-index summary");
-  const studies = page.getByRole("article");
+  const studies = page.locator("#selected-works article");
   await expect(studies).toHaveCount(3);
+  await expect(page.locator("#case-studies")).toHaveCount(0);
   await expect(studies.first().locator(".study-media")).toHaveCSS("border-radius", "8px");
   await expect(studies.last().locator("img")).toHaveAttribute("src", /poster\.png\?audience$/);
   await page.keyboard.press("Tab");
-  await expect(trigger).toBeFocused();
-  // The centre of the reading area crosses the empty space between two studies.
-  for (const [offset, label] of [[8, "Media Communications"], [24, "Production"]] as const) {
-    await studies.first().evaluate((el, offset) => {
-      const centre = (innerHeight + document.querySelector("header")!.offsetHeight) / 2;
-      scrollBy(0, el.getBoundingClientRect().bottom + offset - centre);
-    }, offset);
-    await expect(trigger).toHaveText(label);
-  }
-  for (const i of [0, 1, 2, 1, 0]) {
-    await studies.nth(i).evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 100));
-    await expect(trigger).toHaveText(["Media Communications", "Production", "Audience Strategy"][i]!);
+  await expect(page.getByRole("link", {name:"Skip to content"})).toBeFocused();
+  await page.keyboard.press("Tab");
+  const before = await page.locator(".site-name").boundingBox();
+  for (const index of [0, 1, 2, 1, 0]) {
+    await studies.nth(index).evaluate(el => el.scrollIntoView());
+    await expect(trigger).toHaveText("Projects");
+    await expect(trigger).toHaveAccessibleName("Projects");
     await expect(trigger).toBeFocused();
     await expectMarker(trigger.locator("span"), ".nav-underline");
+    expect(await page.locator(".site-name").boundingBox()).toEqual(before);
   }
   await page.keyboard.press("Enter");
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(trigger).toHaveText("Projects");
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(trigger).toHaveAccessibleName("Projects");
-  await expect(page.locator(".summary [aria-hidden]")).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => CSS.highlights.has("study-pending"))).toBe(false);
-});
-
-test("reduced motion switches categories immediately and preserves phone reading order", async ({ page }) => {
-  await page.emulateMedia({reducedMotion: "reduce"});
-  await page.goto("/?variant=d");
-  const trigger = page.locator("#work-index summary");
-  const panels = page.getByRole("article");
-  await expect(panels).toHaveCount(3);
-  await expect(panels.first()).toHaveAccessibleName("Media Communications");
-  await expect(panels.first().locator("img")).toHaveAttribute("src", /\/poster\.png$/);
-  await expect(panels.locator("video")).toHaveCount(0);
-  await expect(panels.first().locator("p > span")).toHaveText(/^Our crew followed.+…$/);
-  await expect(panels.first()).not.toContainText("Closing credits");
-  await panels.nth(1).evaluate(el => el.scrollIntoView());
-  await expect(trigger).toHaveAccessibleName("Production, Projects");
-  expect(await trigger.evaluate(el => el.getAnimations({subtree:true}).length)).toBe(0);
-  await expect(page.locator(".summary [aria-hidden]")).toHaveCount(0);
-  await panels.last().evaluate(el => el.scrollIntoView());
-  await expect(trigger).toHaveText("Audience Strategy");
-  await page.setViewportSize({width: 390, height: 844});
-  await expect(trigger).toBeHidden();
-  await expect(trigger).toHaveText("Projects");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await page.setViewportSize({width:390, height:844});
   await expect(page.locator("#mobile-work summary")).toHaveAccessibleName("Projects");
-  await expect(page.getByRole("article")).toHaveCount(3);
-  await expect(page.locator("#case-studies h2")).toHaveText(["Campus broadcast", "Screen test", /^Audience stories/]);
+  await expect(studies.locator("h3")).toHaveText(["Campus broadcast", "Screen test", /^Audience stories/]);
   await expect(page.getByRole("contentinfo")).toBeHidden();
-  await page.setViewportSize({width: 1440, height: 1000});
-  await expect(trigger).toHaveText("Audience Strategy");
 });
 
 for (const width of [1440, 390]) {
@@ -426,9 +313,17 @@ test("publishing a résumé adds its inline link to the closing sentence without
     const contact = page.getByRole("region", {name:"Contact"});
     await expect(contact).toContainText("email, connect with me on LinkedIn or have a look at my résumé.");
     await expect(contact.getByRole("link", {name:"résumé"})).toHaveAttribute("href", "/resume");
+    await expect(contact.getByRole("link", {name:"résumé"})).toHaveAccessibleDescription("Downloads a PDF.");
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      contact.getByRole("link", {name:"résumé"}).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("Anya-Kasuri-Resume.pdf");
     const response = await request.get("/resume", {maxRedirects:0});
-    expect(response.status()).toBe(302);
-    expect(response.headers().location).toBe("/api/publishing/resume");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("application/pdf");
+    expect(response.headers()["content-disposition"]).toBe('attachment; filename="Anya-Kasuri-Resume.pdf"');
+    expect(await response.body()).toEqual(resumePdf);
   } finally {
     await request.post(state, {data:{hasResume:false}});
     await page.close();
@@ -459,13 +354,13 @@ test("the default homepage exposes every category and its links without JavaScri
   }
 });
 
-test("stacked case studies remain readable and link to complete projects without JavaScript", async ({ browser, baseURL }) => {
+test("CORE-003: legacy study URLs provide native editorial links without JavaScript", async ({ browser, baseURL }) => {
   const page = await browser.newPage({baseURL, javaScriptEnabled:false});
   try {
     await page.goto("/?variant=d");
-    await expect(page.getByRole("navigation", {name:"Case study category"})).toBeHidden();
-    await expect(page.getByRole("link", {name:/Read more/})).toHaveCount(3);
-    await page.getByRole("link", {name:"Read more about Screen test"}).click();
+    await expect(page.locator("#selected-works article a")).toHaveCount(3);
+    await expect(page.getByRole("link", {name:/Read more/})).toHaveCount(0);
+    await page.locator("#selected-works").getByRole("link", {name:"Screen test"}).click();
     await expect(page).toHaveURL(/\/work\/screen-test$/);
     await expect(page.getByRole("heading", {name:"Production notes"})).toBeVisible();
   } finally {

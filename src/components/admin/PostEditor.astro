@@ -1,46 +1,54 @@
 ---
+import { detailFields } from "../../lib/publishing/project-details";
 interface Props { id: string }
 const { id } = Astro.props;
 ---
 <div id="publishing-editor" data-post-id={id}>
-  <a href="/admin/posts" class="cms-link">Back to posts</a>
+  <a href="/admin/posts" class="cms-link cms-target">Back to projects</a>
   <div class="mt-4 flex flex-wrap items-center justify-between gap-4 border-b border-black pb-6">
-    <p id="post-state" role="status" class="text-sm">Loading post…</p>
+    <p id="post-state" role="status" class="text-sm">Loading project…</p>
     <div class="flex flex-wrap items-center gap-3">
-      <button id="post-history-open" type="button" aria-haspopup="dialog" class="cms-link" disabled>History</button>
-      <button id="post-preview-toggle" type="button" aria-pressed="false" class="cms-link" disabled>Preview</button>
+      <button id="post-history-open" type="button" aria-haspopup="dialog" class="cms-link cms-target" disabled>History</button>
+      <button id="post-preview-toggle" type="button" aria-pressed="false" class="cms-link cms-target" disabled>Preview</button>
       <button id="post-save" type="button" class="cms-action" data-tone="secondary" disabled>Save draft</button>
-      <button id="post-publish" type="button" class="cms-action" data-tone="primary" aria-busy="false" disabled>
+      <button id="post-publish" type="button" class="cms-action" data-tone="primary" aria-busy="false" aria-haspopup="dialog" aria-describedby="post-publish-help" disabled>
         <span id="post-publish-label" class="cms-action-label" aria-hidden="false">Publish</span>
         <span id="post-publish-pending" class="cms-action-label" aria-hidden="true">Please wait…</span>
       </button>
       <button id="post-unpublish" type="button" class="cms-action" data-tone="secondary" hidden disabled>Unpublish</button>
-      <button id="post-delete" type="button" aria-haspopup="dialog" aria-describedby="post-delete-help" class="cms-action" data-tone="secondary" hidden disabled>Delete post</button>
+      <button id="post-delete" type="button" aria-haspopup="dialog" aria-describedby="post-delete-help" class="cms-action" data-tone="secondary" hidden disabled>Delete project</button>
     </div>
   </div>
   <p id="post-delete-help" class="cms-note mt-3" hidden></p>
-  <p id="post-delete-recovery" class="cms-note mt-3" hidden><a href="/admin/posts" class="cms-link">Back to posts to check the latest saved state</a>. Editing and deletion are paused in this tab.</p>
+  <p id="post-publish-help" class="cms-note mt-3" hidden></p>
+  <p id="post-delete-recovery" class="cms-note mt-3" hidden><a href="/admin/posts" class="cms-link cms-target">Back to projects to check the latest saved state</a>. Editing and deletion are paused in this tab.</p>
   <p id="post-status" role="status" aria-live="polite" class="mt-5 text-sm leading-relaxed">Loading your draft…</p>
   <section id="post-recovery" hidden aria-labelledby="recovery-heading" class="cms-notice mt-5">
     <h2 id="recovery-heading" class="font-medium">Keep your edits before checking the latest draft</h2>
     <p class="mt-2 max-w-prose text-sm">Autosave and publishing are paused. Do not reload this tab. Download a local copy, open the latest saved draft in another tab, then reconcile the changes. An unconfirmed save may already have succeeded; check before trying again.</p>
     <div class="mt-3 flex flex-wrap gap-3">
       <button id="post-download" type="button" class="cms-action" data-tone="secondary">Download local draft</button>
-      <a href={`/admin/posts/${encodeURIComponent(id)}`} target="_blank" rel="noopener noreferrer" class="cms-action" data-tone="secondary">Open latest draft<span class="sr-only"> (new tab)</span></a>
+      <a href={`/admin/posts/${encodeURIComponent(id)}?saved=1`} target="_blank" rel="noopener noreferrer" class="cms-action" data-tone="secondary">Open latest draft<span class="sr-only"> (new tab)</span></a>
     </div>
   </section>
   <dialog id="post-publish-review" aria-labelledby="publish-review-heading" aria-describedby="publish-review-note" class="cms-review">
     <h2 id="publish-review-heading" class="text-xl font-medium">Review before publishing</h2>
     <p id="publish-review-summary" class="text-sm leading-relaxed"></p>
-    <p id="publish-review-note" class="text-sm leading-relaxed">Publishing saves this draft and makes the post, images and films public.</p>
-    <p id="publish-review-status" role="status" class="text-sm"></p>
+    <p id="publish-review-note" class="text-sm leading-relaxed">Publishing saves this draft and makes the project, images and films public.</p>
+    <section aria-labelledby="publish-impact-heading" class="grid gap-2">
+      <h3 id="publish-impact-heading" class="text-lg font-medium">Live homepage impact</h3>
+      <ul id="publish-review-impact" class="list-disc space-y-2 ps-5 text-sm wrap-anywhere" hidden></ul>
+    </section>
+    <p id="publish-review-suggestion" class="cms-note" hidden></p>
+    <p id="publish-review-status" role="status" tabindex="-1" class="text-sm"></p>
     <div class="flex flex-wrap gap-3">
-      <button id="post-publish-confirm" type="button" class="cms-action" data-tone="primary">Publish now</button>
+      <button id="post-publish-confirm" type="button" class="cms-action" data-tone="primary" aria-describedby="publish-review-status" disabled>Publish now</button>
+      <button id="publish-review-retry" type="button" class="cms-action" data-tone="secondary" hidden>Try checking impact again</button>
       <form method="dialog"><button type="submit" class="cms-action" data-tone="quiet">Keep editing</button></form>
     </div>
   </dialog>
   <dialog id="post-delete-review" aria-labelledby="post-delete-heading" aria-describedby="post-delete-target post-delete-note" class="cms-review">
-    <h2 id="post-delete-heading" class="text-xl font-medium">Delete this post permanently?</h2>
+    <h2 id="post-delete-heading" class="text-xl font-medium">Delete this project permanently?</h2>
     <p id="post-delete-target" class="break-words font-medium"></p>
     <p id="post-delete-note" class="text-sm leading-relaxed">This removes the saved draft and all its revisions. You can’t undo this. Uploaded images and films stay in the library.</p>
     <p id="post-delete-status" role="status" class="text-sm leading-relaxed"></p>
@@ -54,7 +62,7 @@ const { id } = Astro.props;
       <h2 id="history-title" class="text-lg font-medium">Draft history</h2>
       <form method="dialog"><button type="submit" class="cms-action" data-tone="quiet">Close</button></form>
     </div>
-    <p class="my-4 text-sm leading-relaxed">Restoring makes a new private draft. The live post stays as it is.</p>
+    <p class="my-4 text-sm leading-relaxed">Restoring makes a new private draft. The live project stays as it is.</p>
     <ol id="history-list" class="text-sm"></ol>
     <div id="history-comparison" hidden tabindex="-1" aria-label="Revision comparison" class="history-comparison mt-5 text-sm">
       <section><h3 id="history-source-label" class="font-medium">Saved revision</h3><pre id="history-source"></pre></section>
@@ -64,7 +72,7 @@ const { id } = Astro.props;
     <button type="button" class="cms-action mt-3" data-tone="secondary" id="history-more" hidden>Older versions</button>
   </dialog>
   <button id="post-retry" type="button" class="cms-action mt-3" data-tone="secondary" hidden>Try loading again</button>
-  <noscript><p class="mt-5 border border-black p-4">Enable JavaScript to write and publish posts.</p></noscript>
+  <noscript><p class="mt-5 border border-black p-4">Enable JavaScript to write and publish projects.</p></noscript>
   <div id="post-writing" hidden>
     <div class="mt-7 grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,16rem)]">
       <label for="post-title" class="cms-field min-w-0"><span class="cms-field-label">Title</span>
@@ -74,10 +82,26 @@ const { id } = Astro.props;
         <select id="post-category" required></select>
       </div>
     </div>
+    <details class="mt-4">
+      <summary class="cms-target cursor-pointer py-2 text-sm font-medium">
+        Project details (optional)<span id="project-details-summary" class="cms-note ml-2 wrap-anywhere"></span>
+      </summary>
+      <div class="mt-2 grid gap-4 sm:grid-cols-3">
+        {detailFields.map(({key, label, max}) =>
+          <label class:list={["cms-field min-w-0", {"sm:col-span-3": key === "homepageExcerpt"}]}>
+            <span class="cms-field-label">{label}</span>
+            {key === "homepageExcerpt"
+              ? <textarea id={`project-${key}`} rows="3" maxlength={max} aria-describedby="excerpt-help"></textarea>
+              : <input id={`project-${key}`} type="text" maxlength={max} inputmode={key === "year" ? "numeric" : "text"} />}
+          </label>
+        )}
+      </div>
+      <p id="excerpt-help" class="mt-2 text-sm">Leave blank to use the first sentence. Selected work shows up to four lines.</p>
+    </details>
     <section aria-labelledby="body-heading" class="mt-8">
-      <h2 id="body-heading" class="text-lg font-medium">Post body</h2>
+      <h2 id="body-heading" class="text-lg font-medium">Project body</h2>
       <p id="body-help" class="mt-2 text-sm leading-relaxed">Type / for block commands. Use Move up or Move down to reorder the selected block; Undo reverses the move.</p>
-      <div id="body-toolbar" role="toolbar" aria-label="Post writing tools" class="mt-5 flex flex-wrap gap-2 border border-b-0 border-black p-3">
+      <div id="body-toolbar" role="group" aria-label="Project writing tools" class="mt-5 flex flex-wrap gap-2 border border-b-0 border-black p-3">
         <button id="block-paragraph" type="button" class="cms-action" data-tone="secondary">Add paragraph</button>
         <button id="block-heading" type="button" class="cms-action" data-tone="secondary">Add heading</button>
         <button id="block-image" type="button" class="cms-action" data-tone="secondary">Add image</button>
@@ -118,13 +142,41 @@ const { id } = Astro.props;
         <label for="media-alt" class="cms-field"><span class="cms-field-label">Image description</span>
           <input id="media-alt" type="text" maxlength="500" />
         </label>
+        <label class="mt-2 flex items-center gap-2 text-sm">
+          <input id="media-decorative" type="checkbox" /> Decorative image
+        </label>
+        <p class="mt-2 text-sm">Describe what the image conveys. Mark it decorative only if it adds no information. Captions are visible to everyone.</p>
       </div>
       <label for="media-caption" class="cms-field mt-4"><span class="cms-field-label">Caption (optional)</span>
         <textarea id="media-caption" rows="2" maxlength="2000"></textarea>
       </label>
+      <p id="media-replacement-note" role="status" class="cms-note mt-3" hidden></p>
+      <details id="film-text" hidden class="mt-6">
+        <summary class="cms-target cursor-pointer py-2 font-medium">Film accessibility</summary>
+        <p class="cms-note mt-2">Add timed captions or subtitles, a transcript, or both. These are optional and separate from the caption shown under the film.</p>
+        <fieldset id="film-text-fields">
+        <legend class="sr-only">Optional film alternatives</legend>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <label class="cms-field"><span class="cms-field-label">Track type</span>
+            <select id="film-trackKind"><option value="captions">Closed captions</option><option value="subtitles">Subtitles</option></select>
+          </label>
+          <label class="cms-field"><span class="cms-field-label">Track language</span>
+            <input id="film-language" type="text" maxlength="63" placeholder="en or fr-CA" />
+          </label>
+        </div>
+        <label class="cms-field mt-4"><span class="cms-field-label">WebVTT (optional)</span>
+          <textarea id="film-vtt" rows="6" spellcheck="false" aria-describedby="film-help"></textarea>
+        </label>
+        <p id="film-help" class="mt-2 text-sm">Paste the WEBVTT header, a blank line and timed cues. Leave a blank line between cues.</p>
+        <label class="cms-field mt-4"><span class="cms-field-label">Film transcript (optional)</span>
+          <textarea id="film-transcript" rows="5"></textarea>
+        </label>
+        <p class="mt-2 text-sm">These texts belong to this placement and count toward the project size limit.</p>
+        </fieldset>
+      </details>
     </section>
   </div>
-  <section id="post-preview" hidden aria-labelledby="post-preview-title" data-preview-size="desktop" class="mx-auto mt-10 max-w-3xl pb-12">
+  <section id="post-preview" hidden aria-label="Private project preview" data-preview-size="desktop" class="mt-10 pb-12">
     <div class="preview-tools">
       <p class="text-sm">Private preview · includes unsaved edits</p>
       <div role="group" aria-label="Preview width" class="flex flex-wrap gap-2">
@@ -132,12 +184,8 @@ const { id } = Astro.props;
         <button id="preview-mobile" type="button" class="cms-action" data-tone="secondary" aria-pressed="false">Mobile</button>
       </div>
     </div>
-    <p class="cms-note my-4">Check content and reading order. The public page layout may differ.</p>
-    <div class="preview-paper">
-      <h2 id="post-preview-title" class="break-words text-3xl font-medium"></h2>
-      <p id="post-preview-category" class="mt-3 text-sm"></p>
-      <div id="post-preview-body" class="publishing-prose mt-8"></div>
-    </div>
+    <p id="post-preview-status" role="status" class="cms-note my-4"></p>
+    <div id="post-preview-body" class="mt-4"></div>
   </section>
   <section id="media-upload-panel" hidden aria-labelledby="media-upload-heading" class="mt-8 border border-black p-5 sm:p-6">
     <h2 id="media-upload-heading" class="text-lg font-medium">Add media</h2>
@@ -157,7 +205,7 @@ const { id } = Astro.props;
     <p class="cms-note mt-3">Keep this tab open during transfer. Films can resume with the same original file; playback preparation continues afterwards. If an image response is lost, check the library before uploading again.</p>
   </section>
   <section id="video-jobs" aria-labelledby="video-jobs-heading" hidden class="mt-8 border-t border-black pt-6">
-    <h2 id="video-jobs-heading" class="text-lg font-medium">Video uploads</h2>
+    <h2 id="video-jobs-heading" class="text-lg font-medium">Film uploads</h2>
     <div id="video-job-list" class="mt-4 space-y-4"></div>
   </section>
 </div>

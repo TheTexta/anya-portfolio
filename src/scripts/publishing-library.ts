@@ -75,8 +75,6 @@ export function openLibrary(
   };
   doc.addEventListener("focusin", movedFocus);
   root.addEventListener("focusout", blurredControl);
-  // The caller normally closes the picker. Also cover removed ancestors and
-  // Astro swaps so gallery observers/listeners never retain a detached picker.
   const removal = new MutationObserver(() => { if (!root.isConnected) dispose(); });
   removal.observe(doc.documentElement, { childList: true, subtree: true });
   doc.addEventListener("astro:before-swap", dispose, { once: true });
@@ -89,8 +87,6 @@ export function openLibrary(
   }
 
   function renderItem(item: MediaLibraryItem, single: boolean) {
-    // Never use response-supplied URLs. Identifiers are validated before forming
-    // an authenticated image path or passing a selection back to the editor.
     const valid = item.kind === kind && (kind === "image"
       ? /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(item.id)
       : /^[a-zA-Z0-9_-]{1,128}$/.test(item.id));
@@ -163,7 +159,6 @@ export function openLibrary(
       paging.hidden = !previousOffsets.length && nextOffset === null;
       previous.disabled = !previousOffsets.length; next.disabled = nextOffset === null;
       pageLabel.textContent = `Page ${previousOffsets.length + 1}`;
-      // Refreshes may finish after the author has deliberately moved elsewhere.
       if (focusAfterLoad) (results.querySelector("button") || input).focus();
     } catch (error) {
       if (disposed || request !== generation) return;

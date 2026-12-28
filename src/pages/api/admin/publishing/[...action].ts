@@ -8,16 +8,17 @@ import { identifier, revision, text } from "../../../../lib/publishing/content";
 import { databaseError, rpc } from "../../../../lib/publishing/database.server";
 import { listHistory, readHistoryVersion, restoreDraft } from "../../../../lib/publishing/history.server";
 import { listMedia } from "../../../../lib/publishing/library.server";
+import { loadPublicationImpact } from "../../../../lib/publishing/impact.server";
 import { deleteUpload, inspectUploads, uploadDetails } from "../../../../lib/publishing/uploads.server";
-import { createPost, deletePost, getPost, publishPost, reconcileVideoReferences, savePost } from "../../../../lib/publishing/operations.server";
+import { createPost, deletePost, getPost, PendingFilmCleanup, publishPost, reconcileVideoReferences, savePost } from "../../../../lib/publishing/operations.server";
 import { readPublishingJson as readJson } from "../../../../lib/publishing/http.server";
 import { assetResponse, readAsset, readUpload, uploadAsset } from "../../../../lib/publishing/storage.server";
 import { createVideo, deliveryUrl, loadVideoPolicy, parseVideoPreview, parseVideoState, requireVideo, videoRequest } from "../../../../lib/publishing/video.server";
 
 function fail(error: unknown): Response {
+  if (error instanceof PendingFilmCleanup) return json({ error: error.failure.message, mediaCleanupPending: true }, error.status);
   if (error instanceof HttpError) return json({ error: error.message }, error.status);
-  // Never echo upstream errors, credentials, content, or signed URLs to logs.
-  return json({ error: "Work publishing is temporarily unavailable. Reload to check the saved state, then try again." }, 503);
+  return json({ error: "Project publishing is temporarily unavailable. Reload to check the saved state, then try again." }, 503);
 }
 
 export const ALL: APIRoute = async ({ request, cookies, params }) => {
@@ -54,18 +55,20 @@ export const ALL: APIRoute = async ({ request, cookies, params }) => {
         const { error } = await client.rpc("anya_work_set_categories", {
           p_categories: categories, p_revision: revision(input.revision), p_replacements: replacements,
         });
-        if (error?.code === "23503") throw new HttpError(400, "Choose a replacement for the removed category. It still has draft or published posts.");
+        if (error?.code === "23503") throw new HttpError(400, "Choose a replacement for the removed category. It still has draft or published projects.");
         if (error?.code === "23505") throw new HttpError(400, "Give each category a different name.");
         if (error?.code === "22023" || error?.code === "23514") throw new HttpError(400, "Check the category names and selected replacements.");
-        if (error?.code === "55P03") throw new HttpError(423, "A post using this category is being published. Wait a moment, then save again.");
+        if (error?.code === "55P03") throw new HttpError(423, "A project using this category is being published. Wait a moment, then save again.");
         databaseError(error);
       } else if (method !== "GET") throw new HttpError(405, "Method not allowed.");
-      // One SQL snapshot binds the category list to its revision, so a concurrent
-      // save cannot return an old list paired with a newer revision.
       return json(await rpc(client, "anya_work_get_categories"));
     }
     if (resource === "media" && parts.length === 1 && method === "GET") {
       return json(await listMedia(client, new URL(request.url).searchParams));
+    }
+    if (resource === "publication-impact" && parts.length === 1 && method === "GET") {
+      const url = new URL(request.url);
+      return json(await loadPublicationImpact(client, url.searchParams, url.origin));
     }
     if (resource === "uploads") {
       const query = new URL(request.url).searchParams;
@@ -96,6 +99,7 @@ export const ALL: APIRoute = async ({ request, cookies, params }) => {
         return json({ posts: (data || []).map((post) => ({
           id: post.id, title: post.title, slug: post.slug, categoryId: post.category_id, revision: post.revision,
           status: post.published_revision === null ? "draft" : "published",
+          hasUnpublishedChanges: post.published_revision !== post.revision,
         })), mediaCleanupPending });
       }
       if (!id && method === "POST") return json(await createPost(client, user.id, await readJson(request)), 201);
@@ -104,9 +108,9 @@ export const ALL: APIRoute = async ({ request, cookies, params }) => {
         await rpc(client, "anya_work_expire_publications");
         return json(await savePost(client, id, await readJson(request)));
       }
-      if (id && ["publish", "unpublish"].includes(action || "") && method === "POST") {
+      if (id && (action === "publish" || action === "unpublish") && method === "POST") {
         await rpc(client, "anya_work_expire_publications");
-        return json(await publishPost(client, id, await readJson(request), action as "publish" | "unpublish"));
+        return json(await publishPost(client, id, await readJson(request), action));
       }
     }
     if (resource === "images") {
@@ -119,9 +123,7 @@ export const ALL: APIRoute = async ({ request, cookies, params }) => {
     if (resource === "resume" && !id) {
       if (method === "GET") return json({ hasResume: await rpc<boolean>(client, "anya_work_has_resume") });
       if (method === "POST") {
-        const asset = await uploadAsset(client, user.id, await readUpload(request), "pdf");
-        await rpc(client, "anya_work_replace_resume", { p_asset: asset.id });
-        return json({ ok: true });
+        throw new HttpError(409, "Reload Homepage to review the latest Contact and résumé before publishing.");
       }
     }
     if (resource === "video-policy" && !id && method === "GET") return json(await loadVideoPolicy());

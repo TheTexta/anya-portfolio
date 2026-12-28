@@ -16,5 +16,5 @@ export function publishedWorksEnabled(): boolean {
 }
 
 export function requirePublishing(): void {
-  if (!publishingEnabled()) throw new HttpError(503, "Work publishing is not configured yet. The existing paragraph editor is unchanged.");
+  if (!publishingEnabled()) throw new HttpError(503, "Project publishing is not configured yet. Ask the site owner to finish setup.");
 }

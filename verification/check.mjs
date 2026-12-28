@@ -11,7 +11,6 @@ export const groups = ["public", "cms", "media"];
 export const digest = (bytes) =>
   createHash("sha256").update(bytes).digest("hex");
 
-// Only the commands reviewed for offline use can appear in a feature map.
 const commands = {
   "test:e2e": "playwright test",
   "test:inspect": "node verification/photo-graph.mjs",
