@@ -5,10 +5,10 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores([".astro/", ".impeccable/", ".vercel/", "dist/", "playwright-report/", "test-results/"]),
+  globalIgnores([".astro/", ".impeccable/", ".vercel/", ".github/modernize/.runtime/", "dist/", "playwright-report/", "test-results/"]),
   js.configs.recommended,
   {
-    files: ["*.mjs", "scripts/**/*.mjs"],
+    files: ["*.mjs", "scripts/**/*.mjs", "verification/**/*.mjs", "tests/concurrency/**/*.mjs"],
     languageOptions: { globals: globals.nodeBuiltin },
   },
   {

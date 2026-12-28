@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { DEFAULT_CATEGORIES } from "../src/lib/publishing/content";
 import { defaultDocument } from "../src/lib/cms/default-content";
+import { defaultContact } from "../src/lib/cms/contact";
 
 test("isolated publishing database: private drafts, atomic snapshots, durable scoped refs, stale writes, categories and resume", async () => {
   const db = new PGlite();
@@ -15,16 +16,22 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
   const second = "00000000-0000-4000-8000-000000000402";
   const unpublish = "00000000-0000-4000-8000-000000000403";
   const expired = "00000000-0000-4000-8000-000000000404";
-    const final = "00000000-0000-4000-8000-000000000405";
+  const final = "00000000-0000-4000-8000-000000000405";
   const [film, social] = DEFAULT_CATEGORIES;
+  const details = { homepageExcerpt: "Inside the film.", role: "Director", organisation: "TVM", year: "2026" };
+  const rewrite = { homepageExcerpt: "🎥".repeat(300), role: "🎥".repeat(60), organisation: "A".repeat(120) };
+  const decorative = { type: "image", assetId: image, alt: "", decorative: true, caption: "Opening frame" };
+  const track = {kind: "captions", language: "en", vtt: "WEBVTT\n\n00:00.000 --> 00:03.000\n[Footsteps]"};
   const blocks = [
     { type: "paragraph", text: "A film project.", links: [{ start: 2, end: 6, href: "https://example.com/" }] },
     { type: "image", assetId: image, alt: "A still" },
-    { type: "video", videoId: "anya-original-video" },
+    { type: "video", videoId: "anya-original-video", track, transcript: "Footsteps in the hall." },
+    decorative,
   ];
   const published = [
     blocks[0], blocks[1],
     { ...blocks[2], playbackUrl: "https://media.example.test/anya/video/index.m3u8", posterUrl: "https://media.example.test/anya/video/poster.webp" },
+    { ...decorative, url: "https://media.example.test/still.webp" },
   ];
   async function call<T = unknown>(name: string, params: unknown[] = []): Promise<T> {
     const placeholders = params.map((_, index) => `$${index + 1}`).join(", ");
@@ -49,7 +56,8 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
       "202612120002_anya_video_retirement.sql", "202612120003_anya_draft_history.sql",
       "202612120004_anya_media_library.sql", "20261212211000_anya_contact_stills.sql",
       "20261213050101_anya_delete_post.sql", "20261213050102_anya_media_removal.sql",
-      "20261213230000_anya_contact.sql",
+      "20261213230000_anya_contact.sql", "20261226000100_anya_project_details.sql",
+      "20261227000100_anya_contact_links.sql", "20261227000300_anya_work_image_dimensions.sql",
     ]) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${filename}`, import.meta.url), "utf8"));
     }
@@ -81,8 +89,43 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
       ('${resume}', 'pdf', 'work/resumes/${resume}.pdf', '${"b".repeat(64)}', 100, 'application/pdf', '${editor}');
       insert into public.anya_work_videos(id, created_by) values ('anya-original-video', '${editor}');
     `);
-    const saved = await call<{ revision: number }>("anya_work_save_post", [post, 0, "First title", film.id, JSON.stringify(blocks)]);
+    const save = [post, 0, "First title", film.id, JSON.stringify(blocks)];
+    async function assertDetailsPrivate() {
+      for (const table of ["anya_work_posts", "anya_work_post_history", "anya_work_publications"]) {
+        await assert.rejects(db.query(`select project_details from public.${table}`), { code: "42501" });
+      }
+      await assert.rejects(call("anya_work_save_post", save), { code: "42501" });
+      await assert.rejects(call("anya_work_save_post", [...save, "{}"]), { code: "42501" });
+    }
+    for (const invalid of [
+      null, [], "text", { ...details, private: "notes" }, { role: null }, { organisation: 5 },
+      { homepageExcerpt: "" }, { role: " " }, { organisation: "\tTVM" }, { role: "Film\u00a0" },
+      { role: "A\u0007B" }, { homepageExcerpt: "A\u007fB" }, { year: 2026 }, { year: "２０２６" },
+      { year: "202" }, { year: "20260" }, { year: "202X" }, { role: rewrite.role + "a" },
+      { organisation: rewrite.organisation + "a" }, { homepageExcerpt: rewrite.homepageExcerpt + "a" },
+    ]) {
+      await assert.rejects(call("anya_work_save_post", [...save, JSON.stringify(invalid)]),
+        { code: "22023", message: "Invalid project details" }, JSON.stringify(invalid));
+    }
+    for (const invalid of [
+      { alt: "" }, { alt: " " }, { decorative: true }, { decorative: true, alt: "A still" },
+      { decorative: true, alt: " " }, { decorative: "true", alt: "" }, { decorative: false, alt: "" },
+    ]) {
+      await assert.rejects(call("anya_work_save_post", [post, 0, "First title", film.id,
+        JSON.stringify([{ type: "image", assetId: image, ...invalid }])]), /Invalid blocks/);
+    }
+    for (const invalid of [
+      {track: {...track, kind: "metadata"}}, {track: {...track, language: ""}}, {track: {...track, url: "https://example.test"}},
+      {track: {...track, vtt: "WEBVTT"}}, {transcript: false}, {transcript: " "},
+    ]) {
+      await assert.rejects(call("anya_work_save_post", [post, 0, "First title", film.id,
+        JSON.stringify([{ ...blocks[2], ...invalid }])]), /Invalid blocks/);
+    }
+    const saved = await call<{ revision: number; project_details: unknown }>("anya_work_save_post", [...save, JSON.stringify(details)]);
     assert.equal(saved.revision, 1);
+    assert.deepEqual(saved.project_details, details);
+    assert.deepEqual((await db.query("select project_details, blocks from public.anya_work_post_history order by revision")).rows,
+      [{ project_details: {}, blocks: [] }, { project_details: details, blocks }]);
     type Upload = { id: string; createdAt: string; pending: boolean; blocked: string | null };
     const inspect = (kind: string, id: string) => call<Upload[]>("anya_inspect_uploads", [kind, 0, id]);
     const inventory = { scope: "fixture", files: [{ hash: "a".repeat(64) }, { etag: "original" }] };
@@ -100,13 +143,15 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     for (const table of ["anya_work_posts", "anya_work_assets", "anya_work_videos", "anya_work_publications", "anya_work_video_refs", "anya_work_resume"]) {
       await assert.rejects(db.query(`select * from public.${table}`));
     }
-    assert.equal((await db.query("select slug, blocks from public.anya_work_published_posts")).rows.length, 0);
+    assert.equal((await db.query("select slug, blocks, project_details from public.anya_work_published_posts")).rows.length, 0);
+    await assertDetailsPrivate();
     await assert.rejects(call("anya_work_create_post", [post, "slug", "Bad", film.id, editor]));
     await db.exec(`set role authenticated; set request.jwt.claim.sub = '${editor}'`);
     await assert.rejects(inspect("image", image), /permission denied/);
     await assert.rejects(reserve("image", image, photo!.createdAt), /permission denied/);
     await assert.rejects(remove(1), /permission denied/);
-    const featured = {label: "Film", slug: "a-stable-film-slug"};
+    await assertDetailsPrivate();
+    const featured = {label: "", slug: "a-stable-film-slug"};
     const empty = {label: "News", slug: null};
     const homepage = {...defaultDocument, caseStudies: [featured, empty, {...empty, label: "TV"}], contactStills: []};
     const saveHome = (document: unknown, revision: number) =>
@@ -116,7 +161,10 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await assert.rejects(db.query("select * from public.anya_work_posts"));
     await db.exec("set role service_role");
 
-    await call("anya_work_begin_publication", [post, 1, "publish", first]);
+    const operation = await call<{ project_details: unknown }>("anya_work_begin_publication", [post, 1, "publish", first]);
+    assert.deepEqual(operation.project_details, details);
+    await assert.rejects(db.query("update public.anya_work_publications set project_details = $1 where id = $2",
+      [JSON.stringify({ private: "notes" }), first]), { code: "23514" });
     await assert.rejects(remove(1), /Publication in progress/);
     const firstRefs = await db.query<{ reference: string }>("select reference from public.anya_work_video_refs where operation_id = $1", [first]);
     assert.equal(firstRefs.rows[0]!.reference, `anya-work:${post}:${first}`);
@@ -133,7 +181,8 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     assert.equal((await db.query<{ desired: boolean }>("select desired from public.anya_work_video_refs where operation_id = $1", [first])).rows[0]!.desired, true);
     await assert.rejects(call("anya_work_finish_publication", [first, JSON.stringify(published)]), /Revision conflict/);
     await db.exec("set role anon");
-    assert.equal((await db.query<{ title: string }>("select title from public.anya_work_published_posts")).rows[0]!.title, "First title");
+    const readPublished = async () => (await db.query("select title, project_details, blocks from public.anya_work_published_posts")).rows;
+    assert.deepEqual(await readPublished(), [{ title: "First title", project_details: details, blocks: published }]);
     await assert.rejects(db.query("select post_id from public.anya_work_published_posts"));
     await db.exec("set role authenticated");
     await assert.rejects(saveHome({...homepage, caseStudies:[featured, featured, empty]}, 0), /Invalid featured project/);
@@ -143,13 +192,16 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await db.exec("set role service_role");
 
     // Editing a published draft cannot change the reader's snapshot.
-    await call("anya_work_save_post", [post, 2, "Private second title", social.id, JSON.stringify(blocks)]);
-    assert.equal((await db.query<{ title: string }>("select title from public.anya_work_published_posts")).rows[0]!.title, "First title");
+    await call("anya_work_save_post", [post, 2, "Private second title", social.id, JSON.stringify(blocks), JSON.stringify(rewrite)]);
+    await db.exec("set role authenticated");
+    assert.deepEqual(await readPublished(), [{ title: "First title", project_details: details, blocks: published }]);
+    await db.exec("set role service_role");
     const kept = DEFAULT_CATEGORIES.filter((category) => category.id !== film.id);
     await assert.rejects(call("anya_work_set_categories", [JSON.stringify(kept), 0]), /foreign key/); // old snapshot still uses Film
     await call("anya_work_begin_publication", [post, 3, "publish", second]);
     await db.query("update public.anya_work_video_refs set synced = true where operation_id = $1", [second]);
     await call("anya_work_finish_publication", [second, JSON.stringify(published)]);
+    assert.deepEqual(await readPublished(), [{ title: "Private second title", project_details: rewrite, blocks: published }]);
     const refs = await db.query<{ operation_id: string; desired: boolean; synced: boolean }>(
       "select operation_id, desired, synced from public.anya_work_video_refs order by operation_id",
     );
@@ -194,7 +246,7 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     // Replacement moves only category IDs in the public snapshot, not private
     // draft copy. It invalidates stale editors and rejects in-flight publishing.
     const privateBlocks = [{ type: "paragraph", text: "A private rewrite." }];
-    await call("anya_work_save_post", [post, 6, "Never leak this private title", social.id, JSON.stringify(privateBlocks)]);
+    await call("anya_work_save_post", [post, 6, "Never leak this private title", social.id, JSON.stringify(privateBlocks), "{}"]);
     const preparingMove = "00000000-0000-4000-8000-000000000406";
     const tvm = DEFAULT_CATEGORIES[2];
     const replacements = JSON.stringify({ [social.id]: tvm.id });
@@ -209,12 +261,15 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     assert.equal(movedDraft.published_revision, 6);
     assert.equal(movedDraft.category_id, tvm.id);
     assert.equal(movedDraft.title, "Never leak this private title");
-    const movedSnapshot = (await db.query<{ category_id: string; title: string; blocks: unknown }>(
-      "select category_id, title, blocks from public.anya_work_published_posts",
+    const movedSnapshot = (await db.query<{ category_id: string; title: string; blocks: unknown; project_details: unknown }>(
+      "select category_id, title, blocks, project_details from public.anya_work_published_posts",
     )).rows[0]!;
     assert.equal(movedSnapshot.category_id, tvm.id);
     assert.equal(movedSnapshot.title, "Private second title");
     assert.deepEqual(movedSnapshot.blocks, published);
+    assert.deepEqual(movedSnapshot.project_details, rewrite);
+    assert.deepEqual((await db.query("select revision, project_details from public.anya_work_post_history order by revision")).rows,
+      [{}, details, details, rewrite, rewrite, rewrite, rewrite, {}, {}].map((project_details, revision) => ({ revision, project_details })));
     await assert.rejects(call("anya_work_save_post", [post, 7, "Stale category editor", tvm.id, "[]"]), /Revision conflict/);
     assert.deepEqual(await call("anya_work_get_categories"), { categories: [tvm], revision: 2 });
 
@@ -226,15 +281,17 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await assert.rejects(remove(8), /Revision conflict/);
     const shared = "00000000-0000-4000-8000-000000000202";
     await call("anya_work_create_post", [shared, "shared", "Shared", tvm.id, editor]);
-    await call("anya_work_save_post", [shared, 0, "Shared", tvm.id, JSON.stringify(blocks)]);
+    await call("anya_work_save_post", [shared, 0, "Shared", tvm.id, JSON.stringify(blocks), JSON.stringify(details)]);
     assert.ok((await db.query("select * from public.anya_work_post_history where post_id = $1", [post])).rows.length > 1);
     const retired = await db.query("select * from public.anya_work_video_refs order by operation_id");
     assert.equal(await remove(9), post);
     assert.deepEqual((await db.query("select id, blocks from public.anya_work_posts")).rows, [{ id: shared, blocks }]);
     assert.deepEqual((await db.query("select distinct post_id from public.anya_work_post_history")).rows, [{ post_id: shared }]);
     assert.deepEqual((await db.query("select distinct post_id from public.anya_work_media_placements")).rows, [{ post_id: shared }]);
-    assert.deepEqual((await db.query("select distinct post_id, deleted_post_id, category_id, title, blocks from public.anya_work_publications")).rows,
-      [{ post_id: null, deleted_post_id: post, category_id: null, title: "", blocks: [] }]);
+    assert.deepEqual((await db.query("select distinct post_id, deleted_post_id, category_id, title, blocks, project_details from public.anya_work_publications")).rows,
+      [{ post_id: null, deleted_post_id: post, category_id: null, title: "", blocks: [], project_details: {} }]);
+    await assert.rejects(db.query("update public.anya_work_publications set project_details = $1 where id = $2",
+      [JSON.stringify(details), first]), { code: "23514" });
     assert.deepEqual((await db.query("select * from public.anya_work_video_refs order by operation_id")).rows, retired.rows);
     assert.equal((await db.query("select * from public.anya_work_assets where id = $1", [image])).rows.length, 1);
     const claim = "00000000-0000-4000-8000-000000000408";
@@ -247,12 +304,35 @@ test("isolated publishing database: private drafts, atomic snapshots, durable sc
     await assert.rejects(call("anya_work_create_post", [post, "different-slug", "Reused", tvm.id, editor]), /reserved/);
     await assert.rejects(call("anya_work_create_post", [withdraw, "a-stable-film-slug", "Reused", tvm.id, editor]), /reserved/);
     await call("anya_work_save_post", [shared, 1, "Empty", tvm.id, "[]"]);
+    await call("anya_work_save_post", [shared, 2, "Empty", tvm.id, "[]", null]);
+    assert.deepEqual((await db.query("select project_details from public.anya_work_posts")).rows, [{ project_details: details }]);
     await assert.rejects(reserve("image", image, photo!.createdAt), /in use/); // history only
-    assert.equal(await call("anya_work_delete_post", [shared, 2, "shared"]), shared);
+    assert.equal(await call("anya_work_delete_post", [shared, 3, "shared"]), shared);
     await call("anya_work_set_categories", [JSON.stringify([film]), 2]);
 
     await assert.rejects(call("anya_work_replace_resume", [image]), /Invalid resume/);
+    // CONTACT-008, RESUME-004: both publication orders must respect the same copy.
+    await db.exec("set role authenticated");
+    const revision = (await db.query<{revision:number}>("select revision from public.anya_portfolio_content")).rows[0]!.revision;
+    const withContact = (message: string) => ({...defaultDocument, contact:{...defaultContact, message}});
+    for (const message of ["email me", "Use LinkedIn.", "email@domain.com on LinkedIn", "email and LinkedInProfile", "email² LinkedIn", "email LinkedIn\u0303"]) {
+      await assert.rejects(saveHome(withContact(message), revision), /email and LinkedIn/);
+    }
+    const custom = "Send an email or use LinkedIn.";
+    await saveHome(withContact(custom), revision);
+    await db.exec("set role service_role");
+    await assert.rejects(call("anya_work_replace_resume", [resume]), /résumé/);
+    assert.equal(await call("anya_work_has_resume"), false);
+    await db.exec("set role authenticated");
+    await saveHome(withContact(`\n${defaultContact.message}\u00a0`), revision + 1);
+    await db.exec("set role service_role");
     await call("anya_work_replace_resume", [resume]);
+    await db.exec("set role authenticated");
+    await assert.rejects(saveHome(withContact(custom), revision + 2), /résumé/);
+    await assert.rejects(saveHome(withContact(`${custom} Read my résumé².`), revision + 2), /résumé/);
+    await saveHome(withContact("Try (EMAIL), “LinkedIn” or my RÉSUMÉ.".normalize("NFD")), revision + 2);
+    await saveHome(defaultDocument, revision + 3);
+    await db.exec("set role service_role");
     await assert.rejects(reserve("pdf", resume, (await inspect("pdf", resume))[0]!.createdAt), /in use/);
     const video = "anya-original-video";
     const [filmUpload] = await inspect("video", video);

@@ -2,7 +2,6 @@
 import type { WorkIndex } from "../lib/publishing/public.server";
 import ProjectDirectory from "./ProjectDirectory.astro";
 import WorkCategories from "./WorkCategories.astro";
-import menuClose from "../assets/menu-close.svg?url";
 
 interface Props extends WorkIndex {
   unavailable: boolean;
@@ -10,27 +9,36 @@ interface Props extends WorkIndex {
   contactHref: string;
 }
 const { categories, unavailable, currentSlug, contactHref } = Astro.props;
+const sheetContact = new URL(contactHref, Astro.url);
+if (contactHref.startsWith("#")) {
+  // A full navigation closes native details even without the disclosure script.
+  if (sheetContact.searchParams.has("view")) sheetContact.searchParams.delete("view");
+  else sheetContact.searchParams.set("view", "contact");
+}
 ---
 <details id="mobile-work" class="w-fit lg:hidden">
   <summary aria-controls="mobile-projects" class="nav-action z-10 cursor-pointer">
     <span>Projects</span>
-    <img src={menuClose} width="32" height="32" alt="" class="menu-close" />
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" class="menu-close">
+      <path d="M4.2 4.2L19.8 19.8M19.8 4.2L4.2 19.8" stroke-width="2" stroke-linecap="round" stroke="currentColor" />
+    </svg>
   </summary>
-  <div class="sheet fixed inset-0 flex flex-col bg-white text-ink">
-    <div class="overflow-y-auto overscroll-contain px-4">
+  <div class="sheet fixed inset-0 flex flex-col bg-white text-black">
+    <div data-focus-scroll tabindex="-1" class="overflow-y-auto overscroll-contain px-4">
       <ProjectDirectory categories={categories} mobileMenu currentSlug={currentSlug} unavailable={unavailable} />
     </div>
-    <a href={contactHref} class="mt-auto flex min-h-(--header-height) shrink-0 items-center self-start px-4 text-lg font-semibold focus-visible:-outline-offset-2"><span class="link-ink">Contact</span></a>
+    <a href={`${sheetContact.pathname}${sheetContact.search}${sheetContact.hash}`} data-contact-href={contactHref}
+      class="mt-auto flex min-h-(--action-height) shrink-0 items-center self-start px-4 text-base font-medium sm:px-8"><span class="link-ink">Contact</span></a>
   </div>
 </details>
 <nav id="work-index" aria-label="Projects" class="hidden w-fit lg:block">
-  <details data-work-category>
+  <details>
     <summary aria-controls="project-list" class="nav-action cursor-pointer">
       <span>Projects</span>
     </summary>
     <div data-fold-panel class="absolute inset-x-0 top-full bg-white">
-      <div id="project-list" class="max-h-[calc(100dvh-var(--header-height))] overflow-y-auto overscroll-contain border-t border-[#e3e1e5] px-4 pt-7 pb-8 text-ink">
-        <div class="work-width">
+      <div id="project-list" data-focus-scroll tabindex="-1" class="max-h-[calc(100dvh-var(--header-height))] overflow-y-auto overscroll-contain px-4 py-8 text-black">
+        <div class="work-width max-w-[75rem]">
           <WorkCategories categories={categories} currentSlug={currentSlug} unavailable={unavailable} />
         </div>
       </div>
@@ -41,14 +49,17 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
 <style>
   /* The rule and the reveal share one edge, even when a hover reverses. */
   [data-fold-panel] {
+    --panel-rule: #e3e1e5;
     clip-path: inset(0 0 var(--fold-inset, 0px));
   }
+  #project-list { border-top: 1px solid var(--panel-rule); }
+  [data-focus-scroll] { scroll-padding-block: 6px; }
   [data-fold-panel]::after {
     content: "";
     position: absolute;
     inset-inline: 0;
     bottom: var(--fold-inset, 0px);
-    border-bottom: 1px solid #b9b6bf;
+    border-bottom: 1px solid var(--panel-rule);
     pointer-events: none;
   }
   @property --chevron-flip {
@@ -80,37 +91,15 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
   details[open] summary:not([aria-expanded="false"])::after {
     --chevron-flip: 1;
   }
-  @media (width >= 42rem) {
+  @media (width >= 40rem) {
     summary::after { --arm: .5rem; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    #mobile-work summary::after { transition: --chevron-flip 320ms cubic-bezier(.45, 0, .55, 1); }
-    #work-index summary::after { transition: --chevron-flip 160ms cubic-bezier(.25, .55, .4, 1); }
-    #work-index details[open] summary:not([aria-expanded="false"])::after { transition-duration: 220ms; }
+    #mobile-work summary::after { transition: --chevron-flip var(--motion-slow) cubic-bezier(.45, 0, .55, 1); }
+    #work-index summary::after { transition: --chevron-flip var(--motion-fast) cubic-bezier(.25, .55, .4, 1); }
+    #work-index details[open] summary:not([aria-expanded="false"])::after { transition-duration: var(--motion-normal); }
   }
-  #work-index summary span {
-    max-width: calc(50vw - 7rem);
-    white-space: nowrap;
-  }
-  #work-index summary span[data-category] {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  /* Clip the turn vertically, leaving room for a longer outgoing label. */
-  #work-index summary:has(span[aria-hidden]) {
-    clip-path: inset(0 -45vw 0 0);
-  }
-  #work-index summary:has(span[aria-hidden]) span, #work-index summary span[data-category] {
-    /* Leave room for descenders inside the clipped, cap-trimmed line. */
-    padding-block: .4375rem;
-    margin-bottom: -.4375rem;
-  }
-  #work-index summary span[aria-hidden] {
-    position: absolute;
-    left: 0;
-    pointer-events: none;
-  }
-  .menu-close { display: none; }
+  .menu-close { display: none; color: #280a20; }
   #mobile-work[open] .menu-close {
     display: block;
     position: fixed;
@@ -136,15 +125,16 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
   }
   @media (width < 64rem) {
     :global(html:has(#mobile-work[open])) { overflow: hidden; }
-    :global(body:has(#mobile-work[open]) :is(main, [data-work-background])) { interactivity: inert; }
+    :global(body:has(#mobile-work[open]) :is(main, footer, [data-work-background])) { interactivity: inert; }
   }
   @media (forced-colors: active) {
     #mobile-work .sheet { background: Canvas; color: CanvasText; }
-    #mobile-work img { background: white; forced-color-adjust: none; }
+    .menu-close { color: ButtonText; }
   }
 </style>
 
 <script>
+  import { motionDuration } from "../scripts/motion-duration";
   import { initWorkRail } from "../scripts/work-index-rail";
 
   const menu = document.querySelector<HTMLDetailsElement>("#mobile-work")!;
@@ -156,7 +146,8 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
   const desktop = matchMedia("(min-width: 64rem)");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const rail = document.getElementById("work-index")!;
-  const revealRailLink = initWorkRail(rail, reduce);
+  const railToggle = rail.querySelector("summary")!;
+  const railDisclosure = initWorkRail(rail, reduce, desktop, toggle);
   let expanded = menu.open;
   let transition: Animation | undefined;
 
@@ -190,7 +181,7 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
     // Move the sheet, close icon and inverse header ink along a single edge.
     const edge = ["0px", "100dvh"];
     const animation = header.animate({ "--project-edge": open ? edge : edge.reverse() },
-      { duration: 320, easing: "cubic-bezier(.45,0,.55,1)", fill: "both" });
+      { duration: motionDuration(header, "slow"), easing: "cubic-bezier(.45,0,.55,1)", fill: "both" });
     transition = animation;
     void animation.finished.then(() => {
       if (transition === animation) settle();
@@ -202,40 +193,91 @@ const { categories, unavailable, currentSlug, contactHref } = Astro.props;
     show(!expanded);
     toggle.focus({ preventScroll: true });
   });
-  // Release the scroll lock and inert content before native fragment navigation.
-  sheet.querySelector('a[href$="#contact"]')!.addEventListener("click", () => show(false, true));
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !expanded) return;
-    show(false);
-    toggle.focus({ preventScroll: true });
+  sheet.addEventListener("focusin", event => {
+    if (expanded && transition && event.target instanceof Element && event.target.matches(":focus-visible")) settle();
   });
-  desktop.addEventListener("change", () => { if (desktop.matches) show(false, true); });
+  // Release the scroll lock and inert content before native fragment navigation.
+  const contactLink = sheet.querySelector<HTMLAnchorElement>("[data-contact-href]")!;
+  contactLink.href = contactLink.dataset.contactHref!;
+  contactLink.addEventListener("click", () => show(false, true));
+  document.addEventListener("keydown", (event) => {
+    // The film player handles its settings and fullscreen before this listener.
+    if (event.key !== "Escape" || event.defaultPrevented || event.repeat || document.fullscreenElement ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const disclosure = event.target instanceof Element && event.target.closest<HTMLDetailsElement>("details[open]");
+    if (disclosure && !header.contains(disclosure)) {
+      disclosure.open = false;
+      disclosure.querySelector<HTMLElement>(":scope > summary")?.focus({ preventScroll: true });
+    } else if (expanded) {
+      show(false);
+      toggle.focus({ preventScroll: true });
+    } else if (!railDisclosure.dismiss()) return;
+    event.preventDefault();
+  });
+  desktop.addEventListener("change", () => {
+    if (!desktop.matches) return;
+    const returnFocus = menu.contains(document.activeElement);
+    show(false, true);
+    if (returnFocus) railToggle.focus({ preventScroll: true });
+  });
   reduce.addEventListener("change", () => { if (reduce.matches) settle(); });
 
-  for (const nav of [menu.querySelector("nav")!, rail]) {
-    nav.addEventListener("click", (event) => {
-      const link = event.target instanceof Element ? event.target.closest("a") : null;
-      if (link) history.replaceState({ ...history.state, workLink: link.id.replace(/^mobile-/, "") }, "");
-    });
+  const biography = document.querySelector(".biography");
+  const selectedWork = document.querySelector("#selected-works .stories");
+  function matchingLinks(section: Element | null, href: string) {
+    return [...(section?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [])].filter(link => link.href === href);
   }
-  // A previously restored menu selection must not override a later in-page visit.
   document.addEventListener("click", event => {
-    const link = event.target instanceof Element && event.target.closest("a");
-    if (!link || !history.state?.workLink || link.closest("#work-index, #mobile-projects")) return;
-    const { workLink, ...state } = history.state;
-    history.replaceState(state, "");
+    if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link?.href || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+    const url = new URL(link.href);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return;
+    const { workLink: previous, ...state } = history.state ?? {};
+    if (link.id && link.closest("#work-index, #mobile-projects, #all-projects")) {
+      state.workLink = link.id.replace(/^mobile-/, "");
+    } else if (url.origin !== location.origin || url.pathname !== location.pathname || url.search !== location.search) {
+      const section = biography?.contains(link) ? "biography" : selectedWork?.contains(link) ? "selected" : undefined;
+      if (section) {
+        const href = link.href;
+        const occurrence = matchingLinks(section === "biography" ? biography : selectedWork, href).indexOf(link);
+        state.workLink = { section, href, occurrence };
+      }
+    }
+    if (state.workLink || previous) history.replaceState(state, "");
   });
   function restore() {
-    const id = history.state?.workLink || location.hash.slice(1);
-    if (typeof id !== "string" || !id.startsWith("work-")) return;
-    const useSheet = !desktop.matches;
-    const link = document.getElementById(useSheet ? `mobile-${id}` : id);
+    const active = document.activeElement;
+    const fragment = document.getElementById(location.hash.slice(1));
+    if (active && active !== document.body && active !== document.documentElement && active !== fragment) return;
+    const source: unknown = history.state?.workLink;
+    if (typeof source !== "string") {
+      if (source && typeof source === "object" &&
+        "section" in source && (source.section === "biography" || source.section === "selected") &&
+        "href" in source && typeof source.href === "string" &&
+        "occurrence" in source && typeof source.occurrence === "number") {
+        const section = source.section === "biography" ? biography : selectedWork;
+        matchingLinks(section, source.href)[source.occurrence]?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    const menuLink = source.startsWith("work-");
+    if (!menuLink && !source.startsWith("archive-work-")) return;
+    const useSheet = menuLink && !desktop.matches;
+    const link = document.getElementById(useSheet ? `mobile-${source}` : source);
     if (!(link instanceof HTMLAnchorElement)) return;
     if (useSheet) show(true, true);
-    else revealRailLink(link);
-    link.focus();
+    else if (menuLink) railDisclosure.restore();
+    // Reopened panels have their own scroll position. Reveal the selection
+    // there, while the permanent directory retains the page's saved offset.
+    link.focus({ preventScroll: !menuLink });
   }
-  window.addEventListener("pageshow", restore);
+  window.addEventListener("pageshow", event => {
+    const navigation = performance.getEntriesByType("navigation")[0];
+    if (event.persisted || (navigation instanceof PerformanceNavigationTiming && navigation.type === "back_forward")) {
+      // Allow the browser to restore focus and scroll before filling in missing focus.
+      requestAnimationFrame(restore);
+    }
+  });
   show(menu.open, true);
-  restore();
 </script>

@@ -1,0 +1,1766 @@
+[
+  {
+    "title": "Identity and authority",
+    "spec": "docs/portfolio.md",
+    "requirements": [
+      {
+        "ids": ["CORE-001"],
+        "implementation": "complete",
+        "sources": ["src/pages/index.astro", "src/components/WorksEdition.astro", "src/components/Contact.astro", "src/components/HomepageContent.astro"],
+        "tests": [],
+        "manual": true
+      },
+      {
+        "ids": ["CORE-002"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro", "src/components/PortfolioParagraph.astro"],
+        "tests": [],
+        "manual": true
+      },
+      {
+        "ids": ["CORE-003"],
+        "implementation": "complete",
+        "sources": ["src/pages/index.astro", "src/components/HomepageContent.astro"],
+        "tests": ["tests/e2e/background.spec.ts", "tests/dev-published.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CORE-004"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/background.spec.ts", "tests/e2e/disc-pigments.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CORE-005"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro", "src/pages/index.astro", "src/components/HomepageContent.astro"],
+        "tests": ["tests/e2e/homepage-typography.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CORE-006"],
+        "implementation": "complete",
+        "sources": ["AGENTS.md"],
+        "tests": [],
+        "manual": true
+      },
+      {
+        "ids": ["CORE-007"],
+        "implementation": "complete",
+        "sources": ["AGENTS.md", "DESIGN.md", "docs/shared-workspace.md"],
+        "tests": [],
+        "manual": true
+      },
+      {
+        "ids": ["CORE-008"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css"],
+        "tests": [],
+        "manual": true
+      }
+    ]
+  },
+  {
+    "title": "Type and colour",
+    "spec": "docs/portfolio.md",
+    "requirements": [
+      {
+        "ids": ["TYPE-001"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css", "src/components/EditorialParagraph.astro", "src/components/SiteHeader.astro"],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/nav-contract.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["TYPE-002"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro", "src/assets/SOURCES.md"],
+        "tests": ["tests/e2e/homepage-typography.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["TYPE-003"],
+        "implementation": "complete",
+        "sources": [
+          "src/components/WorksEdition.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/edition.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/nav-contract.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["TYPE-004"],
+        "implementation": "complete",
+        "sources": [
+          "src/components/SiteHeader.astro",
+          "src/components/WorkCategories.astro",
+          "src/components/WorksEdition.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["TYPE-005"],
+        "implementation": "complete",
+        "sources": [
+          "src/components/EditorialParagraph.astro",
+          "src/components/Contact.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/public-interactions.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["COLOR-001"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css", "src/components/SiteHeader.astro"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["COLOR-002"],
+        "implementation": "complete",
+        "sources": ["src/components/ProjectDirectory.astro", "src/components/WorkIndex.astro"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/e2e/homepage-typography.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["COLOR-003"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css"],
+        "tests": [],
+        "manual": true
+      },
+      {
+        "ids": ["COLOR-004"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css", "src/layouts/AdminLayout.astro"],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/workspace.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["STYLE-001"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css", "src/components/WorksEdition.astro"],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["STYLE-002"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css"],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/project-layout.spec.ts", "tests/e2e/disc-pigments.spec.ts"],
+        "manual": true
+      }
+    ]
+  },
+  {
+    "title": "Layout and responsive behaviour",
+    "spec": "docs/portfolio.md",
+    "requirements": [
+      {
+        "ids": ["GRID-001"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css", "src/components/WorkCategories.astro", "src/components/WorkIndex.astro"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/e2e/nav-contract.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["GRID-002"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["GRID-003"],
+        "implementation": "complete",
+        "sources": ["src/pages/index.astro", "src/components/EditorialParagraph.astro", "src/components/HomepageContent.astro"],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["GRID-004"],
+        "implementation": "complete",
+        "sources": [
+          "src/components/WorksEdition.astro",
+          "src/components/ProjectDirectory.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/background.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["GRID-005"],
+        "implementation": "complete",
+        "sources": ["DESIGN.md"],
+        "tests": [],
+        "manual": true
+      },
+      {
+        "ids": ["GRID-006"],
+        "implementation": "complete",
+        "sources": ["src/components/WorksEdition.astro", "src/components/ProjectDirectory.astro"],
+        "tests": ["tests/e2e/edition.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["RESP-001"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/e2e/edition.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["RESP-002"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["RESP-003"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/e2e/project-layout.spec.ts", "tests/e2e/nav-contract.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/player/player.spec.ts", "tests/acceptance/layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["RESP-004"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/nav-contract.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/acceptance/layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["RESP-005"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css"],
+        "tests": ["tests/e2e/entry-nav.spec.ts", "tests/e2e/work.spec.ts", "tests/e2e/nav-contract.spec.ts"],
+        "manual": true
+      }
+    ]
+  },
+  {
+    "title": "Artwork and introduction",
+    "spec": "docs/portfolio.md",
+    "requirements": [
+      {
+        "ids": ["ART-001"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/disc-pigments.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["RENDER-004"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/disc-pigments.spec.ts", "tests/acceptance/diagnostics.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ART-002"],
+        "implementation": "complete",
+        "sources": ["src/components/folded-stripes.frag"],
+        "tests": ["tests/e2e/disc-pigments.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["ART-003"],
+        "implementation": "complete",
+        "sources": ["src/scripts/artwork-seed.ts"],
+        "tests": ["tests/e2e/background.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["ART-004"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro", "src/components/folded-stripes.frag"],
+        "tests": ["tests/acceptance/diagnostics.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ART-005", "ART-006"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/artwork-rendering.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["RENDER-003"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/artwork-rendering.spec.ts", "tests/e2e/frame-times.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ART-007"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/disc-pigments.spec.ts", "tests/acceptance/diagnostics.spec.ts"],
+        "manual": true,
+        "spec": "docs/accessibility.md"
+      },
+      {
+        "ids": ["ART-008"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/disc-pigments.spec.ts", "tests/e2e/background.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INTRO-001"],
+        "implementation": "complete",
+        "sources": ["src/pages/index.astro", "src/components/HomepageContent.astro"],
+        "tests": ["tests/e2e/background.spec.ts", "tests/e2e/work.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["INTRO-002", "INTRO-003"],
+        "implementation": "complete",
+        "sources": ["src/scripts/introduction.ts"],
+        "tests": ["tests/e2e/background.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INTRO-004"],
+        "implementation": "complete",
+        "sources": ["src/scripts/introduction.ts", "src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/background.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INTRO-005"],
+        "implementation": "complete",
+        "sources": ["src/scripts/introduction.ts"],
+        "tests": ["tests/e2e/background.spec.ts", "tests/e2e/disc-pigments.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INTRO-006"],
+        "implementation": "complete",
+        "sources": ["src/scripts/introduction.ts"],
+        "tests": ["tests/e2e/background.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["INTRO-007"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/background.spec.ts", "tests/e2e/homepage-typography.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INTRO-008"],
+        "implementation": "complete",
+        "sources": ["src/pages/index.astro", "src/components/HomepageContent.astro"],
+        "tests": ["tests/e2e/background.spec.ts", "tests/e2e/homepage-typography.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["RENDER-001"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/disc-pigments.spec.ts", "tests/e2e/artwork-rendering.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["RENDER-002"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro", "src/scripts/introduction.ts"],
+        "tests": ["tests/e2e/artwork-rendering.spec.ts"],
+        "manual": false
+      }
+    ]
+  },
+  {
+    "title": "Navigation and index",
+    "spec": "docs/portfolio.md",
+    "requirements": [
+      {
+        "ids": ["NAV-001"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/e2e/entry-nav.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["NAV-002"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro", "src/styles/global.css"],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/background.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["NAV-003"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/e2e/edition.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["NAV-004"],
+        "implementation": "complete",
+        "sources": ["src/scripts/introduction.ts", "src/pages/index.astro", "src/components/HomepageContent.astro"],
+        "tests": ["tests/e2e/background.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["NAV-005"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro"],
+        "tests": ["tests/e2e/entry-nav.spec.ts", "tests/e2e/homepage-typography.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["NAV-006"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro", "src/scripts/selection-motion.ts"],
+        "tests": ["tests/e2e/homepage-typography.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["NAV-007"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkIndex.astro"],
+        "tests": ["tests/e2e/work.spec.ts", "tests/e2e/nav-contract.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["NAV-008"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkIndex.astro", "src/scripts/work-index-rail.ts"],
+        "tests": ["tests/e2e/work.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["NAV-009"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro"],
+        "tests": ["tests/e2e/work.spec.ts", "tests/e2e/entry-nav.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["NAV-010"],
+        "implementation": "complete",
+        "sources": ["src/scripts/work-index-rail.ts"],
+        "tests": ["tests/e2e/work.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["NAV-011"],
+        "implementation": "complete",
+        "sources": ["src/scripts/work-index-rail.ts"],
+        "tests": ["tests/e2e/nav-contract.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["NAV-012"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkIndex.astro"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/e2e/entry-nav.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["NAV-013"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkIndex.astro"],
+        "tests": ["tests/e2e/entry-nav.spec.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["NAV-014"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkIndex.astro"],
+        "tests": ["tests/e2e/work.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["NAV-015"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro"],
+        "tests": ["tests/e2e/work.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/edition.spec.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["NAV-016"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkIndex.astro"],
+        "tests": ["tests/e2e/entry-nav.spec.ts", "tests/e2e/homepage-typography.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INDEX-001"],
+        "implementation": "complete",
+        "sources": ["src/lib/publishing/public.server.ts", "src/components/WorkCategories.astro"],
+        "tests": ["tests/dev-published.test.ts", "tests/e2e/edition.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INDEX-002"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkCategories.astro"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/e2e/edition.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INDEX-003"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkCategories.astro"],
+        "tests": ["tests/e2e/entry-nav.spec.ts", "tests/e2e/nav-contract.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INDEX-004"],
+        "implementation": "complete",
+        "sources": ["src/components/ProjectDirectory.astro"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/e2e/entry-nav.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INDEX-005"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkIndex.astro", "src/components/WorksEdition.astro", "src/components/ProjectDirectory.astro"],
+        "tests": ["tests/e2e/work.spec.ts", "tests/e2e/edition.spec.ts", "tests/e2e/entry-nav.spec.ts"],
+        "manual": false
+      }
+    ]
+  },
+  {
+    "title": "Selected work and projects",
+    "spec": "docs/projects.md",
+    "requirements": [
+      {
+        "ids": ["WORK-001", "WORK-003"],
+        "implementation": "complete",
+        "sources": ["src/lib/cms/content.ts", "src/lib/publishing/public.server.ts", "src/components/WorksEdition.astro"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/edition.spec.ts", "tests/publishing-database.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["WORK-002", "WORK-004"],
+        "implementation": "complete",
+        "sources": ["src/components/WorksEdition.astro", "src/components/StudyMedia.astro"],
+        "tests": ["tests/e2e/edition.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["WORK-005"],
+        "implementation": "complete",
+        "sources": ["src/components/admin/CaseStudySettings.astro", "src/components/admin/PostEditor.astro", "src/lib/publishing/public.server.ts"],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/edition.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/publishing-content.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["WORK-006", "WORK-007"],
+        "implementation": "complete",
+        "sources": ["src/components/admin/CaseStudySettings.astro", "src/components/admin/PostEditor.astro", "src/lib/publishing/public.server.ts", "supabase/migrations/20261226000100_anya_project_details.sql", "src/lib/publishing/operations.server.ts", "src/lib/publishing/history.server.ts"],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/edition.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/publishing-content.test.ts", "tests/publishing-database.test.ts", "tests/publishing-history.test.ts", "tests/publishing-ui.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["WORK-008"],
+        "implementation": "complete",
+        "sources": ["src/components/WorksEdition.astro", "src/styles/global.css"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["WORK-009", "WORK-010"],
+        "implementation": "complete",
+        "sources": ["src/scripts/study-transition.ts", "src/lib/video-playback.ts"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/player/player.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["WORK-011", "WORK-012", "WORK-013"],
+        "implementation": "complete",
+        "sources": ["src/components/StudyMedia.astro", "src/scripts/study-transition.ts", "src/lib/publishing/public.server.ts"],
+        "tests": ["tests/e2e/preview-policy.spec.ts", "tests/e2e/project-layout.spec.ts", "tests/e2e/edition.spec.ts", "tests/player/player.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["PROJECT-014"],
+        "implementation": "complete",
+        "sources": [
+          "src/lib/publishing/project-details.ts",
+          "src/pages/work/[slug].astro",
+          "src/scripts/publishing-editor.ts",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/publishing-ui.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["PROJECT-015"],
+        "implementation": "complete",
+        "sources": [
+          "src/lib/publishing/project-details.ts",
+          "src/pages/work/[slug].astro",
+          "src/scripts/publishing-editor.ts",
+          "supabase/migrations/20261226000100_anya_project_details.sql",
+          "src/lib/publishing/operations.server.ts",
+          "src/lib/publishing/history.server.ts",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/publishing-database.test.ts", "tests/publishing-history.test.ts", "tests/publishing-ui.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["PROJECT-016", "PROJECT-017", "PROJECT-018"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/work/[slug].astro",
+          "src/styles/global.css",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/project-layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["MEDIA-019", "MEDIA-022"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/work/[slug].astro",
+          "src/lib/publishing/content.ts",
+          "src/scripts/publishing-blocks.ts",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/publishing-ui.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["MEDIA-023"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/work/[slug].astro",
+          "src/lib/publishing/content.ts",
+          "src/scripts/publishing-blocks.ts",
+          "supabase/migrations/20261226000100_anya_project_details.sql",
+          "src/lib/publishing/operations.server.ts",
+          "src/lib/publishing/history.server.ts",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/publishing-database.test.ts", "tests/publishing-history.test.ts", "tests/publishing-ui.test.ts", "tests/publishing-content.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["MEDIA-020", "MEDIA-021"],
+        "implementation": "complete",
+        "sources": [
+          "src/lib/publishing/film-presentation.server.ts",
+          "src/lib/video-playback.ts",
+          "src/pages/work/[slug].astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/player/player.spec.ts", "tests/player/quality-adapter.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["PROJECT-024", "PROJECT-025"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/work/[slug].astro",
+          "src/components/ProjectDirectory.astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/edition.spec.ts"],
+        "manual": false
+      }
+    ]
+  },
+  {
+    "title": "Film playback",
+    "spec": "docs/film-player.md",
+    "requirements": [
+      {
+        "ids": ["PLAYER-001", "PLAYER-002", "PLAYER-004"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/work/[slug].astro",
+          "src/lib/project-playback.ts",
+          "src/lib/video-playback.ts",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/player/player.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["PLAYER-003"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/work/[slug].astro",
+          "src/lib/project-playback.ts",
+          "src/lib/video-playback.ts",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/player/player.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["PLAYER-005"],
+        "implementation": "complete",
+        "sources": ["src/lib/shared-video/player.ts", "src/scripts/study-transition.ts"],
+        "tests": ["tests/player/player.spec.ts", "tests/player/cinematic.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["PLAYER-009"],
+        "implementation": "complete",
+        "sources": ["src/lib/shared-video/player.ts", "src/lib/shared-video/player-picture.ts", "src/scripts/study-transition.ts"],
+        "tests": ["tests/player/player.spec.ts", "tests/player/cinematic.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["PLAYER-006", "PLAYER-008"],
+        "implementation": "complete",
+        "sources": ["src/lib/shared-video/player.css", "src/lib/shared-video/player.ts", "src/lib/shared-video/player-timeline.ts"],
+        "tests": ["tests/player/player.spec.ts", "tests/player/cinematic.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["PLAYER-007"],
+        "implementation": "complete",
+        "sources": ["src/lib/shared-video/player.css", "src/lib/shared-video/player.ts", "src/lib/shared-video/player-timeline.ts"],
+        "tests": ["tests/player/player.spec.ts", "tests/player/cinematic.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["PLAYER-010", "PLAYER-011", "PLAYER-012"],
+        "implementation": "complete",
+        "sources": ["src/lib/shared-video/player.ts", "src/lib/shared-video/player.css", "src/lib/shared-video/player-timeline.ts"],
+        "tests": ["tests/player/player.spec.ts", "tests/player/cinematic.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["PLAYER-013", "PLAYER-014", "PLAYER-015", "PLAYER-020"],
+        "implementation": "complete",
+        "sources": [
+          "src/lib/shared-video/player.ts",
+          "src/lib/shared-video/player-timeline.ts",
+          "src/lib/shared-video/player-picture.ts",
+          "src/lib/shared-video/player.css",
+          "src/pages/work/[slug].astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/player/cinematic.spec.ts", "tests/player/player.spec.ts", "tests/player/media-preview.spec.ts", "tests/player/early-preview.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["PLAYER-016", "PLAYER-017", "PLAYER-018"],
+        "implementation": "complete",
+        "sources": ["src/lib/video-playback.ts", "src/lib/project-playback.ts", "src/lib/shared-video/player.ts", "src/lib/shared-video/player-picture.ts"],
+        "tests": ["tests/video-quality.test.ts", "tests/player/quality-adapter.spec.ts", "tests/player/player.spec.ts", "tests/player/cinematic.spec.ts", "tests/player/quality-real.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["PLAYER-019"],
+        "implementation": "complete",
+        "sources": ["src/lib/video-playback.ts", "src/lib/project-playback.ts", "src/lib/shared-video/player.ts", "src/lib/shared-video/player-picture.ts"],
+        "tests": ["tests/player/quality-adapter.spec.ts", "tests/player/player.spec.ts", "tests/player/cinematic.spec.ts", "tests/player/quality-real.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["PLAYER-021", "PLAYER-022"],
+        "implementation": "complete",
+        "sources": [
+          "src/lib/shared-video/player.ts",
+          "src/lib/publishing/film-text.ts",
+          "src/lib/publishing/content.ts",
+          "src/components/admin/PostEditor.astro",
+          "src/scripts/publishing-blocks.ts",
+          "src/scripts/publishing-editor.ts",
+          "src/scripts/publishing-review.ts",
+          "src/pages/work/[slug].astro",
+          "supabase/migrations/20261226000100_anya_project_details.sql",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/film-text.test.ts", "tests/publishing-history.test.ts", "tests/publishing-database.test.ts", "tests/e2e/publishing-ui.spec.ts", "tests/e2e/project-layout.spec.ts", "tests/player/cinematic.spec.ts", "tests/player/player.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["PLAYER-023"],
+        "implementation": "complete",
+        "sources": ["src/lib/project-playback.ts"],
+        "tests": ["tests/player/player.spec.ts", "tests/design-coverage.test.ts"],
+        "manual": true
+      }
+    ]
+  },
+  {
+    "title": "Contact, résumé and footer",
+    "spec": "docs/contact.md",
+    "requirements": [
+      {
+        "ids": ["CONTACT-001", "CONTACT-002", "CONTACT-003", "CONTACT-004"],
+        "implementation": "complete",
+        "sources": ["src/components/Contact.astro", "src/components/EditorialParagraph.astro", "src/styles/global.css"],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/public-interactions.spec.ts", "tests/e2e/edition.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CONTACT-005", "CONTACT-008"],
+        "implementation": "complete",
+        "sources": ["src/components/admin/ContactSettings.astro", "src/scripts/admin-editor.ts", "src/lib/cms/contact.ts", "src/pages/api/admin/content.ts", "supabase/migrations/20261227000100_anya_contact_links.sql", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql"],
+        "tests": ["tests/content.test.ts", "tests/e2e/admin.spec.ts", "tests/publishing-database.test.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs"],
+        "manual": false
+      },
+      {
+        "ids": ["CONTACT-006", "CONTACT-009", "CONTACT-010"],
+        "implementation": "complete",
+        "sources": ["src/lib/cms/contact.ts", "src/components/Contact.astro", "src/styles/global.css"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/public-interactions.spec.ts", "tests/content.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CONTACT-007"],
+        "implementation": "complete",
+        "sources": ["src/lib/cms/contact.ts", "src/components/Contact.astro", "src/styles/global.css", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/public-interactions.spec.ts", "tests/content.test.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs"],
+        "manual": false
+      },
+      {
+        "ids": ["CONTACT-011", "CONTACT-012", "CONTACT-013", "CONTACT-014"],
+        "implementation": "complete",
+        "sources": ["src/components/Contact.astro", "src/scripts/ink-wake.ts"],
+        "tests": ["tests/ink-wake.test.ts", "tests/e2e/public-interactions.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CONTACT-015"],
+        "implementation": "complete",
+        "sources": ["src/components/Contact.astro", "src/components/AdminEditor.astro"],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/admin.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["RESUME-001"],
+        "implementation": "complete",
+        "sources": ["src/components/Contact.astro", "src/pages/resume.astro", "src/lib/publishing/resume.server.ts", "src/lib/publishing/storage.server.ts", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql"],
+        "tests": ["tests/e2e/resume.spec.ts", "tests/e2e/work.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/publishing-storage.test.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs"],
+        "manual": false
+      },
+      {
+        "ids": ["RESUME-002"],
+        "implementation": "complete",
+        "sources": ["src/components/Contact.astro", "src/pages/resume.astro", "src/lib/publishing/resume.server.ts", "src/lib/publishing/storage.server.ts"],
+        "tests": ["tests/e2e/resume.spec.ts", "tests/e2e/work.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/publishing-storage.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["RESUME-005", "RESUME-003"],
+        "implementation": "complete",
+        "sources": ["src/components/Contact.astro", "src/pages/resume.astro", "src/lib/publishing/resume.server.ts", "src/lib/publishing/storage.server.ts"],
+        "tests": ["tests/e2e/resume.spec.ts", "tests/e2e/work.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/publishing-storage.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["RESUME-004"],
+        "implementation": "complete",
+        "sources": [
+          "src/lib/cms/contact.ts",
+          "src/pages/api/admin/publishing/[...action].ts",
+          "supabase/migrations/20261227000100_anya_contact_links.sql",
+          "src/lib/cms/homepage.server.ts",
+          "src/pages/api/admin/homepage.ts",
+          "supabase/migrations/20261227000200_anya_homepage_drafts.sql"
+        ],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/publishing-database.test.ts", "tests/content.test.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs"],
+        "manual": false
+      },
+      {
+        "ids": ["FOOTER-001", "FOOTER-003"],
+        "implementation": "complete",
+        "sources": ["src/pages/index.astro", "src/styles/global.css", "src/components/HomepageContent.astro"],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["FOOTER-002", "FOOTER-004"],
+        "implementation": "complete",
+        "sources": ["src/pages/index.astro", "src/styles/global.css", "src/components/HomepageContent.astro"],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      }
+    ]
+  },
+  {
+    "title": "Public interactions",
+    "spec": "docs/interactions.md",
+    "requirements": [
+      {
+        "ids": ["MOTION-001"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/index.astro",
+          "src/components/WorksEdition.astro",
+          "src/components/StudyMedia.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/HomepageContent.astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/background.spec.ts", "tests/e2e/edition.spec.ts", "tests/e2e/work.spec.ts", "tests/e2e/project-layout.spec.ts", "tests/player/player.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["MOTION-002", "MOTION-007"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/index.astro",
+          "src/components/WorksEdition.astro",
+          "src/components/StudyMedia.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/HomepageContent.astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/background.spec.ts", "tests/e2e/edition.spec.ts", "tests/e2e/work.spec.ts", "tests/e2e/project-layout.spec.ts", "tests/player/player.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["MOTION-003", "MOTION-004"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css", "src/scripts/motion-duration.ts", "src/scripts/selection-motion.ts", "src/components/WorkIndex.astro", "src/scripts/work-index-rail.ts"],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/work.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["MOTION-005"],
+        "implementation": "complete",
+        "sources": ["src/scripts/introduction.ts", "src/components/FoldedStripes.astro", "src/scripts/study-transition.ts", "src/lib/project-playback.ts"],
+        "tests": ["tests/e2e/artwork-rendering.spec.ts", "tests/e2e/preview-policy.spec.ts", "tests/player/motion-policy.spec.ts", "tests/player/player.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["MOTION-006"],
+        "implementation": "complete",
+        "sources": ["src/scripts/introduction.ts", "src/components/FoldedStripes.astro", "src/scripts/study-transition.ts", "src/lib/project-playback.ts"],
+        "tests": ["tests/e2e/artwork-rendering.spec.ts", "tests/e2e/preview-policy.spec.ts", "tests/player/motion-policy.spec.ts", "tests/player/player.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["LINK-001"],
+        "implementation": "complete",
+        "sources": [
+          "src/components/WorksEdition.astro",
+          "src/components/WorkCategories.astro",
+          "src/components/SiteHeader.astro",
+          "src/pages/work/[slug].astro",
+          "src/styles/global.css",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/nav-contract.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["LINK-002", "LINK-003"],
+        "implementation": "complete",
+        "sources": [
+          "src/components/WorksEdition.astro",
+          "src/components/WorkCategories.astro",
+          "src/components/SiteHeader.astro",
+          "src/pages/work/[slug].astro",
+          "src/styles/global.css",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/nav-contract.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["LINK-004"],
+        "implementation": "complete",
+        "sources": [
+          "src/styles/global.css",
+          "src/components/Contact.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/WorkIndex.astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/public-interactions.spec.ts", "tests/e2e/work.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["LINK-005", "LINK-006", "LINK-007"],
+        "implementation": "complete",
+        "sources": [
+          "src/styles/global.css",
+          "src/components/Contact.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/WorkIndex.astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/public-interactions.spec.ts", "tests/e2e/work.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["FOCUS-001", "FOCUS-002", "FOCUS-003"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css", "src/components/WorkCategories.astro", "src/components/SiteHeader.astro", "src/components/WorksEdition.astro"],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/edition.spec.ts", "tests/e2e/resume.spec.ts", "tests/e2e/entry-nav.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["FOCUS-004", "FOCUS-005"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro", "src/components/WorkIndex.astro", "src/lib/shared-video/player.ts"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/work.spec.ts", "tests/player/cinematic.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INTERACT-001", "INTERACT-002", "INTERACT-003"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkIndex.astro", "src/scripts/work-index-rail.ts"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/work.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INTERACT-004"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkIndex.astro", "src/scripts/artwork-seed.ts", "src/scripts/introduction.ts"],
+        "tests": ["tests/e2e/work.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/edition.spec.ts", "tests/e2e/background.spec.ts", "tests/e2e/artwork-rendering.spec.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["INTERACT-005", "INTERACT-006"],
+        "implementation": "complete",
+        "sources": ["src/pages/index.astro", "src/components/WorksEdition.astro", "src/components/ProjectDirectory.astro", "src/components/Contact.astro", "src/components/HomepageContent.astro"],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/edition.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INTERACT-007"],
+        "implementation": "complete",
+        "sources": ["src/scripts/link-input.ts", "src/styles/global.css", "src/components/SiteHeader.astro", "src/scripts/study-transition.ts", "src/components/WorkCategories.astro"],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/preview-policy.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/resume.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["INTERACT-008", "INTERACT-009"],
+        "implementation": "complete",
+        "sources": ["src/scripts/link-input.ts", "src/styles/global.css", "src/components/SiteHeader.astro", "src/scripts/study-transition.ts", "src/components/WorkCategories.astro"],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/preview-policy.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/resume.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": true
+      }
+    ]
+  },
+  {
+    "title": "Accessibility and recovery",
+    "spec": "docs/accessibility.md",
+    "requirements": [
+      {
+        "ids": ["ACCESS-001"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css"],
+        "tests": ["tests/e2e/entry-nav.spec.ts", "tests/e2e/nav-contract.spec.ts", "tests/e2e/public-interactions.spec.ts", "tests/acceptance/accessibility.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-024"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css", "verification/results.mjs"],
+        "tests": ["tests/e2e/entry-nav.spec.ts", "tests/e2e/nav-contract.spec.ts", "tests/e2e/public-interactions.spec.ts", "tests/acceptance/accessibility.spec.ts", "tests/e2e/public-accessibility.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-003"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro", "src/components/SiteHeader.astro", "src/styles/global.css"],
+        "tests": ["tests/e2e/disc-pigments.spec.ts", "tests/acceptance/accessibility.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-004"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css", "src/scripts/public-focus.ts", "src/scripts/work-index-rail.ts"],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/public-accessibility.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-005"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/index.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/SiteHeader.astro",
+          "src/components/HomepageContent.astro",
+          "src/components/ProjectArticle.astro",
+          "src/components/SkipLink.astro"
+        ],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/public-accessibility.spec.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["ACCESS-006"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkIndex.astro", "src/scripts/public-focus.ts", "src/scripts/work-index-rail.ts", "src/lib/video-playback.ts", "src/lib/shared-video/player.ts"],
+        "tests": ["tests/e2e/entry-nav.spec.ts", "tests/e2e/public-accessibility.spec.ts", "tests/acceptance/journeys.spec.ts", "tests/acceptance/layout.spec.ts", "tests/player/player.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-007", "ACCESS-008"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro", "src/scripts/introduction.ts", "src/scripts/study-transition.ts"],
+        "tests": ["tests/e2e/artwork-rendering.spec.ts", "tests/e2e/preview-policy.spec.ts", "tests/player/motion-policy.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-009"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro", "src/scripts/introduction.ts", "src/scripts/study-transition.ts"],
+        "tests": ["tests/e2e/artwork-rendering.spec.ts", "tests/e2e/preview-policy.spec.ts", "tests/player/motion-policy.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["ACCESS-010"],
+        "implementation": "complete",
+        "sources": [
+          "src/components/admin/PostEditor.astro",
+          "src/lib/publishing/film-text.ts",
+          "src/pages/work/[slug].astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/film-text.test.ts", "tests/e2e/publishing-ui.spec.ts", "tests/player/cinematic.spec.ts", "tests/e2e/project-layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-011"],
+        "implementation": "complete",
+        "sources": [
+          "src/components/admin/PostEditor.astro",
+          "src/lib/publishing/film-text.ts",
+          "src/pages/work/[slug].astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/film-text.test.ts", "tests/e2e/publishing-ui.spec.ts", "tests/player/cinematic.spec.ts", "tests/e2e/project-layout.spec.ts", "tests/publishing-content.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-012"],
+        "implementation": "complete",
+        "sources": ["src/components/FoldedStripes.astro", "src/components/SiteHeader.astro", "src/components/SkipLink.astro"],
+        "tests": ["tests/e2e/homepage-typography.spec.ts", "tests/e2e/public-interactions.spec.ts", "tests/e2e/public-accessibility.spec.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-013"],
+        "implementation": "complete",
+        "sources": ["src/lib/cms/public-copy.server.ts", "src/components/Contact.astro", "src/pages/index.astro", "src/components/HomepageContent.astro", "src/components/PublicRecovery.astro"],
+        "tests": ["tests/public-copy.test.ts", "tests/public-copy-integration.test.ts", "tests/e2e/public-accessibility.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["ACCESS-014"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/resume.astro",
+          "src/pages/index.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/HomepageContent.astro",
+          "src/components/ProjectArticle.astro",
+          "src/components/PublicRecovery.astro"
+        ],
+        "tests": ["tests/e2e/resume.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/work.spec.ts", "tests/e2e/public-accessibility.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["ACCESS-015"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/resume.astro",
+          "src/pages/index.astro",
+          "src/pages/work/[slug].astro",
+          "src/components/HomepageContent.astro",
+          "src/components/ProjectArticle.astro",
+          "src/components/PublicRecovery.astro"
+        ],
+        "tests": ["tests/e2e/canonical.spec.ts", "tests/e2e/resume.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/work.spec.ts", "tests/e2e/public-accessibility.spec.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["ACCESS-016"],
+        "implementation": "complete",
+        "sources": ["src/components/WorkCategories.astro"],
+        "tests": ["tests/e2e/entry-nav.spec.ts", "tests/e2e/public-accessibility.spec.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["ACCESS-017"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/work/[slug].astro",
+          "src/components/StudyMedia.astro",
+          "src/components/ProjectArticle.astro",
+          "src/scripts/project-images.ts"
+        ],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/e2e/public-accessibility.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["ACCESS-018"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/work/[slug].astro",
+          "src/components/StudyMedia.astro",
+          "supabase/migrations/20261227000300_anya_work_image_dimensions.sql",
+          "src/lib/publishing/storage.server.ts",
+          "src/components/ProjectArticle.astro",
+          "src/lib/publishing/public.server.ts",
+          "src/scripts/study-transition.ts",
+          "src/pages/api/admin/preview/project.astro"
+        ],
+        "tests": ["tests/e2e/project-layout.spec.ts", "tests/publishing-content.test.ts", "tests/publishing-history.test.ts", "tests/publishing-database.test.ts", "tests/publishing-storage.test.ts", "tests/publishing-ui.test.ts", "tests/e2e/private-layouts.spec.ts", "tests/e2e/edition.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["ACCESS-019"],
+        "implementation": "complete",
+        "sources": ["src/lib/publishing/public.server.ts", "src/lib/publishing/resume.server.ts", "src/lib/publishing/storage.server.ts", "supabase/migrations/20261227000300_anya_work_image_dimensions.sql", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql"],
+        "tests": ["tests/e2e/resume.spec.ts", "tests/publishing-storage.test.ts", "tests/public-copy-integration.test.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs"],
+        "manual": false
+      },
+      {
+        "ids": ["ACCESS-020"],
+        "implementation": "complete",
+        "sources": ["src/lib/shared-video/player.ts", "src/scripts/project-images.ts", "src/components/ProjectArticle.astro"],
+        "tests": ["tests/player/player.spec.ts", "tests/e2e/resume.spec.ts", "tests/e2e/public-accessibility.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-021"],
+        "implementation": "complete",
+        "sources": ["src/styles/global.css", "src/components/SiteHeader.astro", "src/components/FoldedStripes.astro", "src/components/Contact.astro", "src/components/ProjectArticle.astro"],
+        "tests": ["tests/e2e/artwork-rendering.spec.ts", "tests/e2e/public-interactions.spec.ts", "tests/acceptance/accessibility.spec.ts", "tests/e2e/public-accessibility.spec.ts", "tests/player/cinematic.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-022"],
+        "implementation": "complete",
+        "sources": ["src/components/SiteHeader.astro", "src/components/Contact.astro", "src/components/WorkIndex.astro", "src/components/ProjectArticle.astro"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/e2e/admin.spec.ts", "tests/e2e/project-layout.spec.ts", "tests/player/cinematic.spec.ts", "tests/e2e/public-accessibility.spec.ts", "tests/acceptance/layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["ACCESS-023"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/index.astro",
+          "src/components/WorkIndex.astro",
+          "src/pages/work/[slug].astro",
+          "src/pages/resume.astro",
+          "src/components/HomepageContent.astro",
+          "src/components/ProjectArticle.astro"
+        ],
+        "tests": ["tests/e2e/background.spec.ts", "tests/e2e/entry-nav.spec.ts", "tests/e2e/work.spec.ts", "tests/e2e/project-layout.spec.ts", "tests/player/player.spec.ts", "tests/e2e/homepage-typography.spec.ts", "tests/e2e/public-accessibility.spec.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": true
+      }
+    ]
+  },
+  {
+    "title": "CMS and editorial experience",
+    "spec": "docs/cms-requirements.md",
+    "requirements": [
+      {
+        "ids": ["CMS-001"],
+        "implementation": "complete",
+        "sources": ["src/layouts/AdminLayout.astro", "src/lib/shared-cms/Workspace.astro", "src/styles/admin-workspace.css"],
+        "tests": ["tests/e2e/workspace.spec.ts", "tests/e2e/cms-adoption.spec.ts", "tests/acceptance/accessibility.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-003"],
+        "implementation": "complete",
+        "sources": ["src/layouts/AdminLayout.astro", "src/lib/shared-cms/Workspace.astro", "src/styles/admin-workspace.css"],
+        "tests": ["tests/e2e/workspace.spec.ts", "tests/e2e/cms-adoption.spec.ts", "tests/acceptance/accessibility.spec.ts", "tests/acceptance/layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-004"],
+        "implementation": "complete",
+        "sources": ["src/layouts/AdminLayout.astro", "src/lib/shared-cms/Workspace.astro", "src/styles/admin-workspace.css"],
+        "tests": ["tests/e2e/workspace.spec.ts", "tests/e2e/cms-adoption.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-002"],
+        "implementation": "complete",
+        "sources": ["src/layouts/AdminLayout.astro", "src/lib/shared-cms/Workspace.astro", "src/styles/admin-workspace.css"],
+        "tests": ["tests/e2e/workspace.spec.ts", "tests/e2e/cms-adoption.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-005"],
+        "implementation": "complete",
+        "sources": ["src/layouts/AdminLayout.astro", "src/components/AdminEditor.astro", "src/components/admin/CaseStudySettings.astro", "src/components/admin/HomepageSettings.astro", "src/pages/admin/media.astro"],
+        "tests": ["tests/e2e/workspace.spec.ts", "tests/e2e/admin.spec.ts", "tests/e2e/publishing-ui.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-006"],
+        "implementation": "complete",
+        "sources": ["src/layouts/AdminLayout.astro", "src/components/AdminEditor.astro", "src/components/admin/CaseStudySettings.astro", "src/components/admin/HomepageSettings.astro", "src/pages/admin/media.astro"],
+        "tests": ["tests/e2e/workspace.spec.ts", "tests/e2e/admin.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-007", "CMS-008"],
+        "implementation": "complete",
+        "sources": ["src/layouts/AdminLayout.astro", "src/components/AdminEditor.astro", "src/components/admin/CaseStudySettings.astro", "src/components/admin/HomepageSettings.astro", "src/pages/admin/media.astro", "src/scripts/publishing-home.ts"],
+        "tests": ["tests/e2e/workspace.spec.ts", "tests/e2e/admin.spec.ts", "tests/e2e/publishing-ui.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-009"],
+        "implementation": "complete",
+        "sources": ["src/components/AdminEditor.astro", "src/scripts/admin-editor.ts", "src/lib/cms/content.ts", "src/scripts/homepage-biography.ts"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/editor.test.ts", "tests/content.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-010"],
+        "implementation": "complete",
+        "sources": ["src/components/AdminEditor.astro", "src/scripts/admin-editor.ts", "src/lib/cms/content.ts"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/editor.test.ts", "tests/content.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-011"],
+        "implementation": "complete",
+        "sources": ["src/lib/cms/editor.ts", "src/lib/publishing/public.server.ts", "src/scripts/homepage-biography.ts", "src/lib/cms/biography-links.ts", "src/lib/cms/homepage.server.ts", "src/lib/cms/content.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql", "scripts/check-homepage-links.mjs"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/editor.test.ts", "tests/biography-links.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/homepage-database.test.ts", "tests/concurrency/reviews.test.mjs", "tests/content.test.ts", "tests/local-commands.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-012"],
+        "implementation": "complete",
+        "sources": ["src/lib/cms/editor.ts", "src/lib/publishing/public.server.ts", "src/scripts/homepage-biography.ts"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/editor.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-013", "CMS-014"],
+        "implementation": "complete",
+        "sources": ["src/scripts/admin-editor.ts", "src/pages/api/admin/content.ts", "src/lib/cms/content.ts", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql", "src/scripts/homepage-api.ts", "src/components/admin/HomepageDialogs.astro"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/workspace.spec.ts", "tests/homepage-database.test.ts", "tests/content.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs", "tests/concurrency/reviews.test.mjs", "tests/acceptance/journeys.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-015"],
+        "implementation": "complete",
+        "sources": ["src/scripts/admin-editor.ts", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "src/pages/api/admin/content.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql", "src/scripts/homepage-api.ts", "src/components/admin/HomepageDialogs.astro", "supabase/migrations/20261227000400_anya_publication_reviews.sql"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/workspace.spec.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs", "tests/concurrency/reviews.test.mjs"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-016"],
+        "implementation": "complete",
+        "sources": ["src/components/AdminEditor.astro", "src/components/admin/PostEditor.astro", "src/scripts/publishing-editor.ts", "src/components/PrivatePreviewDocument.astro", "src/scripts/private-preview.ts", "src/lib/cms/preview.server.ts", "src/scripts/home-preview.ts", "src/pages/api/admin/preview/homepage.astro", "src/components/HomepageContent.astro", "src/scripts/homepage-api.ts", "src/components/admin/HomepageDialogs.astro", "src/scripts/admin-editor.ts"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/workspace.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/player/early-preview.spec.ts", "tests/e2e/private-layouts.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-026"],
+        "implementation": "complete",
+        "sources": ["src/components/AdminEditor.astro", "src/components/admin/PostEditor.astro", "src/scripts/publishing-editor.ts", "src/components/PrivatePreviewDocument.astro", "src/scripts/private-preview.ts", "src/lib/cms/preview.server.ts", "src/pages/api/admin/preview/project.astro", "src/components/ProjectArticle.astro", "src/scripts/publishing-blocks.ts"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/workspace.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/player/early-preview.spec.ts", "tests/player/player.spec.ts", "tests/e2e/private-layouts.spec.ts", "tests/publishing-ui.test.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-017", "CMS-018"],
+        "implementation": "complete",
+        "sources": ["src/components/admin/CaseStudySettings.astro", "src/components/WorksEdition.astro", "src/scripts/admin-editor.ts", "src/scripts/homepage-api.ts", "src/scripts/homepage-placements.ts"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/edition.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-019"],
+        "implementation": "complete",
+        "sources": ["src/components/admin/ContactSettings.astro", "src/scripts/admin-editor.ts", "src/lib/cms/contact.ts", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql", "src/scripts/homepage-api.ts"],
+        "tests": ["tests/content.test.ts", "tests/e2e/admin.spec.ts", "tests/publishing-database.test.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-020"],
+        "implementation": "complete",
+        "sources": [
+          "src/pages/api/admin/publishing/[...action].ts",
+          "src/pages/api/admin/content.ts",
+          "src/lib/cms/homepage.server.ts",
+          "src/pages/api/admin/homepage.ts",
+          "supabase/migrations/20261227000200_anya_homepage_drafts.sql",
+          "src/scripts/admin-editor.ts",
+          "src/scripts/homepage-api.ts",
+          "src/scripts/homepage-resume.ts"
+        ],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/publishing-database.test.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-021"],
+        "implementation": "complete",
+        "sources": [
+          "src/components/admin/HomepageSettings.astro",
+          "src/pages/api/admin/publishing/[...action].ts",
+          "src/lib/cms/homepage.server.ts",
+          "src/pages/api/admin/homepage.ts",
+          "supabase/migrations/20261227000200_anya_homepage_drafts.sql",
+          "src/scripts/admin-editor.ts",
+          "src/scripts/homepage-api.ts",
+          "src/scripts/homepage-resume.ts"
+        ],
+        "tests": ["tests/e2e/publishing-ui.spec.ts", "tests/e2e/resume.spec.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs", "tests/e2e/admin.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-022"],
+        "implementation": "complete",
+        "sources": [
+          "src/components/admin/HomepageSettings.astro",
+          "src/pages/api/admin/publishing/[...action].ts",
+          "src/lib/cms/homepage.server.ts",
+          "src/pages/api/admin/homepage.ts",
+          "supabase/migrations/20261227000200_anya_homepage_drafts.sql",
+          "src/scripts/admin-editor.ts",
+          "src/scripts/homepage-api.ts",
+          "src/scripts/homepage-resume.ts"
+        ],
+        "tests": ["tests/e2e/publishing-ui.spec.ts", "tests/e2e/resume.spec.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs", "tests/e2e/admin.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-023"],
+        "implementation": "complete",
+        "sources": ["src/components/admin/PostEditor.astro", "src/scripts/publishing-blocks.ts", "src/scripts/publishing-editor.ts"],
+        "tests": ["tests/publishing-ui.test.ts", "tests/e2e/publishing-ui.spec.ts", "tests/e2e/workspace.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-024"],
+        "implementation": "complete",
+        "sources": ["src/components/admin/PostEditor.astro", "src/scripts/publishing-blocks.ts", "src/scripts/publishing-editor.ts"],
+        "tests": ["tests/publishing-ui.test.ts", "tests/e2e/publishing-ui.spec.ts", "tests/e2e/workspace.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-025"],
+        "implementation": "complete",
+        "sources": ["src/lib/publishing/operations.server.ts", "src/scripts/publishing-list.ts", "src/scripts/publishing-api.ts"],
+        "tests": ["tests/e2e/work.spec.ts", "tests/e2e/publishing-ui.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["CMS-027"],
+        "implementation": "complete",
+        "sources": ["src/components/admin/PostEditor.astro", "src/scripts/publishing-editor.ts", "src/scripts/publishing-review-controller.ts", "src/scripts/publishing-review.ts", "src/lib/publishing/film-text.ts", "src/lib/cms/biography-links.ts", "src/lib/publishing/impact.server.ts", "src/lib/publishing/operations.server.ts", "supabase/migrations/20261227000400_anya_publication_reviews.sql"],
+        "tests": ["tests/e2e/workspace.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/film-text.test.ts", "tests/biography-links.test.ts", "tests/publishing-operations.test.ts", "tests/concurrency/reviews.test.mjs"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-028"],
+        "implementation": "complete",
+        "sources": ["src/components/admin/PostEditor.astro", "src/scripts/publishing-editor.ts", "src/lib/publishing/film-text.ts"],
+        "tests": ["tests/e2e/workspace.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/film-text.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-029"],
+        "implementation": "complete",
+        "sources": ["src/pages/admin/media.astro", "src/scripts/media.ts", "src/scripts/publishing-library.ts", "src/scripts/publishing-editor.ts", "src/lib/publishing/uploads.server.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql"],
+        "tests": ["tests/publishing-library.test.ts", "tests/e2e/shared-media.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/media-search.test.ts", "tests/concurrency/reviews.test.mjs"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-030"],
+        "implementation": "complete",
+        "sources": ["src/pages/admin/media.astro", "src/scripts/media.ts", "src/scripts/publishing-library.ts", "src/scripts/publishing-editor.ts"],
+        "tests": ["tests/publishing-library.test.ts", "tests/e2e/shared-media.spec.ts", "tests/e2e/publishing-ui.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-031"],
+        "implementation": "complete",
+        "sources": ["src/scripts/publishing-videos.ts", "src/scripts/publishing-editor.ts"],
+        "tests": ["tests/video-preview.test.ts", "tests/publishing-upload.test.ts", "tests/e2e/publishing-ui.spec.ts", "tests/player/early-preview.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-032"],
+        "implementation": "complete",
+        "sources": ["src/scripts/publishing-list.ts", "src/scripts/publishing-editor.ts", "src/lib/publishing/uploads.server.ts", "src/scripts/media.ts", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql"],
+        "tests": ["tests/media-removal.test.ts", "tests/publishing-history.test.ts", "tests/e2e/publishing-ui.spec.ts", "tests/e2e/workspace.spec.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-033"],
+        "implementation": "complete",
+        "sources": ["src/scripts/publishing-list.ts", "src/components/admin/PostEditor.astro", "src/scripts/publishing-editor.ts", "src/scripts/publishing-videos.ts", "src/lib/publishing/uploads.server.ts", "src/scripts/media.ts", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql", "src/components/admin/HomepageDialogs.astro", "src/scripts/admin-editor.ts", "src/scripts/homepage-resume.ts"],
+        "tests": ["tests/media-removal.test.ts", "tests/publishing-history.test.ts", "tests/e2e/publishing-ui.spec.ts", "tests/e2e/workspace.spec.ts", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/concurrency/publication.test.mjs", "tests/acceptance/journeys.spec.ts", "tests/e2e/admin.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-034"],
+        "implementation": "complete",
+        "sources": ["src/layouts/AdminLayout.astro", "src/styles/admin-workspace.css", "src/components/AdminEditor.astro", "src/components/admin/PostEditor.astro"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/workspace.spec.ts", "tests/e2e/cms-adoption.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/acceptance/accessibility.spec.ts", "tests/acceptance/layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-035"],
+        "implementation": "complete",
+        "sources": ["src/layouts/AdminLayout.astro", "src/styles/admin-workspace.css", "src/components/AdminEditor.astro", "src/components/admin/PostEditor.astro", "src/scripts/media.ts", "src/lib/shared-video/player.ts"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/workspace.spec.ts", "tests/e2e/cms-adoption.spec.ts", "tests/e2e/publishing-ui.spec.ts", "tests/acceptance/accessibility.spec.ts", "tests/player/media-preview.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["CMS-036"],
+        "implementation": "complete",
+        "sources": ["src/layouts/AdminLayout.astro", "src/styles/admin-workspace.css", "src/components/AdminEditor.astro", "src/components/admin/PostEditor.astro", "src/scripts/publishing-editor.ts", "src/scripts/publishing-api.ts", "src/pages/api/admin/publishing/[...action].ts", "src/lib/publishing/operations.server.ts"],
+        "tests": ["tests/e2e/admin.spec.ts", "tests/e2e/workspace.spec.ts", "tests/e2e/cms-adoption.spec.ts", "tests/e2e/publishing-ui.spec.ts"],
+        "manual": true
+      }
+    ]
+  },
+  {
+    "title": "Verification and governance",
+    "spec": "docs/verification.md",
+    "requirements": [
+      {
+        "ids": ["VERIFY-001", "VERIFY-003"],
+        "implementation": "complete",
+        "sources": ["verification/requirements.mjs"],
+        "tests": ["tests/design-coverage.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["VERIFY-002"],
+        "implementation": "complete",
+        "sources": ["verification/requirements.mjs", "verification/results.mjs", "verification/run.mjs", "verification/node-reporter.mjs"],
+        "tests": ["tests/design-coverage.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["VERIFY-004"],
+        "implementation": "complete",
+        "sources": ["AGENTS.md"],
+        "tests": ["tests/design-coverage.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-005"],
+        "implementation": "complete",
+        "sources": ["tests/fixtures/backend.ts"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/player/player.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-006"],
+        "implementation": "complete",
+        "sources": ["tests/fixtures/backend.ts"],
+        "tests": ["tests/e2e/edition.spec.ts", "tests/player/player.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-007"],
+        "implementation": "complete",
+        "sources": ["verification/requirements.mjs"],
+        "tests": ["tests/design-coverage.test.ts", "tests/e2e/admin.spec.ts", "tests/e2e/homepage-publication.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-008"],
+        "implementation": "complete",
+        "sources": ["tests/fixtures/backend.ts"],
+        "tests": ["tests/e2e/edition.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-009"],
+        "implementation": "complete",
+        "sources": ["tests/e2e/nav-contract.spec.ts", "tests/acceptance/playwright.config.ts", "tests/acceptance/fixtures.ts"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/e2e/edition.spec.ts", "tests/player/player.spec.ts", "tests/acceptance/layout.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["VERIFY-010"],
+        "implementation": "complete",
+        "sources": ["tests/e2e/nav-contract.spec.ts", "tests/acceptance/playwright.config.ts", "tests/acceptance/fixtures.ts"],
+        "tests": ["tests/e2e/nav-contract.spec.ts", "tests/acceptance/layout.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-011"],
+        "implementation": "complete",
+        "sources": [".github/workflows/checks.yml", "tests/acceptance/playwright.config.ts", "tests/acceptance/fixtures.ts"],
+        "tests": ["tests/acceptance/layout.spec.ts", "tests/acceptance/journeys.spec.ts", "tests/player/player.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-012"],
+        "implementation": "complete",
+        "sources": [".github/workflows/checks.yml", "tests/acceptance/playwright.config.ts", "tests/acceptance/fixtures.ts"],
+        "tests": ["tests/acceptance/visual.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-013"],
+        "implementation": "complete",
+        "sources": [".github/workflows/checks.yml", "tests/acceptance/playwright.config.ts", "tests/acceptance/fixtures.ts"],
+        "tests": ["tests/acceptance/layout.spec.ts", "tests/acceptance/visual.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-014"],
+        "implementation": "complete",
+        "sources": [".github/workflows/checks.yml", "tests/acceptance/playwright.config.ts", "tests/acceptance/fixtures.ts"],
+        "tests": ["tests/acceptance/visual.spec.ts", "tests/acceptance/diagnostics.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-021"],
+        "implementation": "complete",
+        "sources": [".github/workflows/checks.yml", "tests/acceptance/playwright.config.ts", "tests/acceptance/fixtures.ts"],
+        "tests": ["tests/acceptance/diagnostics.spec.ts", "tests/acceptance/accessibility.spec.ts", "tests/e2e/public-accessibility.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-025"],
+        "implementation": "partial",
+        "sources": [".github/workflows/checks.yml", "tests/acceptance/playwright.config.ts", "tests/acceptance/fixtures.ts"],
+        "tests": ["tests/acceptance/diagnostics.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-015"],
+        "implementation": "complete",
+        "sources": ["tests/fixtures/artwork-reference.webp"],
+        "tests": ["tests/e2e/disc-pigments.spec.ts", "tests/e2e/artwork-rendering.spec.ts", "tests/acceptance/diagnostics.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-016"],
+        "implementation": "complete",
+        "sources": ["AGENTS.md", "tests/acceptance/playwright.config.ts", "tests/acceptance/fixtures.ts"],
+        "tests": ["tests/acceptance/visual.spec.ts", "tests/design-coverage.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-031"],
+        "implementation": "complete",
+        "sources": ["AGENTS.md", "verification/results.mjs", "verification/shared-evidence.mjs", "verification/run.mjs"],
+        "tests": ["tests/design-coverage.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-032"],
+        "implementation": "complete",
+        "sources": ["AGENTS.md"],
+        "tests": [],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-017"],
+        "implementation": "complete",
+        "sources": ["src/scripts/introduction.ts"],
+        "tests": ["tests/e2e/artwork-rendering.spec.ts", "tests/e2e/background.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-018"],
+        "implementation": "complete",
+        "sources": ["src/scripts/link-input.ts"],
+        "tests": ["tests/e2e/public-interactions.spec.ts", "tests/e2e/nav-contract.spec.ts", "tests/acceptance/journeys.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-019"],
+        "implementation": "complete",
+        "sources": [".github/workflows/checks.yml", "verification/run.mjs"],
+        "tests": ["tests/player/player.spec.ts", "tests/player/cleanup.test.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["VERIFY-020"],
+        "implementation": "partial",
+        "sources": ["verification/features.json", "verification/shared.json", "verification/requirements.mjs", "verification/shared-evidence.mjs"],
+        "tests": ["tests/design-coverage.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-022"],
+        "implementation": "complete",
+        "sources": ["verification/exceptions.json"],
+        "tests": ["tests/design-coverage.test.ts", "tests/acceptance/diagnostics.spec.ts", "tests/acceptance/accessibility.spec.ts", "tests/e2e/public-accessibility.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-023"],
+        "implementation": "complete",
+        "sources": ["supabase/migrations/20261226000100_anya_project_details.sql", "src/lib/cms/access.server.ts", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql", "supabase/migrations/20261227000400_anya_publication_reviews.sql", "supabase/migrations/20261227000500_anya_committed_film_delivery.sql", "src/lib/publishing/operations.server.ts", "src/lib/publishing/video.server.ts", "docs/work-publishing.md"],
+        "tests": [
+          "verification/film-delivery.mjs",
+          "tests/concurrency/publication.test.mjs", "tests/concurrency/reviews.test.mjs", "tests/concurrency/committed-film-delivery.test.mjs", "tests/publishing-database.test.ts",
+          "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts", "tests/e2e/admin.spec.ts",
+          "tests/acceptance/journeys.spec.ts", "tests/publishing-operations.test.ts", "tests/cms-access.test.ts",
+          "tests/database.test.ts", "tests/http.test.ts", "tests/images.test.ts", "tests/storage.test.ts",
+          "tests/video-retirement-api.test.ts", "tests/video-retirement-request.test.ts", "tests/video-retirement.test.ts",
+          "tests/e2e/video-retirement-auth.spec.ts"
+        ],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-024"],
+        "implementation": "complete",
+        "sources": ["tests/concurrency/postgres.mjs", "src/lib/cms/homepage.server.ts", "src/pages/api/admin/homepage.ts", "supabase/migrations/20261227000200_anya_homepage_drafts.sql"],
+        "tests": ["tests/concurrency/publication.test.mjs", "tests/concurrency/reviews.test.mjs", "tests/homepage-database.test.ts", "tests/e2e/homepage-publication.spec.ts"],
+        "manual": false
+      },
+      {
+        "ids": ["VERIFY-026"],
+        "implementation": "partial",
+        "sources": ["src/components/FoldedStripes.astro"],
+        "tests": ["tests/e2e/artwork-rendering.spec.ts", "tests/e2e/frame-times.spec.ts", "tests/acceptance/diagnostics.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-027", "VERIFY-034"],
+        "implementation": "complete",
+        "sources": ["verification/results.mjs", "verification/run.mjs", "verification/node-reporter.mjs", "verification/shared-evidence.mjs"],
+        "tests": ["tests/design-coverage.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-030"],
+        "implementation": "complete",
+        "sources": ["verification/results.mjs", "verification/run.mjs", "verification/node-reporter.mjs", "verification/shared-evidence.mjs"],
+        "tests": ["tests/design-coverage.test.ts", "tests/e2e/admin.spec.ts", "tests/e2e/homepage-publication.spec.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-028"],
+        "implementation": "complete",
+        "sources": ["package.json", "verification/run.mjs", "verification/results.mjs", "verification/node-reporter.mjs", "verification/coverage.mjs", "verification/coverage.json"],
+        "tests": ["tests/design-coverage.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-029"],
+        "implementation": "complete",
+        "sources": [".github/workflows/checks.yml", "verification/run.mjs", "verification/results.mjs", "verification/node-reporter.mjs", "tests/acceptance/playwright.config.ts"],
+        "tests": ["tests/design-coverage.test.ts", "tests/local-commands.test.ts"],
+        "manual": true
+      },
+      {
+        "ids": ["VERIFY-033"],
+        "implementation": "complete",
+        "sources": ["verification/results.mjs", "verification/run.mjs", "verification/node-reporter.mjs"],
+        "tests": ["tests/design-coverage.test.ts"],
+        "manual": false
+      }
+    ]
+  }
+]

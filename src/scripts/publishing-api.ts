@@ -1,6 +1,10 @@
+import type { ProjectDetails } from "../lib/publishing/project-details";
+import type { WorkBlock } from "../lib/publishing/content";
+export type { WorkBlock, WorkLink as InlineLink } from "../lib/publishing/content";
+
 export const publishingApi = "/api/admin/publishing";
 export class PublishingError extends Error {
-  constructor(message: string, public status: number) { super(message); this.name = "PublishingError"; }
+  constructor(message: string, public status: number, readonly mediaCleanupPending = false) { super(message); this.name = "PublishingError"; }
 }
 
 export async function requestPublishing<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -16,7 +20,7 @@ export async function requestPublishing<T>(path: string, method = "GET", body?: 
       ? "Your session has ended. Keep this tab open, sign in at /admin in another tab, then try again."
       : response.status === 409
         ? data.error || "This item changed in another tab. Your edits are still here. Copy them before reloading."
-        : data.error || "The request failed. Your edits are still here. Check your connection and try again.", response.status);
+        : data.error || "The request failed. Your edits are still here. Check your connection and try again.", response.status, data.mediaCleanupPending === true);
   }
   return data as T;
 }
@@ -45,15 +49,18 @@ export function uploadPublishingImage<T>(body: FormData, progress: (percent?: nu
 }
 
 export interface WorkCategory { id: string; name: string }
-export interface InlineLink { start: number; end: number; href: string }
-export type WorkBlock =
-  | { type: "paragraph"; text: string; links?: InlineLink[] }
-  | { type: "heading"; text: string; links?: InlineLink[] }
-  | { type: "image"; assetId: string; alt: string; caption?: string; url?: string }
-  | { type: "video"; videoId: string; caption?: string; playbackUrl?: string; posterUrl?: string };
 export interface WorkPost {
+  projectDetails?: ProjectDetails;
+  hasUnpublishedChanges?: boolean;
   id: string; title: string; slug: string; categoryId: string | null; revision: number;
   blocks: WorkBlock[]; status: "draft" | "published";
+}
+
+export function publicationState(post: Pick<WorkPost, "status" | "hasUnpublishedChanges">) {
+  if (post.status === "draft") return { value: "draft", label: "Draft" };
+  return post.hasUnpublishedChanges
+    ? { value: "published-with-changes", label: "Published with changes" }
+    : { value: "published", label: "Published" };
 }
 
 export function message(error: unknown): string {

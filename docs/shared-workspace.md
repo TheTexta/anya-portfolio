@@ -7,7 +7,7 @@ repository's `cms/sync.mjs` to update the vendored sources and fonts.
 
 - `src/layouts/AdminLayout.astro` wraps admin/login pages in the vendored
   `Workspace.astro`: Anya branding, View site, appearance, sign-out and
-   Homepage, Blog posts and [Media](media-library.md#media-workspace) navigation. Its footer opens Dexter Young's portfolio in a new tab.
+   Homepage, Projects and [Media](media-library.md#media-workspace) navigation. Its footer opens Dexter Young's portfolio in a new tab.
 - `src/styles/admin-workspace.css` is the host adapter. It maps the existing
   editor's fields, buttons, borders, dialogs and BlockNote to shared monochrome,
   square-edged Red Hat Text/Display tokens. Selectors are scoped to `.cms`, except
@@ -28,10 +28,10 @@ With measurement and scroll timelines available, the masthead stays fixed on
 desktop and scrolls away on mobile. Scroll to the top or focus a masthead
 control with the keyboard to bring it back.
 **Account** reveals **View site**, **Appearance** and authenticated **Sign out**;
-Homepage / Blog posts / Media use `aria-current="page"` for the active underline.
+Homepage / Projects / Media use `aria-current="page"` for the active underline.
 
 Editor pages use `.cms-body` for shared 48px / 20px / 16px content gutters.
-The active tab labels Homepage, Blog posts and Media; the individual post editor
+The active tab labels Homepage, Projects and Media; the individual project editor
 has its own `.cms-heading` title. Quiet preview/history/back actions
 use `.cms-link`; publishing and recovery retain their existing controls and IDs.
 The host deliberately does not override the masthead inset or the shared heading
@@ -52,7 +52,7 @@ workspace sources and public-page copy are unchanged.
 
 ### Native control integration
 
-The host's login, homepage settings, post list/editor and media inspection use
+The host's login, homepage settings, project list and editor, and media inspection use
 the pinned class-only `.cms-action`/`data-tone` and native `.cms-field` contracts.
 Anya remains native Astro; there is no React adapter or additional workspace
 mount. Existing IDs, field names/limits, native select options, disabled guards,
@@ -91,10 +91,10 @@ video selection, focus ownership, ancestor removal and Astro-swap teardown.
    use **Move up/down**; Undo reverses ordering changes.
 4. **Preview → Desktop/Mobile** displays the current editor privately, including
    unsaved text, links and media. Mobile constrains content to 390px (or available
-   space). Changing width does not recreate/reset the film player. This is a
-   content/reading-order preview, not a pixel-exact public-page emulator, and
-   creates no public/shareable preview route.
-5. **Publish** (or **Update published post**) opens a review with title, category,
+   space). Changing width preserves the film player. Both previews reuse the
+   public layout. An authenticated same-origin POST renders the draft in a
+   private frame. There is no shareable draft URL.
+5. **Publish** (or **Update published project**) opens a review with title, category,
    ordered block/media counts, image-description/readiness checks and visibility
    consequences. Cancel returns to editing. Final confirmation performs the
    normal revision-checked save, then explicit publication. Autosave pauses while
@@ -126,26 +126,22 @@ video selection, focus ownership, ancestor removal and Astro-swap teardown.
 3. In shadow mode calls `projectAccess("anya", "shadow", legacy, lookup)`; lookup
    uses **that verified user's client**, never the service-role client:
    `client.rpc("cms_has_access", { p_project: "anya" })`.
-4. Preserves the legacy decision even if shared access disagrees, is unavailable,
+4. Preserves the `anya_is_editor()` decision even if the comparison disagrees, is unavailable,
    returns non-boolean data, or throws. Logs contain only the shared helper's
    fixed project/mismatch/unavailable labels, not users, credentials or raw errors.
 
-`shared` and unknown modes deliberately fail closed as configuration errors. This
-is comparison only, not shared-membership enforcement or a migration. Anya's
-special RLS/grants and `private.anya_portfolio_editors` still govern homepage
-publication; the existing authenticated application guard still gates privileged
-work/media/history operations. Shared membership alone cannot make those
-database operations work or grant an unrelated site account access. Enabling
-shared enforcement requires separate coordinated RLS/RPC review and approval.
-Missing `cms_has_access` during shadow rollout is reported as unavailable without
-removing legitimate legacy access.
+`shared` and unknown modes fail closed. The application setting controls
+comparison only. `dextery-infrastructure/operations/adapters/README.md`
+records the database cutover on 2026-12-12. In both supported modes,
+`anya_is_editor()` calls `private.cms_has_access('anya')`. Only an active
+membership for Anya qualifies. Changing the environment cannot undo the
+cutover. Reconcile revoked accounts before any authorised database rollback.
 
-The optional `dextery-infrastructure/operations/adapters/anya.cutover.proposed.sql`
-would change what `anya_is_editor()` enforces in **both** supported modes.
-It has not been installed. After an approved database switch, changing an
-environment variable would not roll it back. Reconcile revoked users before
-the separate compensating database rollback. Service-only publishing still
-depends on a fresh server-side editor check.
+Homepage RPCs check the adapter even when called outside the application.
+The résumé RPC accepts only the server role. It checks the verified actor's
+current Anya membership because the service session has no editor identity.
+Both paths share the CMS membership lock with grant and revocation operations.
+See the [migration prerequisites](work-publishing.md#project-details-and-release-order).
 
 Revision comparison adds only a read to the existing protected history route:
 `GET /api/admin/publishing/posts/:id/history?revision=N`. It validates the post and

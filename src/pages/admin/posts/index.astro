@@ -11,14 +11,14 @@ catch (error) {
   errorMessage = error instanceof HttpError ? error.message : "The editor is temporarily unavailable. Try again shortly.";
 }
 ---
-<AdminLayout title="Blog posts" authenticated={!errorMessage}>
+<AdminLayout title="Projects" authenticated={!errorMessage}>
   <div class="cms-body">
-    <AdminHeader title="Blog posts" description="Drafts stay private until you publish." />
-    <main id="admin-main" class="pt-8">
+    <AdminHeader title="Projects" description="Drafts stay private until you publish." />
+    <main id="admin-main" tabindex="-1" class="pt-8">
       {errorMessage ? <p role="alert" class="border border-black p-4 text-sm">{errorMessage}</p> : (
         <div id="publishing-list">
           <section aria-labelledby="new-post-heading" class="border-b border-black pb-8">
-            <h2 id="new-post-heading" class="text-lg font-medium">Create a post</h2>
+            <h2 id="new-post-heading" class="text-lg font-medium">Create a project</h2>
             <form id="new-post-form" class="mt-5 flex flex-col items-start gap-4 sm:flex-row sm:items-end">
               <label for="new-post-title" class="cms-field w-full min-w-0 flex-1"><span class="cms-field-label">Title</span>
                 <input id="new-post-title" name="title" type="text" required maxlength="200" />
@@ -26,24 +26,29 @@ catch (error) {
               <div class="cms-field w-full min-w-0 sm:w-52"><label for="new-post-category" class="cms-field-label">Category</label>
                 <select id="new-post-category" name="categoryId" required disabled><option value="">Loading categories…</option></select>
               </div>
-              <button id="new-post-submit" type="submit" class="cms-action shrink-0" data-tone="primary" disabled>Create draft</button>
+              <button id="new-post-submit" type="submit" class="cms-action shrink-0" data-tone="primary" aria-describedby="new-post-status" disabled>Create draft</button>
             </form>
-            <p id="new-post-status" role="status" aria-live="polite" class="mt-3 text-sm leading-relaxed"></p>
+            <p id="new-post-status" role="status" class="mt-3 text-sm leading-relaxed">Wait for project categories to load.</p>
           </section>
           <section aria-labelledby="post-list-heading" class="pt-8">
             <div class="flex flex-wrap items-end justify-between gap-4">
-              <h2 id="post-list-heading" class="text-lg font-medium">Your posts</h2>
+              <h2 id="post-list-heading" class="text-lg font-medium">Your projects</h2>
               <div class="cms-field publishing-inline-field"><label for="post-filter" class="cms-field-label">Show</label>
-                <select id="post-filter"><option value="all">All posts</option><option value="draft">Drafts</option><option value="published">Published</option></select>
+                <select id="post-filter" disabled>
+                  <option value="all">All projects</option>
+                  <option value="draft">Drafts</option>
+                  <option value="published">Published</option>
+                  <option value="published-with-changes">Published with changes</option>
+                </select>
               </div>
             </div>
-            <p class="cms-note mt-4">To delete a published post, open it and choose Unpublish first.</p>
-            <p id="posts-status" role="status" aria-live="polite" tabindex="-1" class="mt-5 text-sm">Loading posts…</p>
+            <p class="cms-note mt-4">To delete a published project, open it and choose Unpublish first.</p>
+            <p id="posts-status" role="status" tabindex="-1" class="mt-5 text-sm">Loading projects…</p>
             <button id="posts-retry" type="button" class="cms-action mt-3" data-tone="secondary" hidden>Try again</button>
             <ul id="post-list" class="mt-5 divide-y divide-black border-y border-black" hidden></ul>
           </section>
           <dialog id="delete-post" class="cms-review" aria-labelledby="delete-heading" aria-describedby="delete-target delete-note">
-            <h2 id="delete-heading" class="text-xl font-medium">Delete this post permanently?</h2>
+            <h2 id="delete-heading" class="text-xl font-medium">Delete this project permanently?</h2>
             <p id="delete-target" class="break-words font-medium"></p>
             <p id="delete-note" class="text-sm leading-relaxed">This removes the saved draft and all its revisions. You can’t undo this. Uploaded images and films stay in the library.</p>
             <p id="delete-status" role="status" class="text-sm leading-relaxed"></p>

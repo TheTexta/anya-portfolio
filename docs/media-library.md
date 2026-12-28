@@ -2,9 +2,15 @@
 
 ## Media workspace
 
-**Media** (`/admin/media`) shows registered homepage uploads, blog images,
+**Media** (`/admin/media`) shows registered homepage uploads, project images,
 films and résumé PDFs, newest first. Inspect a file to preview it, download a PDF,
 or follow links to saved uses. Up to six placements are shown alongside the total.
+The inspector checks all placements for published projects. An older live use
+still appears in the summary when the six listed revisions are private.
+Counts cover saved project placements. The list also identifies protected
+files, such as the current résumé or a saved homepage image. Film readiness
+describes processing. A service grant alone cannot establish public playback.
+Check the published project and [delivery rules](work-publishing.md#committed-film-delivery-verify-023).
 Bundled assets, external embeds and unregistered bucket objects aren't included.
 Save any open drafts before using **Delete file → Delete permanently**. A
 browser-only edit isn't a saved placement. Post deletion never deletes files.
@@ -83,7 +89,7 @@ clears the local resume selection and leaves the existing remote upload intact.
 Shared non-film files are managed here for upload and private inspection only.
 The homepage, résumé and post image pickers still use Anya's existing uploads.
 Films appear once, in the site's existing upload list. Continue to upload or use
-films in the post editor; Anya's registered `/videos` workflow still owns
+films in the project editor; Anya's registered `/videos` workflow still owns
 placement, publication, retirement and removal. The new editor-only proxy
 requires same-origin POSTs, rejects film operations, and has no publish,
 unpublish or delete route. The shared workspace distribution, public rendering

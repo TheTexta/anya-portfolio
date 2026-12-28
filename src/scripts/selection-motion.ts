@@ -1,4 +1,5 @@
 import { frame, springValue } from "motion";
+import { motionDuration } from "./motion-duration";
 
 // Retarget both edges without resetting their velocity during a reversal.
 export function selectionMotion(track: HTMLElement, marker: HTMLElement, name: HTMLElement) {
@@ -32,11 +33,11 @@ export function selectionMotion(track: HTMLElement, marker: HTMLElement, name: H
       state = "exiting";
       left.stop();
       right.stop();
-      marker.style.transition = instant ? "none" : "opacity 140ms";
+      marker.style.transition = instant ? "none" : "opacity var(--motion-fast)";
       marker.style.opacity = "0";
       clearTimeout(collapse);
       if (instant) hide();
-      else collapse = window.setTimeout(hide, 150);
+      else collapse = window.setTimeout(hide, motionDuration(marker, "fast"));
       return;
     }
 
@@ -51,7 +52,7 @@ export function selectionMotion(track: HTMLElement, marker: HTMLElement, name: H
       right.jump(centre);
     }
     state = "active";
-    marker.style.transition = instant ? "none" : "opacity 60ms";
+    marker.style.transition = instant ? "none" : "opacity var(--motion-flash)";
     marker.style.opacity = "1";
     if (instant) {
       left.jump(box.left - origin.left);

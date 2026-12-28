@@ -3,104 +3,53 @@ import "@fontsource-variable/inter/wght.css";
 import "../../styles/global.css";
 import Analytics from "@vercel/analytics/astro";
 import SiteHeader from "../../components/SiteHeader.astro";
+import PublicRecovery from "../../components/PublicRecovery.astro";
+import SkipLink from "../../components/SkipLink.astro";
 import { loadPublishedPost, loadWorkIndex } from "../../lib/publishing/public.server";
-import { filmPresentation } from "../../lib/publishing/film-presentation.server";
+import ProjectArticle from "../../components/ProjectArticle.astro";
 
-let post;
-try {
-  post = await loadPublishedPost(Astro.params.slug ?? "");
-} catch {
-  return new Response("This project is temporarily unavailable. Please try again shortly.", {
-    status: 503, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" },
-  });
-}
+const post = await loadPublishedPost(Astro.params.slug ?? "").catch(() => undefined);
+const unavailable = post === undefined;
 // Navigation is optional: its failure must not hide a valid published article.
 // Only published entries need an index; invalid slugs remain backend-free.
-const index = post ? await loadWorkIndex().catch(() => null) : { categories: [] };
-Astro.response.status = post ? 200 : 404;
+const index = post ? await loadWorkIndex().catch(() => null) : null;
+Astro.response.status = post ? 200 : unavailable ? 503 : 404;
 Astro.response.headers.set("Cache-Control", "no-store");
 
-function runs(text: string, links: { start: number; end: number; href: string }[] = []) {
-  const spans: { text: string; href?: string }[] = [];
-  let offset = 0;
-  for (const {start, end, href} of links) {
-    spans.push({text: text.slice(offset, start)}, {text: text.slice(start, end), href});
-    offset = end;
-  }
-  spans.push({text: text.slice(offset)});
-  return spans;
-}
+const title = post?.title ?? (unavailable ? "Project temporarily unavailable" : "Project not found");
+const saveData = Astro.request.headers.get("save-data") === "on";
 ---
 <!doctype html>
+{post ?
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="icon" href="/favicon.ico" />
-    {post && <link rel="canonical" href={`https://anya-portfolio-liard.vercel.app/work/${post.slug}`} />}
-    <title>{post?.title ?? "Project not found"} — Anya Kasuri</title>
+    <link rel="canonical" href={`https://anya-portfolio-liard.vercel.app/work/${post.slug}`} />
+    <title>{title} — Anya Kasuri</title>
   </head>
-  <body class="bg-white font-sans text-[#280a20] antialiased selection:bg-[#280a20] selection:text-white">
+  <body class="bg-white font-sans text-black antialiased selection:bg-black selection:text-white">
+    <SkipLink target="project" />
     <SiteHeader index={index} currentSlug={Astro.params.slug} />
-    <main class="mx-auto mt-8 max-w-6xl px-6 sm:mt-12 sm:px-12 lg:mt-20">
-      <article class="pb-16">
-        <h1 class={post ? "sr-only" : "text-2xl font-medium"}>{post?.title ?? "Project not found"}</h1>
-        <div class="space-y-7">
-          {post?.blocks.map((block) => {
-            if (block.type === "paragraph" || block.type === "heading") {
-              const Tag = block.type === "heading" ? "h2" : "p";
-              return <Tag class={block.type === "heading" ? "mt-12 first:mt-0 max-w-[40ch] text-2xl font-medium text-balance [overflow-wrap:anywhere]" : "max-w-[68ch] text-lg leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]"}>
-                {runs(block.text, block.links).map((run) => run.href ? <a href={run.href} class="link-ink underline decoration-dotted underline-offset-4">{run.text}</a> : run.text)}
-              </Tag>;
-            }
-            if (block.type === "image") return <figure><img src={block.url} alt={block.alt} loading="lazy" class="max-h-[85dvh] max-w-full object-contain" />{block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}</figure>;
-            if (block.type === "video" && block.playbackUrl) {
-              const film = filmPresentation.get(block.videoId);
-              return <figure class:list={{ cropped: film?.crop }} style={{ "--crop": film?.crop, "--crop-position": film?.position }}>
-                <video controls autoplay muted playsinline src={film?.start ? `${block.playbackUrl}#t=${film.start}` : block.playbackUrl}
-                  data-crop-until={film?.cropUntil}
-                  poster={film?.poster ?? block.posterUrl} data-stream={block.playbackUrl} data-start={film?.start}
-                  aria-label={block.caption || post.title} class="aspect-video max-h-[85dvh] w-full bg-black object-contain"></video>
-                <p hidden data-playback-error role="status" class="mt-2 text-sm">This browser could not play the film. <a href={block.playbackUrl} class="link-ink underline decoration-dotted">Open the video stream</a>.</p>
-                {block.caption && <figcaption class="mt-2 text-sm">{block.caption}</figcaption>}
-              </figure>;
-            }
-          })}
-        </div>
-      </article>
+    <main class="px-4 pb-16 lg:pb-24">
+      <ProjectArticle title={title} blocks={post.blocks} categoryName={post.categoryName}
+        projectDetails={post.projectDetails} saveData={saveData} showAllProjects />
     </main>
     <script>
-      import { createFilmPlayer } from "../../lib/video-playback";
-      const cleanups: (() => void)[] = [];
-      for (const video of document.querySelectorAll<HTMLVideoElement>("video[data-stream]")) {
-        const note = video.closest("figure")?.querySelector("[data-playback-error]");
-        const unavailable = () => note?.removeAttribute("hidden");
-        const playing = () => note?.setAttribute("hidden", "");
-        video.addEventListener("playback-unavailable", unavailable);
-        video.addEventListener("playing", playing);
-        const player = createFilmPlayer(video, { controls: "below" });
-        player.setSource(video.dataset.stream!);
-        cleanups.push(() => { video.removeEventListener("playback-unavailable", unavailable); video.removeEventListener("playing", playing); player.dispose(); });
-      }
-      // A bfcache page retains the live player; a discarded document releases streaming work.
-      window.addEventListener("pagehide", (event) => { if (!event.persisted) cleanups.forEach((cleanup) => cleanup()); });
+      import "../../scripts/link-input";
+      import { mountProjectPlayback } from "../../lib/project-playback";
+      mountProjectPlayback(document.querySelectorAll<HTMLVideoElement>("video[data-stream]"));
     </script>
     {import.meta.env.PROD && <Analytics />}
   </body>
 </html>
+: <PublicRecovery title={title}
+  message={unavailable ? "This project couldn’t load." : "This project may have moved or been removed."}
+  back={{ href: "/#all-projects", label: "All projects" }}
+  retryHref={unavailable ? `${Astro.url.pathname}${Astro.url.search}` : undefined} />}
 
 <style>
-  /* In short windows keep the controls aligned with the full picture. */
-  .cropped {
-    max-width: calc(85dvh * var(--crop));
-    margin-inline: auto;
-  }
-  .cropped video {
-    aspect-ratio: var(--crop);
-    object-fit: cover;
-    object-position: var(--crop-position, center);
-  }
-  .cropped :global([data-fullscreen="true"]) video,
-  .cropped video:fullscreen { object-fit: contain; object-position: center; }
+  html { scroll-padding-top: var(--header-height); }
 </style>

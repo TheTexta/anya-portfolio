@@ -1,0 +1,124 @@
+---
+import FoldedStripes from "./FoldedStripes.astro";
+import PortfolioParagraph from "./PortfolioParagraph.astro";
+import SiteHeader from "./SiteHeader.astro";
+import WorksEdition from "./WorksEdition.astro";
+import Contact from "./Contact.astro";
+import SkipLink from "./SkipLink.astro";
+import type { PortfolioDocument } from "../lib/cms/content";
+import type { loadCaseStudies, WorkIndex } from "../lib/publishing/public.server";
+
+interface Props {
+  document: PortfolioDocument;
+  index: WorkIndex | null;
+  studies: Awaited<ReturnType<typeof loadCaseStudies>> | null;
+  hasResume: boolean | null;
+  privatePreview?: boolean;
+}
+const { document, index, studies, hasResume, privatePreview } = Astro.props;
+---
+<SkipLink target="biography" />
+<SiteHeader index={index} contactHref="#contact" />
+<main class="px-4 text-black">
+  <div class="intro-track pt-4">
+    <div class="introduction relative isolate flex items-start justify-center text-white lg:items-center">
+      <div class="print absolute inset-0 -z-10 overflow-hidden rounded-media bg-[#280a20]">
+        <FoldedStripes />
+      </div>
+      <PortfolioParagraph document={document} index={index} privatePreview={privatePreview} skipTarget />
+    </div>
+  </div>
+  <WorksEdition studies={studies} index={index} />
+  <Contact contact={document.contact} hasResume={hasResume === true} resumeUnavailable={hasResume === null} privatePreview={privatePreview} />
+</main>
+<footer class="hidden h-(--footer-height) items-center justify-center bg-white px-4 text-center text-sm font-medium lg:flex">
+  <a href={privatePreview ? undefined : "https://dextery.dev/"} class="flex h-full items-center"><span class="link-ink">Designed by dextery.dev</span></a>
+</footer>
+
+<script>
+  import "../scripts/link-input";
+  import { initIntroduction } from "../scripts/introduction";
+  if (document.querySelector(".introduction")) initIntroduction();
+</script>
+
+<style>
+  @supports (text-box: trim-both cap alphabetic) {
+    footer span {
+      line-height: 1.5rem;
+      text-box: trim-both cap alphabetic;
+    }
+  }
+  .introduction {
+    min-height: 39.375rem;
+    padding-block: 2rem;
+  }
+  @media (width >= 64rem) {
+    .introduction { min-height: 54.25rem; }
+  }
+
+  /* The mobile print and biography scroll together. */
+  :global(body[data-opening]) .intro-track { padding-top: calc(1rem + var(--extra)); }
+  :global(body[data-opening]) .print {
+    inset: calc(-1 * var(--frame-top)) -1rem 0;
+    min-height: 100svh;
+    border-radius: 0;
+  }
+  :global(body[data-opening]) .print :global(.artwork) { inset: 0 1rem; }
+  @media (width >= 40rem) {
+    /* Only the print sticks. Biography links keep their native scroll positions. */
+    :global(body[data-opening]) .intro-track { padding-top: 0; }
+    :global(body[data-opening]) .introduction {
+      display: grid;
+      grid-template-columns: 100%;
+      align-items: start;
+      min-height: calc(100svh - var(--header-height) + var(--hold, 0px));
+      padding: 0;
+    }
+    :global(body[data-opening]) .print, :global(body[data-opening] .introduction .biography) { grid-area: 1 / 1; }
+    :global(body[data-opening] .introduction .biography) { justify-self: center; }
+    :global(body[data-opening]) .print {
+      position: sticky;
+      inset: 0 auto auto;
+      margin: calc(-1 * var(--header-height)) -1rem 0;
+      height: 100svh;
+    }
+  }
+  @media (forced-colors: active) {
+    .introduction { color: CanvasText; }
+    .print { background: Canvas; border: 1px solid CanvasText; }
+  }
+</style>
+
+<style is:global>
+  html:has(body[data-variant="e"]) { scroll-padding-top: var(--header-height); }
+  @media (prefers-reduced-motion: no-preference) {
+    html:has(body[data-variant="e"]:target, body[data-variant="e"] :is(#contact, #all-projects):target) { scroll-behavior: smooth; }
+  }
+  /* One edge, painted in header space. Neither glyphs nor icon switch
+     layers when the edge passes them or the scroll direction changes. */
+  body[data-variant="e"][data-opening] header {
+    --paper: max(var(--edge), var(--project-edge, 0px));
+    background: linear-gradient(white var(--paper), transparent var(--paper));
+  }
+  body[data-variant="e"][data-opening] header :is(.nav-action, .nav-underline),
+  body[data-variant="e"][data-opening] header summary::after {
+    --cut: calc(var(--paper) - var(--ink-top, 0px));
+    background: linear-gradient(var(--ink-angle, 180deg), currentColor var(--cut), rgb(255 255 255 / 82%) var(--cut)),
+      var(--inverse) var(--ink-x, center) var(--ink-y, center) / 12rem auto;
+  }
+  body[data-variant="e"][data-opening] header .nav-action {
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  body[data-variant="e"][data-opening] header summary::after {
+    /* Keep the paper boundary horizontal as the chevron turns. */
+    --ink-angle: calc(180deg - var(--turn));
+    --cut: calc(50% + var(--paper) - var(--centre) - var(--header-height) + var(--action-height, var(--header-height)));
+  }
+  body[data-variant="e"][data-opening] header .nav-underline {
+    /* Sample the same part of the negative as the label above the line. */
+    --ink-top: var(--line-top);
+    --ink-x: calc((var(--start, 0px) + var(--end, 0px)) / 2 - 6rem);
+    --ink-y: calc(50% + var(--header-height) / 2 - var(--line-top) - var(--nav-stroke) / 2);
+  }
+</style>

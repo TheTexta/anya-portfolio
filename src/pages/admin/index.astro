@@ -1,7 +1,7 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
 import AdminEditor from "../../components/AdminEditor.astro";
-import { backendConfig, uploadsEnabled } from "../../lib/cms/config.server";
+import { backendConfig } from "../../lib/cms/config.server";
 import { loadPortfolio, requireEditor } from "../../lib/cms/backend.server";
 import { HttpError } from "../../lib/cms/http.server";
 
@@ -26,9 +26,9 @@ if (!message && loginError) message = loginError === "access"
   ? "This account could not access Anya’s portfolio. Ask the site owner to check your access."
   : "Sign in failed. Check your email and password, then try again.";
 ---
-<AdminLayout title={record ? "Portfolio editor" : "Sign in"} authenticated={Boolean(record)}>
-  {record ? <AdminEditor record={record} canUpload={uploadsEnabled()} /> : (
-    <main id="admin-main" class="admin-login mx-auto flex max-w-md flex-col justify-center px-6 py-16">
+<AdminLayout title={record ? "Homepage" : "Sign in"} authenticated={Boolean(record)}>
+  {record ? <AdminEditor record={record} /> : (
+    <main id="admin-main" tabindex="-1" class="admin-login mx-auto flex max-w-md flex-col justify-center px-6 py-16">
       <h1 class="text-2xl font-medium">Edit Anya’s portfolio</h1>
       {message && <p role="alert" class="mt-6 border border-black p-4 text-sm leading-relaxed">{message}</p>}
       <form action="/api/admin/login" method="post" class="mt-8 space-y-5">

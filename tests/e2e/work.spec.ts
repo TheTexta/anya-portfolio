@@ -32,6 +32,24 @@ test("the desktop index reveals a post and restores the selected title on return
   await expect(trigger).toBeFocused();
 });
 
+for (const [section, scope] of [["biography", ".biography"], ["Selected work", "#selected-works"]]) {
+  test(`INTERACT-004: Back restores the ${section} project link and its scroll position`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const link = page.locator(`${scope} a[href="/work/screen-test"]`);
+    await link.evaluate(element => scrollBy(0, element.getBoundingClientRect().top - 150));
+    await expect(link).toBeInViewport();
+    const position = await page.evaluate(() => scrollY);
+    // Follow the native link without giving it focus, as some browsers do on click.
+    await link.evaluate((element: HTMLAnchorElement) => element.click());
+    await expect(page).toHaveURL("/work/screen-test");
+    await page.goBack();
+    await expect(link).toBeFocused();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(position, 0);
+    await expect(page.locator('header details[open]')).toHaveCount(0);
+  });
+}
+
 test("the mobile work index reveals every category and returns to the selected project", async ({ page }) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto("/");
@@ -95,9 +113,9 @@ test("the mobile sheet reverses mid-flight and switches instantly with reduced m
   const halfway = await toggle.evaluate((summary) => {
     const menu = summary.parentElement!;
     const tracks = menu.closest("header")!.getAnimations();
-    for (const track of tracks) track.currentTime = 160;
+    for (const track of tracks) track.currentTime = Number(track.effect!.getTiming().duration) / 2;
     const heading = menu.querySelector("h2")!;
-    const contact = menu.querySelector('a[href="/#contact"]')!;
+    const contact = menu.querySelector('a[href$="#contact"]')!;
     function revealed(element: Element) {
       const r = element.getBoundingClientRect();
       return element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
@@ -123,7 +141,7 @@ test("the mobile sheet reverses mid-flight and switches instantly with reduced m
   const heading = sheet.getByRole("heading", {name:"Film Projects"});
   await expect(sheet).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(page.locator("main")).toHaveJSProperty("inert", true);
-  await expect(heading).toHaveCSS("color", "rgb(4, 0, 15)");
+  await expect(heading).toHaveCSS("color", "rgb(0, 0, 0)");
   await expect(toggle.locator(".menu-close")).toBeVisible();
   await expect(toggle).toHaveAccessibleName("Projects");
   expect((await heading.boundingBox())!.y).toBeCloseTo(halfway.headingY);
@@ -177,7 +195,7 @@ test("the desktop dropdown honors reduced motion, keyboard focus and pointer exi
   expect(await angle()).toBe(turn.closed - 180);
   await label.focus();
   await page.keyboard.press("Tab");
-  await expect(page.locator("#work-index").getByRole("link", {name:"Screen test", exact:true})).toBeFocused();
+  await expect(page.locator("#work-index").getByRole("link").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(label).toBeFocused();
   expect(await angle()).toBe(turn.closed);
@@ -197,7 +215,7 @@ test("the post editor previews the ordered draft and publishes only on request",
   await page.getByLabel("Email", {exact:true}).fill("anya@example.test");
   await page.getByLabel("Password", {exact:true}).fill("test-password");
   await page.getByRole("button", {name:"Sign in", exact:true}).click();
-  await expect(page.getByRole("heading", {name:"Portfolio editor"})).toBeVisible();
+  await expect(page.getByRole("navigation", {name:"Workspace"}).getByRole("link", {name:"Homepage", exact:true})).toBeVisible();
   const id = "00000000-0000-4000-8000-000000000321";
   const draft = {id, title:"Work in progress", slug:"work-in-progress", revision:0, status:"draft",
     categoryId:"00000000-0000-4000-8000-000000000101", blocks:[{type:"paragraph", text:"A film in progress."}]};
@@ -216,12 +234,12 @@ test("the post editor previews the ordered draft and publishes only on request",
     return route.fulfill({json:{...draft, revision:++draft.revision, status:"published"}});
   });
   await page.goto(`/admin/posts/${id}`);
-  await expect(page.getByRole("textbox", {name:"Post body"})).toContainText("A film in progress.");
+  await expect(page.getByRole("textbox", {name:"Project body"})).toContainText("A film in progress.");
   await page.getByLabel("Title", {exact:true}).fill("First cut");
   await page.getByRole("button", {name:"Add heading", exact:true}).click();
   await page.keyboard.type("Film credits");
   await page.getByRole("button", {name:"Preview", exact:true}).click();
-  await expect(page.locator("#post-preview-body h2")).toHaveText("Film credits");
+  await expect(page.frameLocator("#post-preview iframe").locator("article > h2")).toHaveText("Film credits");
   await page.getByRole("button", {name:"Save draft", exact:true}).click();
   await expect.poll(() => draft.blocks).toEqual([{type:"paragraph",text:"A film in progress."}, {type:"heading",text:"Film credits"}]);
   expect(liveTitle).toBeNull();

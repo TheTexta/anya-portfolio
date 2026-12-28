@@ -10,12 +10,13 @@ application need separate owner approval; no membership or feature gates change.
 ## Retention and access
 
 `public.anya_work_post_history` has primary key `(post_id, revision)` and columns
-`title`, `category_id`, `blocks`, `saved_at`. A trigger retains the initial draft
+`title`, `category_id`, `blocks`, `project_details`, `saved_at`. A trigger retains the initial draft
 and each subsequent post revision, including manual saves and idle autosaves
 through the ordinary save RPC. Publication/withdrawal and category moves also
 increment the post revision and retain that revision's **private draft state**.
 This is not a published-snapshot timeline; the existing publications and live
-snapshot relations remain separate and unchanged.
+snapshot relations remain separate. Revisions before the project details migration
+have empty details. Restoring one clears the private draft's optional fields.
 
 The migration seeds each existing post's current revision while holding the
 writer lock. It cannot recover private drafts overwritten before installation,
@@ -27,9 +28,13 @@ the restricted trigger records revisions. The caller must enforce the existing
 Anya editor check before using the service client. New RPC execution is likewise
 service-only, with a fixed empty search path.
 
-Blocks retain authored text/links and canonical image/video identifiers,
-captions and alt text. Arbitrary properties, image delivery URLs, film playback
-URLs and signed private preview URLs are discarded before storage. Do not add
+Blocks retain authored text and links, canonical image and video identifiers,
+documentary captions, alt text and explicit decorative flags. Each film may
+also retain one authored WebVTT track and a plain-text transcript
+(`PLAYER-021`, `PLAYER-022`). Restoring a version replaces these fields in
+the private draft. The last publication remains unchanged until republished.
+Arbitrary properties, image delivery URLs, film playback URLs and signed
+private preview URLs are discarded before storage. Do not add
 expiry/cleanup for history or its private media without a separate retention
 decision. Retaining a video identifier does not create or extend a public film
 grant.
@@ -37,9 +42,9 @@ grant.
 ## Permanent deletion
 
 Apply `20261213050101_anya_delete_post.sql` after history and the media library,
-before releasing this editor. In **Blog posts**, open a live post and explicitly
+before releasing this editor. In **Projects**, open a live project and explicitly
 **Unpublish** it first; deletion never unpublishes automatically. Choose **Delete**
-on the draft row, or **Delete post** inside its saved, unpublished editor.
+on the draft row, or **Delete project** inside its saved, unpublished editor.
 The editor action waits for unsaved edits/save errors, saves, uploads and attached
 film processing to be resolved. It never saves or cancels an upload for you.
 Review the exact saved title, `/work/<slug>` address and revision, plus the
@@ -47,7 +52,7 @@ irreversible warning, then choose **Delete permanently**. Cancel or Escape befor
 confirmation performs no request and leaves the draft unchanged. Confirmation
 disables repeat submission and dismissal until a response arrives.
 
-Confirmed editor deletion replaces the current browser entry with **Blog posts**,
+Confirmed editor deletion replaces the current browser entry with **Projects**,
 without a leave-with-unsaved-changes prompt or another save. A stale, denied or
 uncertain response disables further deletion and editing in that tab; return to
 the list and inspect the latest saved state before considering another review.
@@ -96,7 +101,7 @@ category IDs do not prevent removing/replacing a category.
   return 400; stale revisions or active publication return 409.
 - `readHistoryVersion(client, id, source)` backs the protected
   `GET /posts/:id/history?revision=N` comparison read. It returns only validated
-  title/category/ordered blocks for that post/revision, without media URLs, and
+  title, category, project details and ordered blocks for that post and revision, without media URLs, and
   changes nothing. **History → Compare** renders it beside current editor content
   as inert plain text; it includes unsaved editor changes and never restores them
   implicitly. Restore remains a separate confirmed action.

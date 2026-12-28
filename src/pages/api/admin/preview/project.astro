@@ -1,0 +1,48 @@
+---
+import PrivatePreviewDocument from "../../../../components/PrivatePreviewDocument.astro";
+import ProjectArticle from "../../../../components/ProjectArticle.astro";
+import SiteHeader from "../../../../components/SiteHeader.astro";
+import { authorizePreview, previewError } from "../../../../lib/cms/preview.server";
+import { serviceClient } from "../../../../lib/cms/backend.server";
+import { requirePublishing } from "../../../../lib/publishing/config.server";
+import { parseBlocks, parseImageDimensions, parseProjectDetails, text } from "../../../../lib/publishing/content";
+import { databaseError } from "../../../../lib/publishing/database.server";
+import { readPublishingJson } from "../../../../lib/publishing/http.server";
+import { loadWorkIndex } from "../../../../lib/publishing/public.server";
+
+let title, categoryName, projectDetails, blocks, index;
+let currentSlug: string | undefined;
+try {
+  await authorizePreview(Astro);
+  requirePublishing();
+  const input = await readPublishingJson(Astro.request);
+  title = text(input.title, "Title", 200, false).trim() || "Untitled project";
+  categoryName = text(input.categoryName, "Category", 100, false);
+  projectDetails = parseProjectDetails(input.projectDetails, { preview: true });
+  blocks = parseBlocks(input.blocks, { preview: true }).map(block => block.type === "image"
+    ? { ...block, url: `/api/admin/publishing/images/${encodeURIComponent(block.assetId)}` }
+    : block);
+  const missing = new Set(blocks.flatMap(block => block.type === "image" && !block.dimensions ? [block.assetId] : []));
+  if (missing.size) {
+    const { data, error } = await serviceClient().from("anya_work_assets").select("id,width,height")
+      .eq("kind", "image").in("id", [...missing]);
+    databaseError(error);
+    const sizes = new Map(data?.map(row => [row.id, parseImageDimensions(row)]));
+    for (const block of blocks) if (block.type === "image") block.dimensions ??= sizes.get(block.assetId);
+  }
+  index = await loadWorkIndex().catch(() => null);
+  // Only a slug already present in the public catalogue can be marked current.
+  if (typeof input.slug === "string" && index?.categories.some(group => group.posts.some(post => post.slug === input.slug))) {
+    currentSlug = input.slug;
+  }
+} catch (error) {
+  return previewError(error);
+}
+---
+<PrivatePreviewDocument kind="project">
+  <SiteHeader index={index} currentSlug={currentSlug} projectPage />
+  <main class="px-4 pb-16 lg:pb-24">
+    <ProjectArticle title={title} categoryName={categoryName} projectDetails={projectDetails}
+      blocks={blocks} privatePreview showAllProjects />
+  </main>
+</PrivatePreviewDocument>

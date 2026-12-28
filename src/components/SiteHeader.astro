@@ -6,15 +6,16 @@ interface Props {
   index: ProjectIndex | null;
   currentSlug?: string;
   contactHref?: string;
+  projectPage?: boolean;
 }
-const { index, currentSlug, contactHref = "/#contact" } = Astro.props;
-const Name = currentSlug ? "div" : "h1";
+const { index, currentSlug, contactHref = "/#contact", projectPage = Boolean(currentSlug) } = Astro.props;
+const Name = projectPage ? "div" : "h1";
 ---
 
-<header class="relative z-30 grid bg-white text-[#04010a] lg:text-ink">
+<header class="sticky top-0 z-30 grid bg-white text-black">
   <WorkIndex categories={index?.categories ?? []} unavailable={index === null} currentSlug={currentSlug} contactHref={contactHref} />
   <Name class="justify-self-center">
-    <a data-work-background href={currentSlug ? "/" : "#top"} class="nav-action site-name"><span>Anya Kasuri</span></a>
+    <a data-work-background href={projectPage ? "/" : "#top"} class="nav-action site-name"><span>Anya Kasuri</span></a>
   </Name>
   <a data-work-background href={contactHref} class="nav-action contact justify-self-end"><span>Contact</span></a>
   <span aria-hidden="true" class="nav-underline pointer-events-none absolute inset-x-0 z-20 bg-current"></span>
@@ -26,21 +27,29 @@ const Name = currentSlug ? "div" : "h1";
     inherits: true;
     initial-value: 0px;
   }
-  header:has(#work-index details[open]) { --project-edge: 100dvh; }
   header {
-    --baseline: calc(var(--header-height) / 2 + .4375rem);
+    --action-height: var(--header-row-height, 3.5rem);
+    --baseline: calc(var(--action-height) / 2 + .4375rem);
     --line-top: calc(var(--baseline) + 2px);
-    --nav-stroke: 1.125px;
-    --inset: 1rem;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    padding-inline: max(var(--inset), env(safe-area-inset-left), env(safe-area-inset-right));
-    font: 500 .9375rem/1 var(--font-sans);
+    --nav-stroke: 1.25px;
+    --nav-inset: 16px;
+    --nav-rows: "name name" "projects contact" / 1fr 1fr;
+    grid-template: "projects name contact" / minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: 8px;
+    padding-inline: max(var(--nav-inset), env(safe-area-inset-left), env(safe-area-inset-right));
+    font: 500 1rem/1 var(--font-sans);
+    letter-spacing: 0;
   }
+  header > :global(:is(#mobile-work, #work-index)) { grid-area: projects; }
+  header > :is(h1, div) { grid-area: name; }
+  .contact { grid-area: contact; }
   header :global(.nav-action) {
     position: relative;
     display: flex;
     align-items: baseline;
-    height: var(--header-height);
+    height: var(--action-height);
+    min-width: 44px;
+    min-height: 44px;
     white-space: nowrap;
   }
   /* An empty flex item establishes the same alphabetic baseline in both fonts,
@@ -49,7 +58,7 @@ const Name = currentSlug ? "div" : "h1";
   header :global(.nav-action span) { text-box: trim-both cap alphabetic; }
   header :global(.nav-action:focus-visible) { outline: none; }
   header :global(.nav-action:focus-visible span) { outline: 2px solid currentColor; outline-offset: 6px; }
-  .site-name { font: 400 1.3125rem/1 var(--font-editorial); letter-spacing: -.04em; }
+  .site-name { font: 400 1.375rem/1 var(--font-editorial); letter-spacing: -.02em; }
   .nav-underline {
     top: var(--line-top);
     height: var(--nav-stroke);
@@ -62,55 +71,62 @@ const Name = currentSlug ? "div" : "h1";
     header :global(details[open] summary span) { text-decoration: underline; text-underline-offset: .2em; }
   }
   @media (forced-colors: active) {
-    header :global(summary)::after, .nav-underline { forced-color-adjust: none; background: CanvasText; }
+    header :global(summary)::after { forced-color-adjust: none; background: ButtonText; }
+    header :global(a.nav-action) { color: LinkText; text-decoration: underline; }
+    .nav-underline { display: none; }
   }
-  @media (width < 22rem) {
-    header { --inset: .75rem; --baseline: calc(var(--header-height) / 2 + .375rem); font-size: .875rem; }
-    .site-name { font-size: 1.1875rem; }
-  }
-  @media (width >= 42rem) {
-    header { --baseline: calc(var(--header-height) / 2 + .5rem); --nav-stroke: 1.25px; font-size: 1rem; }
-    .site-name { font-size: 1.5625rem; }
+  @media (width >= 40rem) {
+    header {
+      --action-height: var(--header-row-height, 3rem);
+      --baseline: calc(var(--action-height) / 2 + .5rem);
+    }
+    .site-name { font-size: 1.5rem; }
   }
   @media (width < 64rem) {
     header:has(#mobile-work[open]) { --project-edge: 100dvh; }
     .site-name { z-index: 2; }
   }
-  /* Text-only zoom can exhaust both side tracks before the layout viewport
-     changes. Give the name its own row within the enlarged bar. */
-  :global(body:has(> header .nav-underline)) { container: public-page / inline-size; }
-  @container public-page (width < 19.75rem) {
-    header {
-      --inset: .375rem;
-      --baseline: calc(var(--header-height) / 4 + .375rem);
-      --action-height: calc(var(--header-height) / 2);
-      grid-template-columns: 1fr 1fr;
-      font-size: .875rem;
-    }
-    header > :is(h1, div) { grid-area: 1 / 1 / 2 / -1; }
-    header :global(.nav-action) { height: var(--action-height); }
-    header :global(summary), .contact { --ink-top: var(--action-height); }
+  @media (width >= 64rem) {
+    header:has(#work-index details[open]) { --project-edge: 100dvh; }
+  }
+  @media (width < 21rem) {
+    header:not([data-nav-layout]) { --nav-inset: 8px; }
+  }
+  @media (scripting: none) and (width < 19rem) {
+    header { grid-template: var(--nav-rows); }
+    :global(:root:has(> body > header)) { --header-height: calc(2 * var(--header-row-height, 3.5rem)); }
+  }
+  header:is([data-nav-layout="compact"], [data-nav-layout="rows"]) { --nav-inset: 8px; }
+  /* A two-row header still reserves its actual height for artwork and anchors. */
+  :global(:root:has(> body > header[data-nav-layout="rows"])) {
+    --header-height: calc(2 * var(--header-row-height, 3.5rem));
+  }
+  header[data-nav-layout="rows"] { grid-template: var(--nav-rows); }
+  header[data-nav-layout="rows"] :global(summary), header[data-nav-layout="rows"] .contact {
+    --ink-top: var(--action-height);
   }
 </style>
 
 <script>
+  import "../scripts/public-focus";
   import { selectionMotion } from "../scripts/selection-motion";
-  import { initStudyLabel } from "../scripts/study-label";
 
   const header = document.querySelector("header")!;
   const name = header.querySelector<HTMLElement>(".site-name span")!;
   const contact = header.querySelector<HTMLElement>(".contact span")!;
   const desktop = matchMedia("(min-width: 64rem)");
-  const phone = matchMedia("(width < 42rem)");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const rail = header.querySelector<HTMLElement>("#work-index summary span")!;
   const sheet = header.querySelector<HTMLElement>("#mobile-work summary span")!;
   const marker = header.querySelector<HTMLElement>(".nav-underline")!;
   const move = selectionMotion(header, marker, name);
+  const words = [rail, sheet, name, contact];
   let pointed: HTMLElement | undefined;
+  let pointer = false;
   let touch = false;
   let gap: number | undefined;
   const lineTops = new Map<HTMLElement, number>();
+  const lineMasks = new Map<HTMLElement, string>();
 
   function follow(instant = false) {
     clearTimeout(gap);
@@ -121,26 +137,35 @@ const Name = currentSlug ? "div" : "h1";
     const focus = header.querySelector(":focus-visible");
     const focused = focus && trigger.parentElement!.contains(focus) ? projects
       : focus === name.parentElement ? name : focus === contact.parentElement ? contact : undefined;
-    const target = open ? projects : pointed ?? focused;
+    const target = open ? projects : pointer ? pointed : focused;
     const top = target && lineTops.get(target);
-    if (top !== undefined) header.style.setProperty("--line-top", `${top}px`);
+    if (top !== undefined && target) {
+      header.style.setProperty("--line-top", `${top}px`);
+      marker.style.mask = lineMasks.get(target) ?? "";
+    }
     move(target, instant || touch || reduced.matches);
   }
 
-  for (const word of [rail, sheet, name, contact]) {
-    const action = word.parentElement!;
-    action.addEventListener("pointerenter", event => {
-      if (event.pointerType === "touch") return;
-      touch = false;
-      pointed = word;
-      follow();
-    });
-    action.addEventListener("pointerleave", () => {
-      if (pointed !== word) return;
-      pointed = undefined;
-      gap = window.setTimeout(() => follow(), reduced.matches ? 0 : 100);
-    });
+  function point(word?: HTMLElement) {
+    if (pointer && pointed === word) return;
+    const crossingGap = pointed && !word;
+    pointer = true;
+    pointed = word;
+    if (crossingGap && !reduced.matches) gap = window.setTimeout(() => follow(), 100);
+    else follow();
   }
+  function actionWord(event: PointerEvent) {
+    const action = event.target instanceof Element && event.target.closest(".nav-action");
+    return words.find(word => word.parentElement === action);
+  }
+  document.addEventListener("pointermove", event => {
+    if (event.pointerType === "touch") return;
+    touch = false;
+    point(actionWord(event));
+  }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", event => {
+    if (pointer && event.pointerType !== "touch") point();
+  });
   const expansion = new MutationObserver(() => {
     // A transient hover menu can close while the pointer crosses the gap.
     if (gap !== undefined && !header.querySelector('[aria-expanded="true"]')) return;
@@ -148,11 +173,23 @@ const Name = currentSlug ? "div" : "h1";
   });
   for (const word of [rail, sheet]) expansion.observe(word.parentElement!, { attributeFilter: ["aria-expanded"] });
   document.addEventListener("pointerdown", event => {
+    if (!event.isPrimary) return;
     touch = event.pointerType === "touch";
-    if (touch) pointed = undefined;
+    if (!touch) return point(actionWord(event));
+    pointer = true;
+    pointed = actionWord(event);
+    follow(true);
   }, true);
+  function releaseTouch(event: PointerEvent) {
+    if (!touch || !event.isPrimary || !pointed) return;
+    pointed = undefined;
+    follow(true);
+  }
+  document.addEventListener("pointerup", releaseTouch, true);
+  document.addEventListener("pointercancel", releaseTouch, true);
   document.addEventListener("keydown", () => {
     touch = false;
+    pointer = false;
     pointed = undefined;
     queueMicrotask(() => follow());
   });
@@ -161,23 +198,40 @@ const Name = currentSlug ? "div" : "h1";
   window.addEventListener("blur", () => {
     pointed = undefined;
     clearTimeout(gap);
+    gap = undefined;
     move(undefined, true);
   });
   window.addEventListener("focus", () => follow(true));
   reduced.addEventListener("change", () => follow(true));
-  desktop.addEventListener("change", () => { pointed = undefined; follow(true); });
+  desktop.addEventListener("change", () => { pointed = undefined; measure(); });
 
-  // Cut the descenders out of one fixed strip. Only its clip moves each frame.
-  function measure(instant = true) {
+  function measure() {
+    const projects = desktop.matches ? rail : sheet;
+    const style = getComputedStyle(header);
+    const padding = parseFloat(style.paddingLeft);
+    const toggle = projects.parentElement!;
+    const projectsWidth = projects.getBoundingClientRect().width + parseFloat(getComputedStyle(toggle).paddingRight);
+    const widestSide = Math.max(projectsWidth, contact.getBoundingClientRect().width);
+    const navWidth = name.getBoundingClientRect().width + 2 * (widestSide + parseFloat(style.columnGap));
+    const available = header.clientWidth;
+    if (navWidth + 2 * Math.max(16, padding) <= available) {
+      header.dataset.navLayout = "standard";
+    } else {
+      if (header.dataset.navLayout !== "rows") header.dataset.navLayout = "compact";
+      const compactPadding = parseFloat(getComputedStyle(header).paddingLeft);
+      header.dataset.navLayout = navWidth + 2 * compactPadding <= available ? "compact" : "rows";
+    }
+
+    // Cut the descenders out of each row's strip. Only the clip moves each frame.
     const dpr = devicePixelRatio || 1;
-    const stroke = Math.max(1, Math.round((phone.matches ? 1.125 : 1.25) * dpr)) / dpr;
+    const stroke = Math.max(1, Math.round(1.25 * dpr)) / dpr;
     const box = header.getBoundingClientRect();
     const mask = document.createElement("canvas");
     const pen = mask.getContext("2d");
     if (!pen) return;
     const range = new Range();
     const trimmed = CSS.supports("text-box", "trim-both cap alphabetic");
-    const runs = [name, contact, desktop.matches ? rail : sheet].map(span => {
+    const runs = [name, contact, projects].map(span => {
       const style = getComputedStyle(span);
       const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const rect = span.getBoundingClientRect();
@@ -189,29 +243,34 @@ const Name = currentSlug ? "div" : "h1";
       lineTops.set(span, Math.round((y + 2) * dpr) / dpr);
       return { font, tracking: style.letterSpacing, baseline: y, span, rect };
     });
-    mask.width = Math.ceil(box.width * 4);
-    mask.height = Math.ceil(stroke * 4);
-    pen.scale(mask.width / box.width, mask.height / stroke);
-    pen.fillRect(0, 0, box.width, stroke);
-    pen.globalCompositeOperation = "destination-out";
-    pen.lineWidth = 4;
-    pen.lineJoin = "round";
-    for (const { font, tracking, baseline, span, rect } of runs) {
-      const top = lineTops.get(span)!;
-      pen.font = font;
-      pen.letterSpacing = tracking === "normal" ? "0px" : tracking;
-      const node = span.firstChild!;
-      let index = 0;
-      for (const letter of span.textContent!) {
-        range.setStart(node, index);
-        index += letter.length;
-        range.setEnd(node, index);
-        if (baseline + pen.measureText(letter).actualBoundingBoxDescent <= top) continue;
-        const x = range.getBoundingClientRect().left;
-        if (x >= rect.right) break;
-        pen.fillText(letter, x - box.left, baseline - top);
-        pen.strokeText(letter, x - box.left, baseline - top);
+    const rows = header.dataset.navLayout === "rows" ? [runs.slice(0, 1), runs.slice(1)] : [runs];
+    for (const row of rows) {
+      mask.width = Math.ceil(box.width * 4);
+      mask.height = Math.ceil(stroke * 4);
+      pen.scale(mask.width / box.width, mask.height / stroke);
+      pen.fillRect(0, 0, box.width, stroke);
+      pen.globalCompositeOperation = "destination-out";
+      pen.lineWidth = 4;
+      pen.lineJoin = "round";
+      for (const { font, tracking, baseline, span, rect } of row) {
+        const top = lineTops.get(span)!;
+        pen.font = font;
+        pen.letterSpacing = tracking === "normal" ? "0px" : tracking;
+        const node = span.firstChild!;
+        let index = 0;
+        for (const letter of span.textContent!) {
+          range.setStart(node, index);
+          index += letter.length;
+          range.setEnd(node, index);
+          if (baseline + pen.measureText(letter).actualBoundingBoxDescent <= top) continue;
+          const x = range.getBoundingClientRect().left;
+          if (x >= rect.right) break;
+          pen.fillText(letter, x - box.left, baseline - top);
+          pen.strokeText(letter, x - box.left, baseline - top);
+        }
       }
+      const image = `url(${mask.toDataURL()}) 0 0 / 100% 100%`;
+      for (const { span } of row) lineMasks.set(span, image);
     }
     header.style.setProperty("--line-top", `${lineTops.get(name)}px`);
     header.style.setProperty("--nav-stroke", `${stroke}px`);
@@ -219,11 +278,18 @@ const Name = currentSlug ? "div" : "h1";
     // at 3x. Scale a whole-pixel strip to preserve the intended physical height.
     marker.style.height = "1px";
     marker.style.transform = `scaleY(${stroke})`;
-    marker.style.mask = `url(${mask.toDataURL()}) 0 0 / 100% 100%`;
-    follow(instant);
+    follow(true);
   }
-  const resize = new ResizeObserver(() => measure());
-  for (const element of [header, name, contact, sheet]) resize.observe(element);
+  let resizeFrame: number | undefined;
+  const resize = new ResizeObserver(() => {
+    if (resizeFrame !== undefined) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = undefined;
+      measure();
+    });
+  });
+  for (const element of [header, name, contact, rail, sheet]) resize.observe(element);
+  measure();
   document.fonts.ready.then(() => measure());
   document.fonts.addEventListener("loadingdone", () => measure());
   function trackDensity() {
@@ -234,5 +300,4 @@ const Name = currentSlug ? "div" : "h1";
   }
   trackDensity();
   window.addEventListener("pageshow", () => { pointed = undefined; measure(); });
-  initStudyLabel(header, rail, () => measure(false));
 </script>

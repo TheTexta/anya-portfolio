@@ -123,7 +123,7 @@ export class VideoUploads {
       this.persist(); this.render(); return;
     }
     this.jobs.push({ id, postId: this.postId, status: "processing",
-      file: { name: "Existing video", size: 0, type: "", lastModified: 0 } });
+      file: { name: "Existing film", size: 0, type: "", lastModified: 0 } });
     this.persist(); this.render();
   }
 
@@ -249,7 +249,10 @@ export class VideoUploads {
   private persist(required = false) {
     // Library-only placements are recovered from the saved post. They never
     // own an original-file transfer, a resume key or a cancellation control.
-    try { localStorage.setItem(this.storageKey, JSON.stringify(this.jobs.filter(job => job.file.size > 0))); }
+    try {
+      const jobs = this.jobs.filter(job => job.file.size > 0).map(({ error: _error, ...job }) => job);
+      localStorage.setItem(this.storageKey, JSON.stringify(jobs));
+    }
     catch {
       if (required) throw new Error("Your browser could not save the upload recovery key. Enable storage for this site before starting an original-video upload.");
     }
@@ -265,33 +268,39 @@ export class VideoUploads {
     const active = this.active.has(job.id);
     let label: string;
     let percent: number | undefined;
-    if (job.pendingCreation) label = active ? "Starting upload" : "Upload not confirmed.";
+    if (job.pendingCreation) label = active ? "Uploading · starting transfer" : "Upload not confirmed.";
     else if (job.status === "uploading") {
-      label = active ? job.transferLabel || "Checking upload" : job.file.size ? "Upload interrupted." : "Original upload";
+      label = active ? job.transferLabel || "Uploading · checking upload" : job.file.size ? "Upload interrupted." : "Original upload in progress";
       percent = job.progress;
     } else if (job.status === "processing") {
-      label = processingLabel(job.processing); percent = job.processing?.percent;
+      label = job.processing ? `Processing · ${processingLabel(job.processing)}` : "Processing film";
+      percent = job.processing?.percent;
     } else if (job.status === "failed") label = "Processing failed.";
-    else { label = "Playback ready"; percent = 100; }
+    else { label = "Ready to preview and publish"; percent = 100; }
     const progress = row.querySelector("progress")!;
     progress.hidden = job.status === "failed" || (job.pendingCreation === true && !active);
     if (percent === undefined) progress.removeAttribute("value");
     else progress.value = percent;
     progress.setAttribute("aria-label", `${label} — ${job.file.name}`);
-    row.querySelector("[data-progress]")!.textContent = percent === undefined ? label : `${percent}% · ${label}`;
+    const progressText = row.querySelector("[data-progress]")!;
+    const text = percent === undefined ? label : `${percent}% · ${label}`;
+    if (progressText.textContent !== text) progressText.textContent = text;
   }
   private render() {
+    const focus = document.activeElement;
+    const focusedJob = focus instanceof HTMLButtonElement ? focus.closest<HTMLElement>("[data-film-job]")?.dataset.filmJob : undefined;
     this.list.replaceChildren(); this.progressRows.clear();
     this.list.closest<HTMLElement>("section")!.hidden = !this.jobs.length;
     this.jobs.forEach((job) => {
       const row = document.createElement("div"); row.className = "border border-black p-4";
+      row.dataset.filmJob = job.id;
       const title = document.createElement("p"); title.className = "break-words text-sm font-medium"; title.textContent = job.file.name;
       const status = document.createElement("p"); status.className = "mt-2 text-sm leading-relaxed"; status.setAttribute("role", "status");
       status.dataset.progress = "";
       row.append(title, status);
       if (this.hasEarlyPreview(job.id)) {
         const note = document.createElement("p"); note.className = "mt-2 text-sm leading-relaxed";
-        note.textContent = "Limited private preview available. Open Preview to watch. Publishing waits until processing finishes.";
+        note.textContent = "Ready to preview. Open Preview to watch. Publishing waits until processing finishes.";
         row.append(note);
       }
       if (job.detached) { const note = document.createElement("p"); note.className = "mt-2 text-sm"; note.textContent = "Removed from this draft."; row.append(note); }
@@ -315,6 +324,10 @@ export class VideoUploads {
       }
       this.list.append(row); this.progressRows.set(job.id, row);
       this.renderProgress(job);
+      if (focusedJob === job.id && focus instanceof HTMLButtonElement) {
+        const control = [...row.querySelectorAll("button")].find(button => button.textContent === focus.textContent);
+        control?.focus({ preventScroll: true });
+      }
     });
   }
   destroy() { this.closed = true; if (this.timer) clearTimeout(this.timer); }

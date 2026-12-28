@@ -1,33 +1,55 @@
 ---
+interface Props { publishing: boolean }
+const { publishing } = Astro.props;
 ---
-<div id="publishing-home" class="mt-14 grid items-start gap-12 border-t border-black pt-9 lg:grid-cols-2">
-  <section aria-labelledby="resume-heading" class="min-w-0">
+<div class="mt-14 space-y-14">
+  <section aria-labelledby="resume-heading" class="min-w-0 border-t border-black pt-9">
     <h2 id="resume-heading" class="text-lg font-medium">Résumé</h2>
-    <p class="mt-2 max-w-prose text-sm leading-relaxed">Review your PDF before publishing it to the homepage résumé link.</p>
+    {publishing ? <>
+    <p class="mt-2 max-w-prose text-sm leading-relaxed">
+      The first PDF goes live with the Contact wording you review here. Replacing a live PDF leaves the rest of the homepage as it is.
+    </p>
     <p id="resume-state" role="status" class="mt-5 text-sm">Checking the current résumé…</p>
     <a id="resume-preview" href="/api/publishing/resume" hidden class="mt-3 inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">Download current PDF</a>
     <form id="resume-form" class="mt-5">
-      <label for="resume-file" class="block text-sm font-medium">Choose a PDF</label>
-      <input id="resume-file" name="file" type="file" accept="application/pdf,.pdf" required class="publishing-file mt-2" />
-      <p class="mt-2 text-sm">PDF only, up to 4 MiB. Selecting a file does not publish it.</p>
+      <label for="resume-file" class="cms-field-label block">Choose a PDF</label>
+      <input id="resume-file" name="file" type="file" accept="application/pdf,.pdf" required disabled aria-describedby="resume-file-help" class="publishing-file mt-2 w-full max-w-full" />
+      <p id="resume-file-help" class="mt-2 text-sm">PDF only, up to 4 MiB. Selecting a file does not publish it.</p>
+      <p id="resume-file-name" class="mt-2 wrap-anywhere text-sm"></p>
       <a id="resume-selected-preview" hidden target="_blank" rel="noopener" class="mt-3 inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4">Review selected PDF<span class="sr-only"> (opens a new tab)</span></a>
-      <button id="resume-upload" class="cms-action mt-4" data-tone="secondary" type="submit" disabled>Publish résumé</button>
-      <p id="resume-status" role="status" aria-live="polite" class="mt-3 text-sm leading-relaxed"></p>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button id="resume-upload" class="cms-action" data-tone="secondary" type="submit" aria-describedby="resume-status resume-file-help" disabled>Review résumé publication</button>
+        <button id="resume-withdraw" class="cms-action" data-tone="secondary" type="button" aria-describedby="resume-status" hidden disabled>Unpublish résumé</button>
+      </div>
     </form>
+    <p id="resume-status" role="status" class="mt-3 text-sm leading-relaxed"></p>
+    </> : <p class="mt-2 text-sm">Résumé publishing is unavailable in this workspace.</p>}
   </section>
-  <section aria-labelledby="categories-heading" class="min-w-0">
-    <h2 id="categories-heading" class="text-lg font-medium">Work categories</h2>
-    <p class="mt-2 max-w-prose text-sm leading-relaxed">Drag categories or use Up and Down to reorder. When removing a used category, choose where to move its draft and published posts.</p>
+  <section aria-labelledby="categories-heading" class="min-w-0 border-t border-black pt-9">
+    <h2 id="categories-heading" class="text-lg font-medium">Project categories</h2>
+    {publishing ? <div id="publishing-home">
+    <p class="mt-2 max-w-prose text-sm leading-relaxed">Use Up and Down or drag to reorder. Category changes are published separately and affect the public directory, projects and links that follow the newest project in a category.</p>
     <form id="categories-form" class="mt-5">
       <div id="category-rows" class="space-y-3"></div>
       <div id="category-removals" class="mt-5 space-y-4" hidden></div>
       <div class="mt-4 flex flex-wrap gap-3">
-        <button id="category-add" type="button" class="cms-action" data-tone="secondary">Add category</button>
-        <button id="category-save" type="submit" class="cms-action" data-tone="primary" disabled>Save categories</button>
+        <button id="category-add" type="button" class="cms-action" data-tone="secondary" disabled>Add category</button>
+        <button id="category-save" type="submit" class="cms-action" data-tone="primary" aria-describedby="category-status" disabled>Review category changes</button>
         <button id="category-reload" type="button" class="cms-action" data-tone="secondary" hidden>Reload latest categories</button>
       </div>
       <p id="category-status" role="status" aria-live="polite" class="mt-3 text-sm leading-relaxed">Loading categories…</p>
     </form>
+    <dialog id="category-review" class="cms-review" aria-labelledby="category-review-title">
+      <h3 id="category-review-title" class="text-lg font-medium">Review project categories</h3>
+      <p class="text-sm">Publishing updates the live directory and project categories. Automatic biography links may change destination.</p>
+      <ul id="category-review-summary" class="list-disc space-y-2 pl-5 text-sm"></ul>
+      <p id="category-review-error" role="alert" class="cms-field-error"></p>
+      <div class="flex flex-wrap gap-2">
+        <button id="category-confirm" class="cms-action" data-tone="primary" type="button">Publish category changes</button>
+        <form method="dialog"><button class="cms-action" data-tone="secondary" autofocus>Cancel</button></form>
+      </div>
+    </dialog>
+    </div> : <p class="mt-2 text-sm">Project categories are unavailable in this workspace.</p>}
   </section>
 </div>
 <script>

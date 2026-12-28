@@ -8,8 +8,9 @@ const { contact = defaultContact } = Astro.props;
 <section aria-labelledby="contact-heading" class="mt-14 border-t border-black pt-9">
   <h2 id="contact-heading" class="text-lg font-medium">Contact</h2>
   <p id="contact-help" class="mt-2 max-w-prose text-sm leading-relaxed">
-    Write “email” or “LinkedIn” where you want each link to appear.
-    A published PDF links the word “résumé” or adds a résumé link at the end.
+    Aim for 100 to 200 characters. The maximum is 600.
+    Include “email” and “LinkedIn” where you want those links to appear.
+    In custom copy, place “résumé” where the PDF link should appear. You can include it before publishing a PDF.
   </p>
   <fieldset id="contact-fields" class="mt-5 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] lg:gap-12">
     <legend class="sr-only">Homepage contact details</legend>
@@ -20,15 +21,18 @@ const { contact = defaultContact } = Astro.props;
     <div class="min-w-0 space-y-4">
       <label for="contact-email" class="cms-field"><span class="cms-field-label">Contact email</span>
         <input id="contact-email" type="email" autocomplete="off"
-          aria-describedby="contact-status" maxlength="254" required value={contact.email} />
+          aria-describedby="contact-field-error" maxlength="254" required value={contact.email} />
       </label>
       <label for="contact-linkedin" class="cms-field"><span class="cms-field-label">LinkedIn URL</span>
         <input id="contact-linkedin" type="url" autocomplete="off"
-          aria-describedby="contact-status" maxlength="2048" required value={contact.linkedin} />
+          aria-describedby="contact-field-error" maxlength="2048" required value={contact.linkedin} />
       </label>
     </div>
   </fieldset>
-  <p id="contact-status" role="status" class="mt-3 text-sm"></p>
+  <div id="contact-status" role="status" class="cms-field-error mt-3">
+    <p id="contact-field-error"></p>
+    <ul id="contact-missing-links"></ul>
+  </div>
   <h3 class="mt-5 text-sm font-medium">Contact preview</h3>
   <p id="contact-preview" class="mt-2 max-w-prose text-xl leading-relaxed wrap-anywhere"></p>
 </section>

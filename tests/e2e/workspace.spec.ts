@@ -11,7 +11,7 @@ async function signIn(page: Page) {
   await page.getByLabel("Email", { exact: true }).fill("anya@example.test");
   await page.getByLabel("Password", { exact: true }).fill("test-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Portfolio editor" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Homepage", exact: true })).toBeVisible();
 }
 
 async function editor(page: Page) {
@@ -22,13 +22,16 @@ async function editor(page: Page) {
   await page.route("**/api/admin/publishing/categories", route => route.fulfill({ json: {
     categories: [{ id: "film", name: "Film projects" }], revision: 0,
   } }));
+  await page.route("**/api/admin/publishing/publication-impact?*", route => route.fulfill({ json: {
+    biography: [], placements: [], categoryName: "Film projects", review: { publishedRevision: 0, catalogueRevision: "0" },
+  } }));
   await page.route(`**${api}`, route => {
     if (route.request().method() === "PUT") Object.assign(draft, route.request().postDataJSON(), { revision: draft.revision + 1 });
     return route.fulfill({ json: draft });
   });
   await signIn(page);
   await page.goto(`/admin/posts/${id}`);
-  await expect(page.getByRole("textbox", { name: "Post body" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
   return draft;
 }
 
@@ -52,10 +55,10 @@ test("shared admin shell themes persist across navigation without changing publi
   await page.screenshot({ path: info.outputPath("login-dark-desktop.png"), fullPage: true });
   await signIn(page);
   await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Homepage" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Portfolio editor" })).toHaveCSS("height", "1px");
+  await expect(page.getByRole("heading", { name: "Homepage", exact: true })).toHaveCSS("font-size", "28px");
   expect(await page.locator("[data-cms-workspace]").evaluate(el => getComputedStyle(el).fontFamily)).toContain("CMS Text");
   expect(await page.locator("#paragraph-input").evaluate(el => getComputedStyle(el).color)).toBe("rgb(235, 235, 235)");
-  expect(await page.getByLabel("Category label 1", { exact: true }).evaluate(el => getComputedStyle(el).borderTopColor)).toBe("rgb(235, 235, 235)");
+  expect(await page.getByLabel("Placement label 1 (optional)", { exact: true }).evaluate(el => getComputedStyle(el).borderTopColor)).toBe("rgb(235, 235, 235)");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: info.outputPath("homepage-dark-mobile.png"), fullPage: true, style: "astro-dev-toolbar {display:none!important}" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -73,10 +76,10 @@ test("shared admin shell themes persist across navigation without changing publi
   await expect(appearance).toBeHidden();
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const posts = page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Blog posts" });
+  const posts = page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Projects" });
   await posts.click();
   await expect(posts).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Blog posts", exact: true })).toHaveCSS("height", "1px");
+  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toHaveCSS("height", "1px");
   await page.goto("/");
   await expect(page.locator("[data-cms-workspace]")).toHaveCount(0);
   expect(await page.locator("body").evaluate(el => getComputedStyle(el).fontFamily)).not.toContain("CMS Text");
@@ -95,6 +98,7 @@ test("shadow mode keeps legacy grants during RPC failure and never grants an unr
   await expect(page.getByRole("alert")).toContainText("could not access");
   expect((await page.request.post("/api/admin/content", { headers: { Origin: "http://127.0.0.1:4322" }, data: {} })).status()).toBe(401);
   expect((await page.request.get(`${api}/history?revision=1`)).status()).toBe(401);
+  expect((await page.request.get("/api/admin/publishing/publication-impact")).status()).toBe(401);
 });
 
 test("block navigation, reordering and private device previews precede explicit publishing review", async ({ page }, info) => {
@@ -111,10 +115,9 @@ test("block navigation, reordering and private device previews precede explicit 
   await expect(page.locator("#post-body .bn-block-content").first()).toHaveText("Credits");
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(page.locator("#post-preview")).toContainText("Private preview · includes unsaved edits");
-  await expect(page.locator("#post-preview")).toContainText("The public page layout may differ.");
-  await expect(page.locator("#post-preview-body h2")).toHaveText("Credits");
+  await expect(page.frameLocator("#post-preview iframe").locator("article > h2")).toHaveText("Credits");
   await page.getByRole("button", { name: "Mobile", exact: true }).click();
-  expect(await page.locator(".preview-paper").evaluate(el => el.getBoundingClientRect().width)).toBeLessThanOrEqual(390);
+  await expect(page.locator("#post-preview iframe")).toHaveCSS("width", "390px");
   await page.screenshot({ path: info.outputPath("private-mobile-preview.png"), fullPage: true });
   await page.getByRole("button", { name: "Back to writing", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -126,8 +129,9 @@ test("block navigation, reordering and private device previews precede explicit 
   await page.locator("#block-controls").screenshot({ path: info.outputPath("block-controls-dark-mobile.png") });
   await page.locator("#post-publish").click();
   await expect(page.getByRole("dialog", { name: "Review before publishing" })).toBeVisible();
-  await expect(page.locator("#publish-review-note")).toHaveText("Publishing saves this draft and makes the post, images and films public.");
+  await expect(page.locator("#publish-review-note")).toHaveText("Publishing saves this draft and makes the project, images and films public.");
   await expect(page.locator("#publish-review-summary")).toContainText("2 blocks in reading order");
+  await expect(page.locator("#publish-review-summary")).toContainText("Public address: /work/production-diary");
   await page.screenshot({ path: info.outputPath("publish-review-dark-mobile.png"), fullPage: true, style: "astro-dev-toolbar {display:none!important}" });
   expect(publications).toBe(0);
   await page.getByRole("button", { name: "Keep editing", exact: true }).click();

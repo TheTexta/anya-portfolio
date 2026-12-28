@@ -1,22 +1,28 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdir, open, unlink } from "node:fs/promises";
+import { mkdir, open, readFile, unlink } from "node:fs/promises";
 import type { WorkBlock, WorkPost } from "../../src/scripts/publishing-api";
+import { DEFAULT_CATEGORIES } from "../../src/lib/publishing/content";
+import { defaultDocument } from "../../src/lib/cms/default-content";
 
 const id = "00000000-0000-4000-8000-000000000432";
 const categories = [{ id: "film", name: "Film projects" }, { id: "social", name: "Social media" }];
+const backendOrigin = `http://127.0.0.1:${process.env.ANYA_E2E_BACKEND_PORT ?? 54329}`;
 
 async function signIn(page: Page) {
   await page.goto("/admin");
   await page.getByLabel("Email", { exact: true }).fill("anya@example.test");
   await page.getByLabel("Password", { exact: true }).fill("test-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Portfolio editor" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Homepage", exact: true })).toBeVisible();
 }
 async function mockSettings(page: Page) {
   await page.route("**/api/admin/publishing/categories", (route) => route.fulfill({ json: { categories, revision: 3 } }));
   await page.route("**/api/admin/publishing/resume", (route) => route.fulfill({ json: { hasResume: true } }));
+  await page.route("**/api/admin/publishing/publication-impact?*", route => route.fulfill({ json: {
+    biography: [], placements: [], categoryName: "Film projects", review: { publishedRevision: 0, catalogueRevision: "0" },
+  } }));
 }
-async function openEditor(page: Page, blocks: WorkBlock[] = [], overrides: Partial<Pick<WorkPost, "title" | "slug" | "revision" | "status">> = {}) {
+async function openEditor(page: Page, blocks: WorkBlock[] = [], overrides: Partial<Pick<WorkPost, "title" | "slug" | "revision" | "status" | "categoryId">> = {}) {
   await mockSettings(page);
   const draft = { id, title: "A working draft", slug: "a-working-draft", categoryId: "film", revision: 0, status: "draft", blocks, ...overrides };
   await page.route(`**/api/admin/publishing/posts/${id}`, (route) => {
@@ -25,22 +31,335 @@ async function openEditor(page: Page, blocks: WorkBlock[] = [], overrides: Parti
   });
   await signIn(page);
   await page.goto(`/admin/posts/${id}`);
-  await expect(page.getByRole("textbox", { name: "Post body" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
   return draft;
 }
 
 test.beforeEach(async ({ context, request }) => {
   await context.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
-  await request.post("http://127.0.0.1:54329/__reset", { data: {} });
+  await request.post(`${backendOrigin}/__reset`, { data: {} });
+});
+
+test("CMS-025: project filters distinguish a live snapshot from its newer saved draft", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await mockSettings(page);
+  const posts = [
+    { id, title: "Private first cut", slug: "private-cut", categoryId: "film", revision: 2, status: "draft", hasUnpublishedChanges: true },
+    { id: "00000000-0000-4000-8000-000000000433", title: "Published cut", slug: "published-cut", categoryId: "film", revision: 4, status: "published", hasUnpublishedChanges: false },
+    { id: "00000000-0000-4000-8000-000000000434", title: "Revised cut", slug: "revised-cut", categoryId: "social", revision: 5, status: "published", hasUnpublishedChanges: true },
+  ];
+  await page.route("**/api/admin/publishing/posts", route => route.fulfill({ json: { posts } }));
+  await signIn(page);
+  await page.goto("/admin/posts");
+  const filter = page.getByLabel("Show", { exact: true });
+  await expect(page.locator("#post-list li")).toHaveCount(3);
+  await filter.selectOption("published-with-changes");
+  await expect(page.locator("#post-list li")).toHaveText(/Revised cut.*Published with changes/);
+  await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
+  const link = page.getByRole("link", { name: "Revised cut" });
+  await filter.focus();
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  await filter.selectOption("published");
+  await expect(page.locator("#post-list li")).toHaveText(/Published cut.*Published$/);
+  await filter.selectOption("draft");
+  await expect(page.getByRole("link", { name: "Private first cut" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete “Private first cut”" })).toBeVisible();
+});
+
+test("CMS-027: review uses live placements and actual pinned and automatic biography phrases", async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const backend = `${backendOrigin}/__state`;
+  const tvm = DEFAULT_CATEGORIES[2];
+  await request.post(backend, { data: { withdrawn: ["broadcast"] } });
+  await openEditor(page, [], { title: "Restored broadcast", slug: "broadcast", categoryId: tvm.id });
+  await page.unroute("**/api/admin/publishing/publication-impact?*");
+  await page.route("**/api/admin/publishing/categories", route => route.fulfill({ json: { categories: DEFAULT_CATEGORIES, revision: 3 } }));
+  await page.reload();
+  const origin = new URL(page.url()).origin;
+  const doc = {
+    ...defaultDocument,
+    segments: [...defaultDocument.segments, { text: " " }, { text: "Behind the broadcast", linkId: "pinned-broadcast" }],
+    links: [...defaultDocument.links, { id: "pinned-broadcast", href: `${origin}/work/broadcast#credits`, title: "Broadcast", summary: "", image: null, imageAlt: "" }],
+  };
+  const homepage = "/api/admin/homepage";
+  const headers = { Origin: origin };
+  const initial = await (await page.request.get(homepage)).json();
+  await expect(await page.request.post(homepage, {
+    headers, data: { action: "save", revision: initial.draft.revision, document: doc },
+  })).toBeOK();
+  const { revision, publishedRevision, catalogueRevision } = await (await page.request.get(`${homepage}?review=1`)).json();
+  const updated = await page.request.post(homepage, { headers, data: { action: "publish", revision, publishedRevision, catalogueRevision } });
+  expect(updated.ok()).toBe(true);
+
+  await request.post(backend, { data: { failWorkIndex: true } });
+  let publications = 0;
+  await page.route(`**/api/admin/publishing/posts/${id}/publish`, route => {
+    publications++;
+    expect(route.request().postDataJSON().review).toEqual({ publishedRevision: 1, catalogueRevision: "2" });
+    return route.fulfill({ json: { id, status: "published", revision: 1 } });
+  });
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  const review = page.getByRole("dialog", { name: "Review before publishing" });
+  await expect(review.getByRole("status")).toContainText("Couldn’t check the live homepage", { timeout: 12_000 });
+  await expect(review.getByRole("button", { name: "Publish now" })).toBeDisabled();
+  await request.post(backend, { data: { failWorkIndex: false } });
+  await review.getByRole("button", { name: "Try checking impact again" }).click();
+  await expect(review).toContainText("Public address: /work/broadcast");
+  await expect(review).toContainText(/Selected work, placement 1: Restored broadcast.*Hidden → Lead/);
+  await expect(review).toContainText(/Selected work, placement 2: Screen test.*Lead → Supporting 1/);
+  await expect(review).toContainText("Biography “TVM President.” (newest in category): plain text → “Restored broadcast”.");
+  await expect(review).toContainText("Biography “Behind the broadcast” (specific project): plain text → “Restored broadcast”.");
+  await expect(review).toContainText("Suggestion:");
+  expect(await review.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
+  expect(publications).toBe(0);
+
+  await request.post(backend, { data: { withdrawn: ["broadcast", "screen-test"] } });
+  await review.getByRole("button", { name: "Publish now" }).click();
+  await expect(review.getByRole("status")).toContainText("homepage impact changed");
+  expect(publications).toBe(0);
+  await review.getByRole("button", { name: "Publish now" }).click();
+  await expect(page.locator("#post-state")).toHaveText("Published · Saved");
+  expect(publications).toBe(1);
+});
+
+test("CMS-027: review distinguishes automatic destinations when their titles match", async ({ page }) => {
+  const film = DEFAULT_CATEGORIES[0];
+  await openEditor(page, [], { title: "Screen test", slug: "a-different-film", categoryId: film.id });
+  await page.unroute("**/api/admin/publishing/publication-impact?*");
+  await page.route("**/api/admin/publishing/categories", route => route.fulfill({ json: { categories: DEFAULT_CATEGORIES, revision: 0 } }));
+  await page.reload();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  const review = page.getByRole("dialog", { name: "Review before publishing" });
+  await expect(review).toContainText("Biography “Post-Credits Editor-in-Chief.” (newest in category): " +
+    "“Screen test” (/work/screen-test) → “Screen test” (/work/a-different-film).");
+});
+
+for (const failure of ["conflict", "lost response", "server error", "unexpected revision"] as const) {
+  test(`CMS-033: publication offers draft recovery after ${failure}`, async ({ page }) => {
+    const draft = await openEditor(page);
+    const error = "Draft changed elsewhere. Reload before publishing.";
+    await page.route(`**/api/admin/publishing/posts/${id}/publish`, route => {
+      switch (failure) {
+        case "conflict":
+          Object.assign(draft, { title: "Saved in another tab", revision: draft.revision + 1 });
+          return route.fulfill({ status: 409, json: { error } });
+        case "lost response":
+          Object.assign(draft, { status: "published", revision: draft.revision + 1 });
+          return route.abort("failed");
+        case "server error":
+          return route.fulfill({ status: 503, json: { error: "The publication could not be confirmed.", mediaCleanupPending: true } });
+        case "unexpected revision":
+          return route.fulfill({ json: { id, status: "published", revision: draft.revision } });
+      }
+    });
+    const title = page.getByLabel("Title", { exact: true });
+    await title.fill("My edited cut");
+    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    await page.getByRole("button", { name: "Publish now" }).click();
+    await expect(page.locator("#post-recovery")).toBeVisible();
+    await expect(page.locator("#post-status")).toContainText(failure === "conflict" ? error : "Publication change not confirmed.");
+    if (failure === "server error") await expect(page.locator("#post-status")).toContainText("Film cleanup is pending. Check Projects again shortly.");
+    if (failure === "lost response") {
+      await expect(page.locator("#post-status")).toContainText("Check Projects for film cleanup");
+      await page.locator("#block-link").click();
+      await expect(page.locator("#post-status")).toContainText("Select the words to link first.");
+      await expect(page.locator("#post-status")).toContainText("Check Projects for film cleanup");
+    }
+    await expect(title).toHaveValue("My edited cut");
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download local draft" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("anya-local-draft.json");
+    expect(JSON.parse(await readFile(await download.path(), "utf8"))).toMatchObject({
+      postId: id, basedOnRevision: 1, title: "My edited cut",
+    });
+    const latest = page.getByRole("link", { name: "Open latest draft" });
+    await expect(latest).toHaveAttribute("target", "_blank");
+    if (failure === "conflict") {
+      const pending = {
+        id: "unmerged", postId: id, status: "uploading", pendingAttachment: true,
+        file: { name: "original.mp4", size: 8, type: "video/mp4", lastModified: 42 },
+      };
+      const key = `anya:publishing:videos:${id}`;
+      await page.evaluate(({ key, pending }) => localStorage.setItem(key, JSON.stringify([pending])), { key, pending });
+      const context = page.context();
+      const writes: string[] = [];
+      await context.route("**/api/admin/publishing/categories", route => route.fulfill({ json: { categories, revision: 3 } }));
+      await context.route("**/api/admin/publishing/videos/unmerged", route => route.fulfill({ json: pending }));
+      await context.route(`**/api/admin/publishing/posts/${id}`, route => {
+        if (route.request().method() !== "GET") writes.push(route.request().method());
+        return route.fulfill({ json: draft });
+      });
+      const [comparison] = await Promise.all([page.waitForEvent("popup"), latest.click()]);
+      await expect(comparison.getByRole("textbox", { name: "Project body" })).toBeVisible();
+      await expect(comparison.getByLabel("Title", { exact: true })).toHaveValue("Saved in another tab");
+      await expect(comparison.locator('#post-body [data-content-type="video"]')).toHaveCount(0);
+      await expect(comparison.locator("#post-state")).toHaveText("Draft · Saved");
+      expect(writes).toEqual([]);
+      expect(await comparison.evaluate(key => JSON.parse(localStorage.getItem(key)!), key)).toMatchObject([pending]);
+      await comparison.close();
+    }
+    await expect(latest).toHaveAttribute("href", `/admin/posts/${id}?saved=1`);
+  });
+}
+
+test("CMS-027: a new confirmation can publish while a cancelled impact check is pending", async ({ page }) => {
+  const draft = await openEditor(page);
+  const pending = Promise.withResolvers<void>();
+  let impactChecks = 0;
+  let publications = 0;
+  await page.route("**/api/admin/publishing/publication-impact?*", async route => {
+    if (++impactChecks === 2) {
+      await pending.promise;
+      return route.fulfill({ status: 503 });
+    }
+    return route.fallback();
+  });
+  await page.route(`**/api/admin/publishing/posts/${id}/publish`, route => {
+    publications++;
+    return route.fulfill({ json: { ...draft, status: "published", revision: 1 } });
+  });
+  const publish = page.getByRole("button", { name: "Publish", exact: true });
+  const review = page.getByRole("dialog", { name: "Review before publishing" });
+  const confirm = review.getByRole("button", { name: "Publish now" });
+  try {
+    await publish.click();
+    await confirm.click();
+    await expect.poll(() => impactChecks).toBe(2);
+    await review.getByRole("button", { name: "Keep editing" }).click();
+    await publish.click();
+    await confirm.click();
+    await expect(page.locator("#post-state")).toHaveText("Published · Saved");
+    expect(publications).toBe(1);
+  } finally {
+    pending.resolve();
+  }
+});
+
+test("CMS-027: an edit during the final impact check requires a fresh review", async ({ page }) => {
+  const draft = await openEditor(page);
+  const pending = Promise.withResolvers<void>();
+  let impactChecks = 0;
+  const publications: number[] = [];
+  await page.route("**/api/admin/publishing/publication-impact?*", async route => {
+    if (++impactChecks === 2) await pending.promise;
+    return route.fallback();
+  });
+  await page.route(`**/api/admin/publishing/posts/${id}/publish`, route => {
+    const { revision } = route.request().postDataJSON();
+    publications.push(revision);
+    return route.fulfill({ json: { ...draft, status: "published", revision: revision + 1 } });
+  });
+
+  const publish = page.locator("#post-publish");
+  const review = page.getByRole("dialog", { name: "Review before publishing" });
+  const confirm = review.getByRole("button", { name: "Publish now" });
+  const title = page.getByLabel("Title", { exact: true });
+  try {
+    await publish.click();
+    await confirm.click();
+    await expect.poll(() => impactChecks).toBe(2);
+    await title.evaluate(input => {
+      if (!(input instanceof HTMLInputElement)) throw new Error("Expected project title");
+      input.value = "Edited during impact check";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  } finally {
+    pending.resolve();
+  }
+  await expect(review.getByRole("status")).toContainText("The draft changed");
+  await expect(confirm).toBeDisabled();
+  expect(publications).toEqual([]);
+  await review.getByRole("button", { name: "Keep editing" }).click();
+  await publish.click();
+  await expect(review).toContainText("Edited during impact check");
+  await confirm.click();
+  await expect(page.locator("#post-state")).toHaveText("Published · Saved");
+  expect(draft.title).toBe("Edited during impact check");
+  expect(publications).toEqual([1]);
+});
+
+test("CMS-027: a 412 publication response requires opening and confirming a fresh review", async ({ page }) => {
+  const draft = await openEditor(page);
+  let catalogueRevision = "0";
+  await page.route("**/api/admin/publishing/publication-impact?*", route => route.fulfill({ json: {
+    biography: [], placements: [], categoryName: "Film projects",
+    review: { publishedRevision: 0, catalogueRevision },
+  } }));
+  const publications: string[] = [];
+  await page.route(`**/api/admin/publishing/posts/${id}/publish`, route => {
+    publications.push(route.request().postDataJSON().review.catalogueRevision);
+    if (publications.length === 1) {
+      catalogueRevision = "1";
+      return route.fulfill({ status: 412, json: { error: "The homepage impact changed. Open a new review before publishing.", mediaCleanupPending: true } });
+    }
+    return route.fulfill({ json: { ...draft, status: "published", revision: 1, mediaCleanupPending: false } });
+  });
+  const publish = page.getByRole("button", { name: "Publish", exact: true });
+  await publish.click();
+  const review = page.getByRole("dialog", { name: "Review before publishing" });
+  await review.getByRole("button", { name: "Publish now" }).click();
+  await expect(review).toBeHidden();
+  await expect(page.locator("#post-status")).toContainText("homepage impact changed");
+  await expect(page.locator("#post-status")).toContainText("Film cleanup is pending.");
+  await expect(page.locator("#post-recovery")).toBeHidden();
+  expect(publications).toEqual(["0"]);
+  await publish.click();
+  await review.getByRole("button", { name: "Publish now" }).click();
+  await expect(page.locator("#post-state")).toHaveText("Published · Saved");
+  await expect(page.locator("#post-status")).toHaveText("Published.");
+  expect(publications).toEqual(["0", "1"]);
+});
+
+test("WORK-006/PROJECT-015/MEDIA-023: private details and decoration survive autosave, preview and reload", async ({page}) => {
+  const image = { type:"image" as const, assetId:id, alt:"Backdrop", caption:"Opening frame", url:"/favicon.ico" };
+  const draft = await openEditor(page, [image]);
+  await page.getByText("Project details (optional)").click();
+  await page.getByLabel("Production year").fill("20");
+  await expect(page.getByText("Use four digits for the production year.")).toBeVisible();
+  await page.getByLabel("Anya’s role").fill("Editor");
+  await page.getByLabel("Client or organisation").fill("TVM");
+  await page.getByLabel("Homepage excerpt").fill("From the cutting room.");
+  await page.locator("#post-body figure").click();
+  await page.getByLabel("Decorative image", {exact:true}).check();
+  await expect(page.locator("#media-alt")).toBeDisabled();
+  await page.getByLabel("Production year").fill("2026");
+  await expect.poll(() => draft.revision, {timeout:8000}).toBe(1);
+  expect(draft).toMatchObject({projectDetails:{role:"Editor", organisation:"TVM", year:"2026", homepageExcerpt:"From the cutting room."},
+    blocks:[{type:"image", decorative:true, alt:"", caption:"Opening frame"}]});
+  await page.reload();
+  await expect(page.locator("#project-year")).toHaveValue("2026");
+  const summary = page.locator("summary").filter({ hasText: "Project details (optional)" });
+  await expect(summary).toContainText("Editor");
+  await expect(summary).toContainText("TVM");
+  await expect(summary).toContainText("2026");
+  await expect(summary).toContainText("From the cutting room.");
+  await page.locator("#post-preview-toggle").click();
+  const preview = page.frameLocator("#post-preview iframe");
+  await expect(preview.locator(".project-credit")).toHaveText("Editor · TVM · 2026");
+  await expect(preview.locator("article > figure:first-child figcaption")).toHaveText("Opening frame");
+  await expect(preview.locator("article")).not.toContainText("From the cutting room.");
 });
 
 test("homepage reviews the selected PDF locally and removes categories with revision and replacements", async ({ page }) => {
   await mockSettings(page);
   let uploads = 0;
   let categoryWrite: unknown;
-  await page.route("**/api/admin/publishing/resume", (route) => {
-    if (route.request().method() === "POST") uploads++;
-    return route.fulfill({ json: route.request().method() === "POST" ? { ok: true } : { hasResume: true } });
+  const record = { document: defaultDocument, revision: 3, updated_at: "2026-12-01T00:00:00Z" };
+  const homepage = Promise.withResolvers<void>();
+  await page.route("**/api/admin/homepage", (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().headers()["content-type"]).toContain("multipart/form-data");
+      uploads++;
+    }
+    return homepage.promise.then(() => route.fulfill({ json: { draft: record, published: record, hasResume: true } }));
   });
   await page.route("**/api/admin/publishing/categories", (route) => {
     if (route.request().method() === "PUT") {
@@ -50,19 +369,36 @@ test("homepage reviews the selected PDF locally and removes categories with revi
     return route.fulfill({ json: { categories, revision: 3 } });
   });
   await signIn(page);
-  await expect(page.locator("#category-status")).toBeEmpty();
-  await page.getByLabel("Choose a PDF", { exact: true }).setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\nLocal review fixture") });
-  await expect(page.locator("#resume-status")).toHaveText("PDF selected, not published. Review it before publishing.");
+  const pdf = page.getByLabel("Choose a PDF", { exact: true });
+  try {
+    await expect(page.locator("#category-status")).toHaveText("Category changes go live only after review.");
+    await expect(pdf).toBeDisabled();
+  } finally {
+    homepage.resolve();
+  }
+  await expect(page.locator("#resume-state")).toHaveText("A résumé PDF is live.");
+  await expect(pdf).toBeEnabled();
+  await pdf.setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\nLocal review fixture") });
+  await expect(page.locator("#resume-status")).toHaveText("File selected. Open the review when you’re ready to publish it.");
   await expect(page.getByRole("link", { name: /Review selected PDF/ })).toHaveAttribute("href", /^blob:/);
   expect(uploads).toBe(0);
-  await page.getByRole("button", { name: "Replace résumé", exact: true }).click();
-  await expect(page.locator("#resume-status")).toContainText("Résumé published");
+  await page.locator("#resume-upload").click();
+  const pdfReview = page.getByRole("dialog", { name: "Replace the résumé PDF" });
+  await expect(pdfReview).toContainText("Selected PDF: resume.pdf");
+  expect(uploads).toBe(0);
+  await pdfReview.locator("#resume-confirm").click();
+  await expect(page.locator("#resume-status")).toHaveText("Résumé replaced.");
   await expect(page.getByRole("link", { name: /Review selected PDF/ })).toBeHidden();
   expect(uploads).toBe(1);
   await page.getByRole("button", { name: "Remove category 1", exact: true }).click();
-  await page.getByLabel("Move posts from “Film projects” to", { exact: true }).selectOption("social");
-  await page.getByRole("button", { name: "Save categories", exact: true }).click();
-  await expect(page.locator("#category-status")).toContainText("Categories saved");
+  await page.getByLabel("Move projects from “Film projects” to", { exact: true }).selectOption("social");
+  await page.getByRole("button", { name: "Review category changes", exact: true }).click();
+  const categoryReview = page.getByRole("dialog", { name: "Review project categories" });
+  await expect(categoryReview).toBeVisible();
+  expect(categoryWrite).toBeUndefined();
+  await categoryReview.getByRole("button", { name: "Publish category changes", exact: true }).click();
+  await expect(categoryReview).toBeHidden();
+  await expect(page.locator("#category-status")).toContainText("Project categories are live");
   expect(categoryWrite).toEqual({ categories: [categories[1]], revision: 3, replacements: { film: "social" } });
 });
 
@@ -81,7 +417,7 @@ test("native BlockNote retains links and media metadata and stays within phone w
   });
   await signIn(page);
   await page.goto(`/admin/posts/${id}`);
-  await expect(page.getByRole("textbox", { name: "Post body" })).toContainText("Watch TVM.");
+  await expect(page.getByRole("textbox", { name: "Project body" })).toContainText("Watch TVM.");
   await page.evaluate(() => {
     const root = document.querySelector("#post-body")!;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -113,12 +449,37 @@ test("native BlockNote retains links and media metadata and stays within phone w
   await page.screenshot({ path: ".impeccable/review/post-editor-mobile.png", fullPage: true, style: "astro-dev-toolbar {display:none!important}" });
 });
 
+test("PLAYER-021/022: a film's captions and independent transcript survive autosave, reload and private preview", async ({page}) => {
+  await page.route("**/api/admin/publishing/videos/remote-film", route => route.fulfill({json:{id:"remote-film",status:"ready"}}));
+  const draft = await openEditor(page, [{type:"video",videoId:"remote-film"}]);
+  await page.locator("#post-body figure").click();
+  await expect(page.getByLabel("WebVTT (optional)")).toBeHidden();
+  await expect(page.locator("#post-publish")).toBeEnabled();
+  await page.getByText("Film accessibility", { exact: true }).click();
+  await page.getByLabel("Track type").selectOption("subtitles");
+  await page.getByLabel("Track language").fill("fr-CA");
+  await page.getByLabel("WebVTT (optional)").fill("WEBVTT");
+  await expect(page.getByText("Add at least one timed WebVTT cue.")).toBeVisible();
+  await expect(page.locator("#post-publish")).toBeDisabled();
+  const vtt = "WEBVTT\n\n00:00.000 --> 00:02.000\nBonjour";
+  await page.getByLabel("Film transcript (optional)").fill("Bonjour <em>Marie</em>");
+  await page.getByLabel("WebVTT (optional)").fill(vtt);
+  await expect.poll(() => draft.blocks[0], {timeout:8000}).toMatchObject({track:{kind:"subtitles",language:"fr-CA",vtt},transcript:"Bonjour <em>Marie</em>"});
+  await page.reload();
+  await page.locator("#post-preview-toggle").click();
+  const figure = page.frameLocator("#post-preview iframe").locator("article > figure:first-child");
+  await expect(figure.locator("track")).toHaveAttribute("srclang","fr-CA");
+  await figure.locator("summary").click();
+  await expect(figure.locator("details p")).toHaveText("Bonjour <em>Marie</em>");
+  await expect(figure.locator("details em")).toHaveCount(0);
+});
+
 test("opening a draft on another device shows confirmed bytes without a local upload journal", async ({ page }) => {
   await page.route("**/api/admin/publishing/videos/remote-film", (route) => route.fulfill({ json: {
     id: "remote-film", status: "uploading", size: 16, partSize: 4, parts: [{ partNumber: 1 }],
   } }));
   await openEditor(page, [{ type: "video", videoId: "remote-film" }]);
-  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("25% · Original upload");
+  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("25% · Original upload in progress");
   await expect(page.getByRole("button", { name: "Reselect original to resume" })).toHaveCount(0);
 });
 
@@ -135,7 +496,7 @@ test("cancelled and removed upload journals do not resurrect video blocks on reo
     file: { name: "original.mp4", size: 8, type: "video/mp4", lastModified: 42 }, fingerprint: "sha256:fixture", idempotencyKey: "creation-key",
   }])), id);
   await page.goto(`/admin/posts/${id}`);
-  await expect(page.getByRole("textbox", { name: "Post body" })).toContainText("Work in progress.");
+  await expect(page.getByRole("textbox", { name: "Project body" })).toContainText("Work in progress.");
   await expect(page.locator('#post-body [data-content-type="video"]')).toHaveCount(0);
   await expect(page.getByText("Removed from this draft.", { exact: false })).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
@@ -143,7 +504,7 @@ test("cancelled and removed upload journals do not resurrect video blocks on reo
   await expect.poll(() => aborts).toBe(1);
   await expect(page.locator("#video-jobs")).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "Post body" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
   await expect(page.locator('#post-body [data-content-type="video"]')).toHaveCount(0);
   await expect(page.locator("#video-jobs")).toBeHidden();
 });
@@ -161,11 +522,12 @@ test("private playback refresh keeps the draft clean and restores its playback p
   await page.route("**/test-video-preview?*", (route) => route.fulfill({ status: 204 }));
   await signIn(page);
   await page.goto(`/admin/posts/${id}`);
-  await expect(page.getByRole("textbox", { name: "Post body" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Project body" })).toBeVisible();
   await expect.poll(() => previewRequests).toBe(1);
   await expect(page.getByRole("button", { name: "Save draft", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Preview", exact: true }).click();
-  const video = page.locator("#post-preview video");
+  const preview = page.frameLocator("#post-preview iframe");
+  const video = preview.locator("video");
   await expect(video).toBeVisible();
   await video.evaluate((element: HTMLVideoElement) => {
     Object.defineProperty(element, "currentTime", { configurable: true, writable: true, value: 123.5 });
@@ -173,9 +535,9 @@ test("private playback refresh keeps the draft clean and restores its playback p
     Object.defineProperty(element, "paused", { configurable: true, value: false });
     element.play = () => Promise.resolve();
   });
-  await page.getByRole("button", { name: "Refresh private playback: A retained original.", exact: true }).click();
+  await preview.getByRole("button", { name: "Refresh private playback: A retained original.", exact: true }).click();
   await expect.poll(() => previewRequests).toBe(2);
-  await expect(page.getByRole("button", { name: "Refresh private playback: A retained original.", exact: true })).toBeEnabled();
+  await expect(preview.getByRole("button", { name: "Refresh private playback: A retained original.", exact: true })).toBeEnabled();
   await video.evaluate((element: HTMLVideoElement) => { element.currentTime = 0; element.dispatchEvent(new Event("loadedmetadata")); });
   expect(await video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBe(123.5);
   await expect(page.getByRole("button", { name: "Save draft", exact: true })).toBeDisabled();
@@ -253,7 +615,7 @@ test("a 10 GiB video can resume at part 320; one extra byte is refused", async (
     await source.write(Buffer.from([0x7b]), 0, 1, maxBytes - 1);
     await picker.setInputFiles(path);
     await upload.click();
-    await expect(page.locator("#video-job-list [data-progress]")).toHaveText("Queued");
+    await expect(page.locator("#video-job-list [data-progress]")).toHaveText("Processing · Queued");
     expect(creations).toBe(1);
     expect(parts).toEqual([320]);
   } finally {
@@ -333,7 +695,7 @@ test("an ambiguous video creation resumes with its saved key and verifies the or
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await expect(page.locator("#video-job-list [data-progress]")).toHaveText("50% · Uploading part 2/2");
   authorizePart();
-  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("Queued");
+  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("Processing · Queued");
   await expect(page.locator("#video-job-list progress")).not.toHaveAttribute("value", /.+/);
   await expect(page.locator("#media-upload-panel")).toBeHidden();
   expect(creations).toHaveLength(2);
@@ -343,19 +705,22 @@ test("an ambiguous video creation resumes with its saved key and verifies the or
   await expect(page.locator("#post-status")).toContainText("Draft saved");
   await page.reload();
   await expect(page.locator('#post-body [data-content-type="video"]')).toHaveCount(1);
-  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("57% · Encoding 720p");
+  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("57% · Processing · Encoding 720p");
   await expect(page.locator("#video-job-list progress")).toHaveAttribute("value", "57");
   expect(creations).toHaveLength(2);
 });
 
 test("slash commands filter the four supported blocks and replace queries with keyboard-selected H2 and paragraph blocks", async ({ page }) => {
   const draft = await openEditor(page);
-  const body = page.getByRole("textbox", { name: "Post body" });
+  const body = page.getByRole("textbox", { name: "Project body" });
   await expect(page.locator("#post-status")).toBeHidden();
   await body.click(); await page.keyboard.type("/");
   const menu = page.getByRole("listbox", { name: "Block commands" });
   await expect(menu.getByRole("option")).toHaveText(["Paragraph", "Heading (H2)", "Image", "Video"]);
-  await expect(body).toHaveAttribute("aria-expanded", "true");
+  await expect(menu).toBeVisible();
+  await expect(body).toHaveAttribute("aria-controls", "block-command-menu");
+  await expect(body).toHaveAttribute("aria-activedescendant", "block-command-paragraph");
+  await expect(body).not.toHaveAttribute("aria-expanded");
   await page.keyboard.press("End");
   await expect(menu.getByRole("option", { name: "Video", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Home"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
@@ -380,12 +745,14 @@ test("slash commands filter the four supported blocks and replace queries with k
 
 test("Escape dismisses a no-match slash menu without swallowing literal text or normal editing", async ({ page }) => {
   const draft = await openEditor(page);
-  const body = page.getByRole("textbox", { name: "Post body" });
+  const body = page.getByRole("textbox", { name: "Project body" });
   await body.click(); await page.keyboard.type("/not-a-command");
   await expect(page.getByText("No matching blocks", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox", { name: "Block commands" })).toBeHidden();
-  await expect(body).toHaveAttribute("aria-expanded", "false");
+  await expect(body).not.toHaveAttribute("aria-controls");
+  await expect(body).not.toHaveAttribute("aria-activedescendant");
+  await expect(body).not.toHaveAttribute("aria-expanded");
   await page.keyboard.type(" literal");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(page.locator("#post-status")).toContainText("Draft saved");
@@ -490,7 +857,7 @@ test("conditional load/save errors remain visible and saving a published post st
   await expect(page.locator("#post-status")).toHaveText("Draft unavailable. Try loading again.");
   await page.getByRole("button", { name: "Try loading again", exact: true }).click();
   await expect(page.locator("#post-status")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Update published post", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Update published project", exact: true })).toBeVisible();
   await page.getByLabel("Title", { exact: true }).fill("Private revision");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(page.locator("#post-status")).toHaveText("Draft changed elsewhere. Reload before saving.");
@@ -593,12 +960,40 @@ test("library replacement changes only the selected image, preserves its caption
   await page.getByRole("button", { name: "Choose image: Second still" }).click();
   await expect(page.locator("#media-caption")).toHaveValue(second.caption);
   await expect(page.locator("#media-alt")).toHaveValue("New description");
+  await expect(page.locator("#media-replacement-note")).toContainText("Check its description");
   await page.locator("#block-undo").click();
   await expect(page.locator("#post-body figure").last()).toHaveAttribute("aria-label", "First still");
   await page.locator("#block-redo").click();
   await page.locator("#post-save").click();
   await expect(page.locator("#post-state")).toContainText("Saved");
   expect(draft.blocks).toEqual([original, { ...second, assetId: replacement, alt: "New description" }]);
+  await page.locator("#post-preview-toggle").click();
+  const still = page.frameLocator("#post-preview iframe").locator("article img").last();
+  await expect(still).toHaveAttribute("width", "512");
+  await expect(still).toHaveAttribute("height", "1024");
+});
+
+test("CMS-030: replacing one film keeps optional text on both placements and requests review", async ({ page }) => {
+  const track = { kind: "captions" as const, language: "en", vtt: "WEBVTT\n\n00:00.000 --> 00:02.000\nOpening" };
+  const original = { type: "video" as const, videoId: "original", caption: "Opening cut", track };
+  const second = { ...original, caption: "Closing cut", transcript: "Closing transcript" };
+  const draft = await openEditor(page, [original, second]);
+  await page.route("**/api/admin/publishing/media?*", route => route.fulfill({ json: {
+    items: [{ id: "new-film", kind: "video", label: "New cut", visibility: {}, usageCount: 0, usedIn: [] }],
+    limit: 12, nextOffset: null,
+  } }));
+  await page.locator("#post-body figure").last().click();
+  await page.locator("#media-replace").click();
+  await page.locator("#media-browse").click();
+  await page.getByRole("button", { name: "Choose video: New cut" }).click();
+  await expect(page.locator("#media-replacement-note")).toContainText("Check any timed text and transcript");
+  await expect(page.getByLabel("Caption (optional)")).toHaveValue(second.caption);
+  await page.getByText("Film accessibility", { exact: true }).click();
+  await expect(page.getByLabel("WebVTT (optional)")).toHaveValue(track.vtt);
+  await expect(page.getByLabel("Film transcript (optional)")).toHaveValue(second.transcript);
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.locator("#post-status")).toContainText("Draft saved");
+  expect(draft.blocks).toEqual([original, { ...second, videoId: "new-film" }]);
 });
 
 test("a removed video placement cannot be revived by a late upload reservation", async ({ page }) => {
@@ -616,7 +1011,7 @@ test("a removed video placement cannot be revived by a late upload reservation",
   await expect(page.locator("#post-media-file")).toBeEnabled();
   await page.locator("#post-media-file").setInputFiles({ name: "late.mp4", mimeType: "video/mp4", buffer: Buffer.from("film") });
   await page.locator("#media-upload-start").click();
-  await expect(page.locator("#video-job-list")).toContainText("Starting upload");
+  await expect(page.locator("#video-job-list")).toContainText("Uploading · starting transfer");
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#block-remove").click();
   release();
@@ -656,7 +1051,7 @@ test("reusing a film checks readiness again after undo and ignores the old place
   await page.locator("#block-undo").click();
   await expect(page.locator("#video-jobs")).toBeHidden();
   await page.locator("#block-redo").click();
-  await expect(page.locator("#video-job-list")).toContainText("Playback ready");
+  await expect(page.locator("#video-job-list")).toContainText("Ready to preview and publish");
   const old = page.waitForResponse(response => response.url().endsWith("/videos/library-film"));
   release(); await old;
   await expect(page.locator("#post-publish")).toBeEnabled();
@@ -689,12 +1084,12 @@ test("two placements share film readiness but renew and replace independently be
     return route.fulfill({ json: { id, revision: revision + 1, status: "published", mediaCleanupPending: true } });
   });
   const draft = await openEditor(page, [first, second]);
-  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("100% · Playback ready");
+  await expect(page.locator("#video-job-list [data-progress]")).toHaveText("100% · Ready to preview and publish");
   await page.locator("#post-preview-toggle").click();
-  const players = page.locator("#post-preview video");
+  const players = page.frameLocator("#post-preview iframe").locator("video");
   await expect(players.first()).toHaveAttribute("src", /renewal=1$/);
   await expect(players.last()).toHaveAttribute("src", /renewal=1$/);
-  await page.getByRole("button", { name: "Refresh private playback: Closing" }).click();
+  await page.frameLocator("#post-preview iframe").getByRole("button", { name: "Refresh private playback: Closing" }).click();
   await expect(players.last()).toHaveAttribute("src", /renewal=2$/);
   await expect(players.first()).toHaveAttribute("src", /renewal=1$/);
   await page.locator("#post-preview-toggle").click();
@@ -710,8 +1105,12 @@ test("two placements share film readiness but renew and replace independently be
   await page.locator("#post-publish").click();
   await page.locator("#post-publish-confirm").click();
   await expect(page.locator("#post-state")).toHaveText("Published · Saved");
-  await expect(page.locator("#post-status")).toContainText("Older video links may still work");
+  await expect(page.locator("#post-status")).toContainText("Published. Film cleanup is pending. Check Projects again shortly.");
   expect(publications).toEqual([draft.revision]);
+  draft.revision++;
+  await page.getByLabel("Title", { exact: true }).fill("Later private edit");
+  await expect(page.locator("#post-status")).toContainText("Draft saved. Published version unchanged.");
+  await expect(page.locator("#post-status")).toContainText("Film cleanup is pending. Check Projects again shortly.");
 });
 
 test("history restores a saved version privately and leaves publish explicit", async ({ page }) => {
@@ -749,8 +1148,8 @@ test("editor deletion reviews the exact saved identity and cancels by keyboard w
   const draft = await openEditor(page, [], { title, slug: "private-film-" + "a".repeat(80), revision: 7 });
   const requests: string[] = [];
   page.on("request", request => { if (request.url().includes("/api/admin/publishing/")) requests.push(request.url()); });
-  const remove = page.getByRole("button", { name: "Delete post", exact: true });
-  const review = page.getByRole("dialog", { name: "Delete this post permanently?" });
+  const remove = page.getByRole("button", { name: "Delete project", exact: true });
+  const review = page.getByRole("dialog", { name: "Delete this project permanently?" });
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(remove).toBeEnabled();
@@ -801,7 +1200,7 @@ test("editor deletion waits for saved edits and film processing; published posts
   await expect(page.locator("#post-state")).toHaveText("Published · Saved");
   await expect(page.locator("#post-delete")).toBeHidden();
   await expect(page.locator("#post-unpublish")).toBeEnabled();
-  await expect(page.locator("#post-delete-help")).toContainText("Unpublish this post before deleting");
+  await expect(page.locator("#post-delete-help")).toContainText("Unpublish this project before deleting");
   let unpublishes = 0;
   await page.route(`**/api/admin/publishing/posts/${id}/unpublish`, route => {
     unpublishes++;
@@ -842,7 +1241,7 @@ test("confirmed editor deletion sends one revision-bound request, keeps uploads 
   page.on("dialog", async dialog => { prompts.push(dialog.type()); await dialog.dismiss(); });
   await page.locator("#post-delete").click();
   await page.locator("#post-delete-confirm").click();
-  await expect(page.locator("#post-delete-status")).toHaveText("Deleting post…");
+  await expect(page.locator("#post-delete-status")).toHaveText("Deleting project…");
   await expect(page.locator("#post-delete-confirm")).toBeDisabled();
   await expect(page.locator("#post-delete-cancel")).toBeDisabled();
   await page.keyboard.press("Escape");
@@ -853,7 +1252,7 @@ test("confirmed editor deletion sends one revision-bound request, keeps uploads 
   }]]);
   release();
   await expect(page).toHaveURL(/\/admin\/posts$/);
-  await expect(page.getByRole("heading", { name: "Blog posts", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   expect(prompts).toEqual([]);
   expect(writes).toHaveLength(1);
   await page.goBack();
@@ -883,7 +1282,7 @@ for (const failure of ["conflict", "denied", "lost response", "wrong ID"] as con
     await expect(page.locator("#post-title")).toBeDisabled();
     await expect(page.locator("#post-save")).toBeDisabled();
     await expect(page.locator("#post-publish")).toBeDisabled();
-    await expect(page.getByRole("textbox", { name: "Post body" })).toHaveJSProperty("isContentEditable", false);
+    await expect(page.getByRole("textbox", { name: "Project body" })).toHaveJSProperty("isContentEditable", false);
     await expect(page.locator("#post-delete-recovery a")).toHaveAttribute("href", "/admin/posts");
     await expect(page.locator("#post-delete-recovery a")).toBeFocused();
     const writes: string[] = [];
@@ -898,7 +1297,7 @@ for (const failure of ["conflict", "denied", "lost response", "wrong ID"] as con
   });
 }
 
-test("delete a named draft from Blog posts only after review; keep the live post", async ({ page }) => {
+test("delete a named draft from Projects only after review; keep the live post", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   const draft = { id, title: "First cut", slug: "first-cut", categoryId: "film", revision: 0, status: "draft" };
   const live = { ...draft, id: "00000000-0000-4000-8000-000000000433", title: "Final", status: "published" };
@@ -914,7 +1313,7 @@ test("delete a named draft from Blog posts only after review; keep the live post
   const remove = page.getByRole("button", { name: "Delete “First cut”" });
   await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(1);
   await remove.click();
-  const review = page.getByRole("dialog", { name: "Delete this post permanently?" });
+  const review = page.getByRole("dialog", { name: "Delete this project permanently?" });
   await expect(review).toContainText("First cut");
   await expect(review).toContainText("/work/first-cut · Saved revision 0");
   await expect(review).toContainText("Uploaded images and films stay in the library");
@@ -928,7 +1327,7 @@ test("delete a named draft from Blog posts only after review; keep the live post
   await expect(review).toBeHidden();
   await expect(page.getByRole("link", { name: "First cut" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Final", exact: true })).toBeVisible();
-  await expect(page.locator("#posts-status")).toContainText("Deleted “First cut”. 1 post. Older video links");
+  await expect(page.locator("#posts-status")).toContainText("Deleted “First cut”. 1 project. Film cleanup is pending.");
   expect(writes).toEqual([["POST", { revision: 0, slug: draft.slug, confirm: "delete-permanently" }]]);
 });
 
@@ -950,7 +1349,7 @@ test("a stale or unconfirmed deletion keeps the row and requires a fresh review"
     await expect(review.getByRole("button", { name: "Delete permanently" })).toBeDisabled();
     await review.getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("link", { name: "Private film" })).toBeVisible();
-    await expect(page.locator("#post-list")).toContainText("Reload to check this post.");
+    await expect(page.locator("#post-list")).toContainText("Reload to check this project.");
   }
   expect(attempts).toBe(2);
 });
@@ -972,7 +1371,7 @@ test("Media inspects saved uses and confirms removal of a single unused upload",
   await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Media", exact: true }).click();
   await page.getByRole("button", { name: "Inspect Final cut" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("link", { name: "First cut (history, revision 3)" })).toHaveAttribute("href", `/admin/posts/${id}`);
+  await expect(dialog.getByRole("link", { name: "First cut · Saved history · Revision 3" })).toHaveAttribute("href", `/admin/posts/${id}`);
   await expect(dialog.getByRole("button", { name: "Delete file" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.screenshot({ path: info.outputPath("media.png") });
@@ -995,6 +1394,47 @@ test("Media inspects saved uses and confirms removal of a single unused upload",
   expect(writes).toEqual([{ kind: "pdf", createdAt: pdf.createdAt, pending: false, confirm: "delete-permanently" }]);
 });
 
+test("CMS-029: Media separates protected uses, project placements and film readiness", async ({ page }) => {
+  const api = "**/api/admin/publishing/uploads";
+  const base = { createdAt: "2026-11-14T01:01:00Z", pending: false, placements: 0, locations: [] };
+  const resume = { ...base, id, kind: "pdf", label: "Live résumé", blocked: "Current résumé" };
+  const homepage = { ...base, id: `${id.slice(0, -1)}3`, kind: "homepage", label: "Saved still", blocked: "Used by a saved homepage revision" };
+  const film = { ...base, id: "retiring-film", kind: "video", label: "Retiring film", blocked: "Public video link or retirement in progress", videoStatus: "published" };
+  const placed = { ...base, id: "placed-film", kind: "video", label: "Placed film", placements: 8, blocked: "Used by posts or saved revisions",
+    videoStatus: "processing", previewReady: true, usedInPublishedProject: true, locations: [
+      { postId: id, title: "Earlier cut", visibility: "history", revision: 3 },
+      { postId: id, title: "Current draft", visibility: "draft", revision: 4 },
+    ] };
+  const items = [resume, homepage, film, placed];
+  await page.route(`${api}?**`, route => route.fulfill({ json: { items, more: false } }));
+  for (const item of items) await page.route(`${api}/${item.id}?**`, route => route.fulfill({ json: item }));
+  await page.route("**/api/admin/publishing/videos/*/preview", route => route.fulfill({ status: 503 }));
+  await signIn(page);
+  await page.goto("/admin/media");
+
+  const dialog = page.getByRole("dialog");
+  for (const [item, reason] of [[resume, "Current résumé"], [homepage, "Used by a saved homepage revision"],
+    [film, "Film publication reference or retirement in progress"]] as const) {
+    const inspect = page.getByRole("button", { name: `Inspect ${item.label}` });
+    const row = page.locator("#upload-list li").filter({ has: inspect });
+    await expect(row).toContainText(reason);
+    await expect(row).not.toContainText(/No saved .*uses/);
+    await inspect.click();
+    await expect(dialog.getByRole("status")).toContainText(reason);
+    await expect(dialog).not.toContainText(/No saved .*uses|Published film|Used on the live site/);
+    await expect(dialog.getByRole("button", { name: "Delete file" })).toHaveCount(0);
+    if (item === film) await expect(dialog.getByRole("status")).toContainText("Ready to preview and publish with a project");
+    await dialog.getByRole("button", { name: "Close" }).click();
+  }
+  const inspectPlaced = page.getByRole("button", { name: "Inspect Placed film" });
+  await expect(page.locator("#upload-list li").filter({ has: inspectPlaced })).toContainText("8 saved project uses");
+  await inspectPlaced.click();
+  await expect(dialog).toContainText("Showing 2 of 8 saved project uses.");
+  await expect(dialog.getByRole("link", { name: "Earlier cut · Saved history · Revision 3" })).toBeVisible();
+  await expect(dialog.getByRole("status")).toContainText("Used on the live site.");
+  await expect(dialog.getByRole("status")).toContainText("Ready to preview. Film processing continues before publication.");
+});
+
 test("media browsing and revision operations are unavailable outside Anya's editor session", async ({ request }) => {
   const api = "/api/admin/publishing";
   for (const url of [`${api}/media?kind=image`, `${api}/posts/${id}/history`, `${api}/uploads`, `${api}/uploads/${id}/pdf`]) {
@@ -1011,7 +1451,7 @@ test.describe("touch block commands", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   test("touch selection keeps the query selection and cancellation creates no extra block", async ({ page }) => {
     await openEditor(page);
-    const body = page.getByRole("textbox", { name: "Post body" });
+    const body = page.getByRole("textbox", { name: "Project body" });
     await body.tap(); await page.keyboard.type("/h2");
     await page.getByRole("option", { name: "Heading (H2)", exact: true }).tap();
     await expect(page.locator('#post-body [data-content-type="heading"]')).toHaveCount(1);

@@ -1,0 +1,89 @@
+<dialog id="homepage-review" class="cms-review" aria-labelledby="homepage-review-title" aria-describedby="homepage-review-note">
+  <h2 id="homepage-review-title" class="text-lg font-medium">Review homepage changes</h2>
+  <p id="homepage-review-note" class="text-sm">These are the changes that will go live.</p>
+  <ul id="homepage-review-sections" class="list-disc space-y-2 pl-5 text-sm"></ul>
+  <section id="homepage-review-biography" class="space-y-2" aria-labelledby="homepage-review-biography-title" hidden>
+    <h3 id="homepage-review-biography-title" class="text-sm font-medium">Biography destinations</h3>
+    <dl class="space-y-2 wrap-anywhere text-sm"></dl>
+  </section>
+  <p id="homepage-review-error" role="alert" class="cms-field-error"></p>
+  <div class="flex flex-wrap gap-2">
+    <button id="homepage-publish-confirm" class="cms-action" data-tone="primary" type="button">Publish changes</button>
+    <form method="dialog"><button class="cms-action" data-tone="secondary" autofocus>Cancel</button></form>
+  </div>
+</dialog>
+
+<dialog id="homepage-preview-dialog" class="cms-review homepage-preview-dialog" aria-labelledby="homepage-preview-title">
+  <h2 id="homepage-preview-title" class="text-lg font-medium">Private homepage preview</h2>
+  <div class="flex flex-wrap gap-2" role="group" aria-label="Preview controls">
+    <button id="homepage-desktop" class="cms-action" data-tone="secondary" type="button" aria-pressed="true">Desktop</button>
+    <button id="homepage-mobile" class="cms-action" data-tone="secondary" type="button" aria-pressed="false">Mobile</button>
+    <form method="dialog"><button class="cms-action" data-tone="secondary" autofocus>Close preview</button></form>
+  </div>
+  <p id="homepage-preview-status" role="status" class="text-sm"></p>
+  <div id="homepage-preview-container"></div>
+</dialog>
+
+<dialog id="homepage-history-dialog" class="cms-review" aria-labelledby="homepage-history-title">
+  <h2 id="homepage-history-title" class="text-lg font-medium">Homepage history</h2>
+  <p class="text-sm">Restoring creates a private draft. It leaves the live homepage unchanged.</p>
+  <p id="homepage-history-page-status" role="status" class="text-sm"></p>
+  <p id="homepage-history-status" role="status" class="text-sm"></p>
+  <div id="homepage-history-controls" class="space-y-4" hidden>
+    <label class="cms-field" for="homepage-history-version"><span class="cms-field-label">Saved revision</span>
+      <select id="homepage-history-version"></select>
+    </label>
+    <div id="homepage-history-comparison" class="history-comparison" hidden>
+      <section><h3 class="font-medium">Selected revision</h3><pre id="homepage-history-selected"></pre></section>
+      <section><h3 class="font-medium">Current editor</h3><pre id="homepage-history-current"></pre></section>
+    </div>
+    <p id="homepage-history-warning" class="text-sm"></p>
+    <div class="flex flex-wrap gap-2">
+      <button id="homepage-history-restore" class="cms-action" data-tone="primary" type="button">Restore as draft</button>
+      <button id="homepage-history-export" class="cms-action" data-tone="secondary" type="button">Download current copy</button>
+    </div>
+  </div>
+  <button id="homepage-history-more" class="cms-action" data-tone="secondary" type="button" hidden>Older versions</button>
+  <form method="dialog"><button class="cms-action" data-tone="secondary" autofocus>Close history</button></form>
+</dialog>
+
+<dialog id="homepage-recovery-dialog" class="cms-review" aria-labelledby="homepage-recovery-title">
+  <h2 id="homepage-recovery-title" class="text-lg font-medium">Latest saved homepage</h2>
+  <p class="text-sm">This version is shown separately. Your local edits remain in the editor until you choose to load it.</p>
+  <p id="homepage-recovery-status" role="status" class="text-sm"></p>
+  <div id="homepage-recovery-comparison" class="history-comparison" hidden>
+    <section><h3 class="font-medium">Latest saved draft</h3><pre id="homepage-latest-draft"></pre></section>
+    <section><h3 class="font-medium">Current editor</h3><pre id="homepage-local-draft"></pre></section>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <button id="homepage-load-latest" class="cms-action" data-tone="primary" type="button" disabled>Replace local edits with latest draft</button>
+    <form method="dialog"><button class="cms-action" data-tone="secondary" autofocus>Keep editing</button></form>
+  </div>
+</dialog>
+
+<dialog id="resume-review" class="cms-review" aria-labelledby="resume-review-title" aria-describedby="resume-review-note">
+  <h2 id="resume-review-title" class="text-lg font-medium"></h2>
+  <p id="resume-review-note" class="text-sm"></p>
+  <p id="resume-review-file" class="wrap-anywhere text-sm"></p>
+  <label id="resume-review-contact-field" class="cms-field" for="resume-review-contact">
+    <span class="cms-field-label">Contact wording to publish</span>
+    <textarea id="resume-review-contact" rows="4" maxlength="600" aria-describedby="resume-review-contact-help"></textarea>
+  </label>
+  <p id="resume-review-contact-help" class="text-sm"></p>
+  <p id="resume-review-preview" class="wrap-anywhere text-sm"></p>
+  <p id="resume-review-destinations" class="wrap-anywhere text-sm" hidden></p>
+  <p id="resume-review-status" role="status" class="text-sm"></p>
+  <p id="resume-review-error" role="alert" class="cms-field-error"></p>
+  <div class="flex flex-wrap gap-2">
+    <button id="resume-confirm" class="cms-action" data-tone="primary" type="button"></button>
+    <form method="dialog"><button class="cms-action" data-tone="secondary" autofocus>Cancel</button></form>
+  </div>
+</dialog>
+
+<style>
+  .cms .homepage-preview-dialog { width: min(96rem, 94vw); }
+  .cms .homepage-preview-dialog [aria-pressed="true"] {
+    background-color: var(--cms-ink);
+    color: var(--cms-canvas);
+  }
+</style>

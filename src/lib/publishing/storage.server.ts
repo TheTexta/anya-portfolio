@@ -3,9 +3,8 @@ import { DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCom
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { env } from "../cms/config.server";
 import { HttpError } from "../cms/http.server";
-import { IMAGE_TYPES, normalizePreview } from "../cms/images.server";
 import { databaseError } from "./database.server";
-import { identifier } from "./content";
+import { identifier, type ImageDimensions } from "./content";
 
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 type Asset = { id: string; kind: "image" | "pdf"; storage_key: string; sha256: string; size: number; content_type: string };
@@ -78,13 +77,13 @@ async function putVerified(key: string, bytes: Uint8Array, contentType: string) 
 }
 
 /** Bound the body before multipart parsing, including requests without Content-Length. */
-export async function readUpload(request: Request): Promise<File> {
+export async function readUploadForm(request: Request): Promise<FormData> {
   const contentType = request.headers.get("content-type") || "";
   const limit = MAX_FILE_BYTES + 64 * 1024;
   if (!/^multipart\/form-data;/.test(contentType)) throw new HttpError(415, "Send the file as multipart form data.");
   if (Number(request.headers.get("content-length")) > limit) throw new HttpError(413, "Choose a file no larger than 4 MB.");
   const reader = request.body?.getReader();
-  if (!reader) throw new HttpError(400, "Choose a file first.");
+  if (!reader) throw new HttpError(400, "The upload request is empty.");
   const chunks: Uint8Array[] = [];
   let size = 0;
   while (true) {
@@ -95,16 +94,22 @@ export async function readUpload(request: Request): Promise<File> {
     chunks.push(value);
   }
   try {
-    const form = await new Response(Buffer.concat(chunks), { headers: { "Content-Type": contentType } }).formData();
-    const file = form.get("file");
-    if (!(file instanceof File) || !file.size || file.size > MAX_FILE_BYTES || form.getAll("file").length !== 1) {
-      throw new HttpError(400, "Choose one file no larger than 4 MB.");
-    }
-    return file;
-  } catch (error) {
-    if (error instanceof HttpError) throw error;
+    return await new Response(Buffer.concat(chunks), { headers: { "Content-Type": contentType } }).formData();
+  } catch {
     throw new HttpError(400, "The upload could not be read. Choose the file again.");
   }
+}
+
+export function uploadFile(form: FormData): File {
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size || file.size > MAX_FILE_BYTES || form.getAll("file").length !== 1) {
+    throw new HttpError(400, "Choose one file no larger than 4 MB.");
+  }
+  return file;
+}
+
+export async function readUpload(request: Request): Promise<File> {
+  return uploadFile(await readUploadForm(request));
 }
 
 export function validatePdf(bytes: Uint8Array): void {
@@ -124,10 +129,13 @@ export async function uploadAsset(client: SupabaseClient, userId: string, file: 
   if (!original.length || original.length > MAX_FILE_BYTES) throw new HttpError(413, "Choose a file no larger than 4 MB.");
   const id = randomUUID();
   let bytes: Uint8Array;
+  let dimensions: ImageDimensions | undefined;
   if (kind === "image") {
+    const { IMAGE_TYPES, normalizePreview } = await import("../cms/images.server");
     if (!IMAGE_TYPES.includes(file.type as typeof IMAGE_TYPES[number])) throw new HttpError(415, "Choose a JPEG, PNG, or WebP image.");
     const normalized = await normalizePreview(original);
     bytes = normalized.bytes;
+    dimensions = { width: normalized.width, height: normalized.height };
     await putVerified(`work/originals/${id}`, original, file.type);
   } else {
     if (file.type !== "application/pdf") throw new HttpError(415, "Choose a PDF resume.");
@@ -139,13 +147,14 @@ export async function uploadAsset(client: SupabaseClient, userId: string, file: 
   const hash = await putVerified(key, bytes, contentType);
   const { error } = await client.from("anya_work_assets").insert({
     id, kind, storage_key: key, sha256: hash, size: bytes.length, content_type: contentType, created_by: userId,
+    ...(dimensions && { width: dimensions.width, height: dimensions.height }),
   });
   // Orphaned verified objects are retained, never broadly deleted on failure.
   databaseError(error);
   return { id, url: `/api/admin/publishing/images/${id}` };
 }
 
-export async function readAsset(client: SupabaseClient, id: string, kind: "image" | "pdf") {
+async function registeredAsset(client: SupabaseClient, id: string, kind: "image" | "pdf") {
   identifier(id);
   const { data, error } = await client.from("anya_work_assets").select("id, kind, storage_key, sha256, size, content_type")
     .eq("id", id).eq("kind", kind).maybeSingle();
@@ -154,7 +163,20 @@ export async function readAsset(client: SupabaseClient, id: string, kind: "image
   const asset = data as Asset;
   const expectedKey = kind === "image" ? `work/images/${id}.webp` : `work/resumes/${id}.pdf`;
   if (asset.storage_key !== expectedKey) throw new HttpError(503, "The stored file could not be verified.");
+  return asset;
+}
+
+export async function readAsset(client: SupabaseClient, id: string, kind: "image" | "pdf") {
+  const asset = await registeredAsset(client, id, kind);
   return { asset, bytes: await readVerified(asset.storage_key, asset.size, asset.sha256) };
+}
+
+export async function hasStoredResume(id: string, size: number, signal: AbortSignal): Promise<boolean> {
+  identifier(id);
+  if (!Number.isInteger(size) || size < 1 || size > MAX_FILE_BYTES) return false;
+  const { client, bucket } = storage(1);
+  const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: `work/resumes/${id}.pdf` }), {abortSignal:signal});
+  return head.ContentLength === size;
 }
 
 export function assetResponse(bytes: Uint8Array, kind: "image" | "pdf"): Response {

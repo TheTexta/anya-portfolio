@@ -14,7 +14,8 @@ function sourceIdentity(url: string, video: HTMLVideoElement) {
 
 /** Prefer MSE for seamless quality switches; retain native-only Safari playback. */
 export function attachVideoPlayback(
-  video: HTMLVideoElement, url: string, quality?: VideoQualityHost, mode: "film" | "preview" = "film",
+  video: HTMLVideoElement, url: string, quality?: VideoQualityHost, mode: "film" | "preview" | "project" = "film",
+  resumeAt?: number,
 ): () => void {
   let disposed = false;
   let player: import("hls.js").default | undefined;
@@ -40,14 +41,14 @@ export function attachVideoPlayback(
     video.addEventListener("seeking", updateCrop, { signal: controller.signal });
     updateCrop();
   }
-  const start = Number(video.dataset.start) || 0;
+  const start = resumeAt ?? (Number(video.dataset.start) || 0);
   if (start > 0) {
     // Native HLS and automatic loops can return to the encoded black leader.
     const skipLeader = () => {
       if (video.currentTime < start - 0.01 && video.duration > start) video.currentTime = start;
     };
-    video.addEventListener("loadedmetadata", skipLeader, { signal: controller.signal });
-    video.addEventListener("seeking", skipLeader, { signal: controller.signal });
+    video.addEventListener("loadedmetadata", skipLeader, { once: true, signal: controller.signal });
+    if (video.loop) video.addEventListener("seeking", skipLeader, { signal: controller.signal });
   }
   const nativeSupported = !!video.canPlayType("application/vnd.apple.mpegurl");
   let manifestParsed = false;
@@ -102,11 +103,15 @@ export function attachVideoPlayback(
       const state = pending;
       pending = undefined;
       if (!state) return;
-      if (state.time > 0) {
+      // Clear a native poster at zero without undoing an authored opening seek.
+      const pausedAtStart = !state.playing && video.poster && video.currentTime === 0;
+      if (state.time > 0 || pausedAtStart) {
         try { video.currentTime = Number.isFinite(video.duration) ? Math.min(state.time, video.duration) : state.time; }
         catch { /* Some native streams are not seekable until their first frame. */ }
       }
-      if (state.playing) tryPlay(request);
+      // Project playback already requested play at the handoff. A pause before
+      // metadata arrives belongs to the current visibility or user intent.
+      if (state.playing && (mode !== "project" || !video.paused)) tryPlay(request);
       else video.pause();
     };
     video.addEventListener("loadedmetadata", restoreMetadata, { once: true });
@@ -158,6 +163,7 @@ export function attachVideoPlayback(
   }
   function startNative(state = pending) {
     if (disposed || usingNative) return;
+    if (!state && mode === "project") state = snapshot();
     usingNative = true;
     player?.destroy();
     player = undefined;
@@ -218,7 +224,9 @@ export function attachVideoPlayback(
     // interrupted native switch's state in that case too.
     if (pending) restorePending(++nativeRequest);
     hls.loadSource(url);
+    const handoff = mode === "project" && !video.paused;
     hls.attachMedia(video);
+    if (handoff && video.paused) tryPlay(nativeRequest);
     if (!video.paused) startLoading();
   }).catch(() => {
     if (!disposed) {
@@ -251,8 +259,20 @@ export function attachVideoPlayback(
 }
 
 /** One presentation prop; playback and fullscreen remain tied to the original video. */
-export function createFilmPlayer(video: HTMLVideoElement, options: Omit<VideoPlayerOptions, "attachSource"> = {}) {
-  return enhanceVideoPlayer(video, {
-    ...options, onMeasurement: options.onMeasurement ?? localVideoDiagnostics(), attachSource: attachVideoPlayback,
+export function createFilmPlayer(
+  video: HTMLVideoElement, options: Omit<VideoPlayerOptions, "attachSource"> = {}, mode: "film" | "project" = "film",
+) {
+  let resumeAt: number | undefined;
+  const header = video.hasAttribute("data-project-film") && video.ownerDocument.querySelector("body > header");
+  const player = enhanceVideoPlayer(video, {
+    ...(header && { qualityMenuTopInset: () => header.getBoundingClientRect().bottom }),
+    ...options, onMeasurement: options.onMeasurement ?? localVideoDiagnostics(),
+    attachSource: (video, url, quality) => attachVideoPlayback(video, url, quality, mode, resumeAt),
   });
+  if (mode === "film" && !video.dataset.start) return player;
+  return { ...player, setSource(url: string, source?: Parameters<typeof player.setSource>[1]) {
+    if (!source?.preserve) resumeAt = undefined;
+    else if (video.readyState >= 1 || video.currentTime > 0) resumeAt = video.currentTime;
+    player.setSource(url, source);
+  } };
 }

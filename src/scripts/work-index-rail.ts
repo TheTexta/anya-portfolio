@@ -1,22 +1,28 @@
-export function initWorkRail(menu: HTMLElement, reduce: MediaQueryList) {
+import { motionDuration } from "./motion-duration";
+
+export function initWorkRail(
+  menu: HTMLElement,
+  reduce: MediaQueryList,
+  desktop: MediaQueryList,
+  sheetToggle: HTMLElement,
+) {
   const header = menu.closest("header")!;
-  const categories = Array.from(menu.querySelectorAll<HTMLDetailsElement>("[data-work-category]"));
+  const details = menu.querySelector("details")!;
+  const summary = details.querySelector("summary")!;
+  const panel = details.querySelector<HTMLElement>("[data-fold-panel]")!;
   const hover = matchMedia("(hover: hover) and (pointer: fine)");
-  const animations = new Map<HTMLDetailsElement, Animation>();
-  let openedByHover: HTMLDetailsElement | undefined;
+  type Disclosure = "closed" | "hover" | "pinned";
+  let state: Disclosure = "closed";
+  let transition: Animation | undefined;
 
-  function expanded(details: HTMLDetailsElement) {
-    return details.querySelector("summary")!.getAttribute("aria-expanded") === "true";
-  }
-
-  function reveal(details: HTMLDetailsElement, open: boolean, instant = false) {
-    const summary = details.querySelector("summary")!;
-    if (!instant && summary.getAttribute("aria-expanded") === String(open)) return;
-    const panel = details.querySelector<HTMLElement>(":scope > [data-fold-panel]")!;
-    const previous = animations.get(details);
-    const current = previous && getComputedStyle(header).getPropertyValue("--project-edge");
-    previous?.cancel();
-    animations.delete(details);
+  function reveal(next: Disclosure, instant = false) {
+    const open = next !== "closed";
+    const wasOpen = state !== "closed";
+    state = next;
+    if (!instant && open === wasOpen) return;
+    const current = transition && getComputedStyle(header).getPropertyValue("--project-edge");
+    transition?.cancel();
+    transition = undefined;
     summary.setAttribute("aria-expanded", String(open));
     panel.inert = !open;
     function finish() {
@@ -29,79 +35,69 @@ export function initWorkRail(menu: HTMLElement, reduce: MediaQueryList) {
     // through the transparent part of the header, including on reversal.
     details.open = true;
     const top = header.offsetHeight;
-    const closed = document.body.hasAttribute("data-opening") ? header.style.getPropertyValue("--edge") : `${top}px`;
+    const closed = document.body.hasAttribute("data-opening") ? "var(--edge, 0px)" : `${top}px`;
     const full = `${top + panel.offsetHeight}px`;
     panel.style.setProperty("--fold-inset", `max(0px, 100% + ${top}px - var(--project-edge))`);
     const animation = header.animate({
       "--project-edge": [current || (open ? closed : full), open ? full : closed],
     }, {
-      duration: open ? 220 : 160, easing: "cubic-bezier(0.25, 0.55, 0.4, 1)", fill: "both",
+      duration: motionDuration(header, open ? "normal" : "fast"),
+      easing: "cubic-bezier(0.25, 0.55, 0.4, 1)", fill: "both",
     });
-    animations.set(details, animation);
+    transition = animation;
     void animation.finished.then(() => {
-      if (animations.get(details) !== animation) return;
-      animations.delete(details);
+      if (transition !== animation) return;
+      transition = undefined;
       finish();
       animation.cancel();
     }, () => { /* Interrupted by a reversal or a change in motion preference. */ });
   }
 
-  function choose(category: HTMLDetailsElement, open: boolean, instant = false) {
-    if (open) for (const other of categories) {
-      if (other !== category && expanded(other)) reveal(other, false, instant);
-    }
-    reveal(category, open, instant);
-  }
+  reveal(details.open ? "pinned" : "closed", true);
   reduce.addEventListener("change", () => {
-    if (reduce.matches) for (const details of animations.keys()) reveal(details, expanded(details), true);
+    if (reduce.matches && transition) reveal(state, true);
   });
-  for (const category of categories) {
-    // Native exclusive disclosure is the no-JS fallback. Motion controls when
-    // closing panels actually leave the layout after enhancement.
-    category.removeAttribute("name");
-    reveal(category, category.open, true);
-    category.addEventListener("pointerenter", (event) => {
-      if (!hover.matches || event.pointerType === "touch") return;
-      // Keep a keyboard user's active link visible if the pointer crosses the rail.
-      if (menu.querySelector("a:focus-visible")) return;
-      if (!expanded(category)) {
-        choose(category, true);
-        openedByHover = category;
-      }
-    });
-    category.querySelector("summary")!.addEventListener("click", (event) => {
-      // Clicking a transient hover disclosure pins it instead of immediately closing.
-      event.preventDefault();
-      if (!(event.detail && expanded(category) && openedByHover === category)) choose(category, !expanded(category));
-      openedByHover = undefined;
-    });
-  }
+  details.addEventListener("pointerenter", event => {
+    if (hover.matches && event.pointerType !== "touch" && state === "closed") reveal("hover");
+  });
+  summary.addEventListener("click", event => {
+    event.preventDefault();
+    reveal(state === "pinned" ? "closed" : "pinned");
+    summary.focus({ preventScroll: true });
+  });
   menu.addEventListener("pointerleave", () => {
-    if (openedByHover && !openedByHover.contains(document.activeElement)) {
-      reveal(openedByHover, false);
-      openedByHover = undefined;
-    }
+    if (state === "hover" && !menu.contains(document.activeElement)) reveal("closed");
   });
-  function dismiss(restoreFocus = false, instant = false) {
-    const active = categories.find(expanded);
-    if (active) {
-      reveal(active, false, instant);
-      if (restoreFocus) active.querySelector("summary")?.focus();
-      openedByHover = undefined;
-    }
+  panel.addEventListener("focusin", event => {
+    if (transition && event.target instanceof Element && event.target.matches(":focus-visible")) reveal(state, true);
+  });
+  function dismiss() {
+    if (state === "closed") return false;
+    const returnFocus = menu.contains(document.activeElement);
+    reveal("closed");
+    if (returnFocus) summary.focus({ preventScroll: true });
+    return true;
   }
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") dismiss(menu.contains(document.activeElement));
+  let pressingInside = false;
+  document.addEventListener("pointerdown", event => {
+    pressingInside = event.target instanceof Node && menu.contains(event.target);
+    if (!pressingInside) reveal("closed");
   });
-  document.addEventListener("pointerdown", (event) => {
-    if (!menu.contains(event.target as Node)) dismiss();
+  for (const type of ["pointerup", "pointercancel", "keydown"]) {
+    document.addEventListener(type, () => { pressingInside = false; });
+  }
+  menu.addEventListener("focusout", event => {
+    // WebKit moves focus to the page between pointerdown and click on a link.
+    if (pressingInside) return;
+    if (!(event.relatedTarget instanceof Node) || !menu.contains(event.relatedTarget)) reveal("closed");
   });
-  menu.addEventListener("focusout", (event) => {
-    if (!menu.contains(event.relatedTarget as Node | null)) dismiss();
+  window.addEventListener("scroll", () => {
+    if (state === "hover") dismiss();
+  }, { passive: true });
+  desktop.addEventListener("change", () => {
+    const returnFocus = menu.contains(document.activeElement);
+    reveal("closed", true);
+    if (!desktop.matches && returnFocus) sheetToggle.focus({ preventScroll: true });
   });
-  matchMedia("(min-width: 64rem)").addEventListener("change", () => dismiss(false, true));
-  return (link: HTMLElement) => {
-    const category = link.closest<HTMLDetailsElement>("[data-work-category]");
-    if (category) choose(category, true, true);
-  };
+  return { dismiss, restore: () => reveal("pinned", true) };
 }

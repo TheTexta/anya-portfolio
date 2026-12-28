@@ -38,6 +38,46 @@ test("the media opt-in preserves the existing film list and gates shared API rea
   if (enabled) expect(await authenticated.json()).toEqual({ items: [], total: 0 });
 });
 
+test("CMS-029: Media search follows catalogue results and identifies saved uses", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openMedia(page);
+  const still = {
+    ...film, kind: "image", label: "Still from the first rehearsal", placements: 2, usedInPublishedProject: true,
+    locations: [{ title: "First cut", postId: film.id, visibility: "published", revision: 4 }],
+    blocked: "This file is in use.",
+  };
+  const queries: string[] = [];
+  await page.route("**/api/admin/publishing/uploads?*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    queries.push(query.toString());
+    const items = query.get("q") === "First cut" ? [still] : [film];
+    if (query.get("q") && query.get("offset") === "0") {
+      return route.fulfill({ json: { items: [], more: true, nextOffset: 96 } });
+    }
+    return route.fulfill({ json: { items, more: false } });
+  });
+  await page.route(`**/api/admin/publishing/uploads/${still.id}?*`, route => route.fulfill({ json: still }));
+  await page.getByLabel("Show", { exact: true }).selectOption("image");
+  await page.getByLabel("Search Media", { exact: true }).fill("First cut");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.locator("#upload-status")).toContainText("Choose Next to search more uploads");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.locator("#upload-list")).toContainText("2 saved project uses");
+  expect(queries).toContain("kind=image&offset=96&q=First+cut");
+  const inspect = page.getByRole("button", { name: "Inspect Still from the first rehearsal" });
+  await inspect.click();
+  const dialog = page.getByRole("dialog", { name: still.label });
+  await expect(dialog.getByRole("link", { name: "First cut · Published project · Revision 4", exact: true })).toBeVisible();
+  await expect(dialog).toContainText("Showing 1 of 2 saved project uses.");
+  await expect(dialog).toContainText("Used on the live site.");
+  await expect(dialog.getByRole("button", { name: "Delete file" })).toBeHidden();
+  expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(inspect).toBeFocused();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(page.getByLabel("Search Media", { exact: true })).toBeFocused();
+});
+
 test("the shared route rejects cross-origin writes, films, and publication operations", async ({ page }) => {
   test.skip(!enabled, "Shared media is intentionally disabled.");
   await openMedia(page);

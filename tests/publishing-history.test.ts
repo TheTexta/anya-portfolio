@@ -17,7 +17,9 @@ const [film, social, tvm] = DEFAULT_CATEGORIES;
 const blocks = [
   { type: "paragraph", text: "A film project.", links: [{ start: 2, end: 6, href: "https://example.com/" }] },
   { type: "image", assetId: image, alt: "A still", caption: "Private image caption" },
-  { type: "video", videoId: "original-video", caption: "Private film caption" },
+  { type: "video", videoId: "original-video", caption: "Private film caption",
+    track: {kind:"captions",language:"en",vtt:"WEBVTT\n\n00:00.100 --> 00:04.000\n[Door opens]"},
+    transcript: "The door opens." },
 ];
 const isStatus = (status: number) => (error: unknown) => error instanceof HttpError && error.status === status;
 
@@ -60,13 +62,13 @@ async function setup(beforeHistory?: (db: PGlite) => Promise<void>) {
         assert.equal(table, "anya_work_post_history");
         const filters: [string, unknown][] = [];
         const query = {
-          select: (columns: string) => { assert.equal(columns, "title, category_id, blocks"); return query; },
+          select: (columns: string) => { assert.equal(columns, "title, category_id, blocks, project_details"); return query; },
           eq: (key: string, value: unknown) => { filters.push([key, value]); return query; },
           maybeSingle: async () => {
             assert.deepEqual(filters.map(([key]) => key), ["post_id", "revision"]);
             try {
               const result = await db.query(
-                `select title, category_id, blocks from public.anya_work_post_history where post_id = $1 and revision = $2`,
+                `select title, category_id, blocks, project_details from public.anya_work_post_history where post_id = $1 and revision = $2`,
                 filters.map(([_, value]) => value),
               );
               return { data: result.rows[0] || null, error: null };
@@ -112,7 +114,7 @@ test("draft history captures the initial version, manual/idle saves and existing
     await savePost(s.client, post, { revision: 0, title: "Manual save", categoryId: film.id, blocks });
     await savePost(s.client, post, { revision: 1, title: "Idle autosave", categoryId: film.id, blocks });
     assert.deepEqual(await readHistoryVersion(s.client, post, "1"), {
-      revision: 1, title: "Manual save", categoryId: film.id, blocks,
+      revision: 1, title: "Manual save", categoryId: film.id, blocks, projectDetails: {},
     });
     await assert.rejects(readHistoryVersion(s.client, otherPost, "1"), isStatus(404));
     for (const cursor of ["01", "-1", "1e2", "2000000001"]) {
@@ -154,6 +156,49 @@ test("history is read-only/service-only with RLS even if a direct read is accide
     assert.deepEqual((await s.db.query(`
       select relrowsecurity from pg_class where oid = 'public.anya_work_post_history'::regclass
     `)).rows, [{ relrowsecurity: true }]);
+  } finally { await s.db.close(); }
+});
+
+test("ACCESS-018: registered dimensions survive draft, history, publication and private restore", async () => {
+  const s = await setup();
+  const legacyId = "00000000-0000-4000-8000-000000000302";
+  const placed = { type: "image", assetId: image, alt: "A portrait", caption: "An independent caption" };
+  const legacy = { ...placed, assetId: legacyId };
+  const dimensions = { width: 512, height: 1024 };
+  const untrusted = { width: 1024, height: 1 };
+  const expected = [{ ...placed, dimensions }, legacy];
+  try {
+    await s.create();
+    const register = (id: string, width: number | null, height: number | null) =>
+      s.db.query(`insert into public.anya_work_assets(id, kind, storage_key, sha256, size, content_type, created_by, width, height)
+        values ($1,'image',$2,$3,100,'image/webp',$4,$5,$6)`,
+      [id, `work/images/${id}.webp`, "a".repeat(64), editor, width, height]);
+    await assert.rejects(register(image, 512, null), { code: "23514" });
+    await assert.rejects(register(image, 1025, 100), { code: "23514" });
+    await register(image, dimensions.width, dimensions.height);
+    await register(legacyId, null, null);
+    // A legacy writer can omit dimensions; a supplied pair cannot override verified data.
+    const submitted = [{ ...placed, dimensions: untrusted }, { ...legacy, dimensions: untrusted }];
+    const saved = await s.call<{ blocks: unknown }>("anya_work_save_post", [
+      post, 0, "With images", film.id, JSON.stringify(submitted),
+    ]);
+    assert.deepEqual(saved.blocks, expected);
+    assert.deepEqual((await readHistoryVersion(s.client, post, "1")).blocks, expected);
+    const { publishedRevision, catalogueRevision } = await s.call<{ publishedRevision: number; catalogueRevision: string }>("anya_work_review_snapshot");
+    const review = [publishedRevision, catalogueRevision];
+    await s.call("anya_work_begin_reviewed_publication", [post, 1, operation, ...review]);
+    await assert.rejects(s.call("anya_work_finish_reviewed_publication", [
+      operation, JSON.stringify([{ ...placed, assetId: legacyId }, legacy]), ...review,
+    ]), /Media not ready/);
+    await s.call("anya_work_finish_reviewed_publication", [operation, JSON.stringify([placed, legacy]), ...review]);
+    await savePost(s.client, post, { revision: 2, title: "Private rewrite", categoryId: film.id, blocks: [] });
+    const restored = await restoreDraft(s.client, post, { revision: 3, sourceRevision: 1 });
+    assert.deepEqual(restored.blocks, expected.map(block => ({ ...block, url: `/api/admin/publishing/images/${block.assetId}` })));
+    assert.deepEqual((await readHistoryVersion(s.client, post, "4")).blocks, expected);
+    await s.db.exec("set role anon");
+    assert.deepEqual((await s.db.query("select title, blocks from public.anya_work_published_posts")).rows,
+      [{ title: "With images", blocks: expected }]);
+    await assert.rejects(s.db.query("select width, height from public.anya_work_assets"), { code: "42501" });
   } finally { await s.db.close(); }
 });
 
@@ -200,13 +245,17 @@ test("restore creates a validated new private draft, returns the full admin post
     await s.create();
     await s.media();
     await savePost(s.client, post, { revision: 0, title: "Version to restore", categoryId: film.id, blocks });
-    await s.call("anya_work_begin_publication", [post, 1, "publish", operation]);
+    const { publishedRevision, catalogueRevision } = await s.call<{ publishedRevision: number; catalogueRevision: string }>("anya_work_review_snapshot");
+    const review = [publishedRevision, catalogueRevision];
+    await s.call("anya_work_begin_reviewed_publication", [post, 1, operation, ...review]);
     await s.db.exec("update public.anya_work_video_refs set synced = true where desired");
     const publishedBlocks = blocks.map((block) => block.type === "video" ? {
       ...block, playbackUrl: "https://media.example.test/published/index.m3u8",
     } : block);
-    await s.call("anya_work_finish_publication", [operation, JSON.stringify(publishedBlocks)]);
-    await savePost(s.client, post, { revision: 2, title: "A newer private draft", categoryId: social.id, blocks: [] });
+    await s.call("anya_work_finish_reviewed_publication", [operation, JSON.stringify(publishedBlocks), ...review]);
+    const projectDetails = { role: "Editor", homepageExcerpt: "New private excerpt." };
+    await savePost(s.client, post, { revision: 2, title: "A newer private draft", categoryId: social.id, blocks: [], projectDetails });
+    assert.deepEqual((await readHistoryVersion(s.client, post, "3")).projectDetails, projectDetails);
     const publicBefore = (await s.db.query("select * from public.anya_work_published_posts")).rows;
     const refsBefore = (await s.db.query("select * from public.anya_work_video_refs")).rows;
     const journalBefore = (await s.db.query("select * from public.anya_work_publications")).rows;
@@ -216,7 +265,7 @@ test("restore creates a validated new private draft, returns the full admin post
     assert.deepEqual(restored, {
       id: post, title: "Version to restore", slug: "stable-201", categoryId: film.id, revision: 4,
       blocks: blocks.map((block) => block.type === "image" ? { ...block, url: `/api/admin/publishing/images/${image}` } : block),
-      status: "published", hasUnpublishedChanges: true,
+      status: "published", hasUnpublishedChanges: true, projectDetails: {},
     });
     assert.deepEqual(s.calls, ["anya_work_save_post"]);
     assert.deepEqual((await s.db.query("select * from public.anya_work_published_posts")).rows, publicBefore);

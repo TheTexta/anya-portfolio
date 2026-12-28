@@ -1,9 +1,9 @@
-# Paragraph CMS
+# Homepage editor
 
 ## Scope and status
 
-`/admin` is an invitation-only, single-page editor for the introductory paragraph,
-inline project links, case studies, contact details and optional link metadata.
+`/admin` is an invitation-only editor for Biography, Selected work, Contact,
+Résumé, and Project categories. See the [CMS requirements](cms-requirements.md).
 It keeps Astro, vanilla TypeScript, Tailwind utilities, and the public design.
 ProseMirror supplies selection, text editing, and paragraph undo/redo; there is no
 frontend framework or arbitrary-HTML/page-builder capability.
@@ -33,48 +33,52 @@ after undo/redo; there is no separate mutable link registry.
 
 The [shared workspace integration](./shared-workspace.md) covers admin navigation,
 appearance, post media/review/history tools and the optional server-only
-`CMS_ACCESS_MODE=shadow` comparison. Anya's existing membership and special RLS
-remain authoritative; this does not activate shared membership enforcement.
+`CMS_ACCESS_MODE=shadow` comparison. Both modes use the installed
+`anya_is_editor()` adapter and Anya's row-level security policies.
 
-- Type in the paragraph; select words and choose **Add link**. Select a linked
-  phrase or its button below the paragraph to edit its destination. Choose a
-  **Published project** to pin that work or **Custom URL** to enter a URL.
-  For the three original links, **Newest** restores automatic selection.
-  The existing link record stores the full URL; same-origin projects resolve
-  against the public project index when rendering the homepage.
-- **Unlink** keeps the words. Undo/redo covers paragraph text, link marks, preview
-  details, and image selection. Undoing an upload only changes the selection; it
-  never deletes the retained image bytes.
+- In **Biography**, select words and choose **Add link**. Choose a published
+  project, the newest project in a category, or a custom URL. Automatic links
+  follow publication changes. **Unlink** keeps the words. Undo and redo apply
+  to text and links. Older preview metadata and Contact stills remain stored.
 - Paste imports plain text, with line breaks replaced by spaces. One paragraph,
   at most 20,000 UTF-16 code units, 50 links, and 500 text runs is supported. Text
   limits consistently use browser/JavaScript UTF-16 units in the database as well.
-- Destinations must be complete HTTP(S) links without embedded credentials.
-  The editor still shows saved preview details. Preview titles are required;
-  descriptions are optional. Images need alt text. Publishing can still make
-  the image URL public even though the biography does not display it.
-- TVM/Post-Credits bundled images remain selectable. Upload a JPEG, PNG, or WebP
-  of at most 5 MiB and 24 megapixels. Animated images and SVG are not accepted.
-- **Preview paragraph** is an inline preview, not a navigation or publish action.
-  Linked phrases select their preview in the adjacent details area.
-- With work publishing enabled, **Homepage → Case studies** offers three ordered
-  slots. Edit each category label (up to 40 characters) and choose a different published
+- Use complete HTTP or HTTPS links without embedded credentials.
+  The editor checks the 2,048-character limit again after encoding the URL.
+  Direct homepage writes must include the path (use `/` for a bare host)
+  and percent-encode characters that browsers escape. Check older stored
+  destinations for compatibility before rollout. History stays private.
+- With work publishing enabled, **Homepage → Selected work** offers three ordered
+  slots. Leave a label blank to follow its publishing category, or enter up to
+  40 characters. Choose a different published
   project for each, or **Not featured** to leave it empty. **Publish changes** at
-  the top saves these choices and the biography together. Paragraph undo/redo
+  the top opens a review of all changed homepage sections. Check the effective
+  destination of each biography link. The review flags unavailable projects,
+  removed links and automatic choices from the current catalogue. Paragraph undo/redo
   only affects the paragraph. See [project publishing](./work-publishing.md#case-studies)
   for how previews follow published changes.
 - **Homepage → Contact** edits the closing paragraph (up to 600 characters),
   email address and HTTPS LinkedIn URL. Use the words “email” and “LinkedIn”
   in the text to place those links. The preview underlines linked words as you
-  type. A published PDF links “résumé” or adds a link at the end. Use **Publish
-  changes** to save the contact details with the rest of the homepage.
-- **Homepage → Contact stills** is read-only while the photo trail is paused.
-  The grayed-out gallery shows the [bundled frames](../src/assets/SOURCES.md)
-  or your published set. Publishing other changes preserves that selection.
-  Published image URLs remain public, but the homepage does not load the stills.
-- **Publish changes** explicitly replaces the published document. A stale tab
-  cannot overwrite a newer revision. A failure leaves local edits and the prior
-  published document intact. Leaving with edits invokes the browser's native
-  unsaved-change warning. Draft text is not saved across closing/reloading tabs.
+  type. Both links are required. Aim for 100 to 200 characters. For custom
+  copy, include “résumé” before publishing a PDF. Only the original paragraph
+  adapts automatically. Use **Publish changes** to publish Contact with the
+  rest of the homepage.
+- Edits autosave privately. Check the save status before leaving. Preview the draft at
+  desktop and phone widths. History lists 20 revisions per page. Select a
+  revision to load its contents. If a revision cannot be read, choose another.
+  If the newest revision cannot be read, open **History** from the loading
+  error and select an earlier revision. Restoring creates a private draft
+  only if the latest revision is unchanged. The database checks Contact,
+  featured projects and retained stills on both save and restore.
+  Review the changed sections before publishing. Cancel to keep editing.
+  If the published catalogue changes during review, reopen the review to
+  check which projects will appear and which project will lead Selected work.
+  If a save conflicts or remains unconfirmed, preserve your recovery copy
+  and compare the latest saved draft before proceeding. The recovery copy
+  keeps Contact wording from a disputed PDF review separate from the local draft.
+- Follow [résumé publication](work-publishing.md#editing) for joint Contact
+  and PDF publication, replacement, and withdrawal.
 - On session expiry, keep the editing tab open, sign in in another tab at the
   same origin, then retry. Sign-out only ends this browser's session, not sessions
   for other sites using the shared identity provider.
@@ -84,28 +88,66 @@ remain authoritative; this does not activate shared membership enforcement.
 The site-specific migration is
 `supabase/migrations/202611090001_anya_portfolio_cms.sql`. It creates:
 
-- `private.anya_portfolio_editors`: explicit Supabase Auth user IDs for this site.
-  No users are granted access by the migration. Other sites' admin metadata or
-  permissions have no effect here.
+- `private.anya_portfolio_editors`: the original editor list, retained for
+  rollback. The installed adapter checks active Anya membership in the shared CMS.
 - `public.anya_portfolio_content`: one published structured JSON document,
   revision, and publication timestamp. Anonymous/authenticated readers can select
   only the public content columns; direct writes are not granted.
-- `public.anya_publish_portfolio`: authenticated, membership-checked,
-  database-validated publication with a row lock and expected-revision check.
+- `public.anya_publish_portfolio`: the original authenticated publication
+  function. The pending homepage migration limits it to an identical repeat
+  of the live document at the current revision with no conflicting draft.
+  A changed legacy `/api/admin/content` submission must be reviewed in Homepage.
+  The new editor publishes with `anya_homepage_publish_reviewed`.
 - `public.anya_portfolio_assets`: server-managed upload validation/availability
   records. Neither anonymous nor authenticated clients can forge image attestations.
 
-RLS and narrow grants protect the tables. Only the upload lifecycle uses the
-server-only Supabase service-role key, after server-verified site membership;
-ordinary content publication runs with the signed-in user's JWT. The key grants
+RLS and narrow grants protect the tables. Uploads and the publication review
+snapshot use the server-only Supabase service-role key after the server verifies
+site membership. Homepage publication runs with the signed-in user's JWT. The key grants
 broad privileges on the shared Supabase instance, so restrict it to server
 environments and keep it out of logs, browser bundles, screenshots, and commits.
 No shared cross-project membership migration is introduced by this feature.
 
+### International biography domains
+
+The server parses each new link with the URL API. If the signed-in save
+returns `PT428`, the transaction has stopped before writing a draft. The
+server sends only the parsed international hostnames to the service-only
+`anya_homepage_attest_hosts` function. It stores exact ASCII names in
+`private.anya_homepage_idn_hosts`. A subdomain needs its own entry.
+This check establishes that the name parses. It does not check ownership,
+reachability or the contents of the destination.
+
+The editor retries that save once with the same revision and user session.
+An intervening save or revocation still blocks it. CMS-only sites need
+`SUPABASE_SERVICE_ROLE_KEY` for a new international name. Ordinary links and
+previously validated names continue to work without the key.
+If validation fails, change the link or choose **Save draft** to retry.
+Other edits stay in the editor. If the save itself loses its response,
+check the latest saved version before continuing.
+
+Before activation, with writes paused, export the biography link addresses
+from the live document and any retained revisions to private local storage.
+Use one JSON object per line, with a single `href` field. Compare the source
+count with the diagnostic count. For an empty inventory, confirm that the
+source really contains no links.
+
+```sh
+node --import tsx scripts/check-homepage-links.mjs < links.jsonl > hosts.json
+```
+
+Stop on any error. Review invalid or noncanonical rows with the owner before
+changing stored destinations. After the approved migration and before opening
+the editor, pass the validated names from `hosts.json` as `p_hosts` in batches
+of 1–50 to `anya_homepage_attest_hosts` from the trusted server. Skip an empty
+list. Check the live document and restore a representative copy in staging.
+Keep the export and host inventory private. Retain the table on rollback.
+
 Session cookies are HTTP-only, SameSite=Lax, and Secure in production. The server
 validates users through Supabase Auth and rechecks site membership for every
 protected request. State-changing requests require an exact configured Origin;
-no mutation happens on GET. Admin pages/responses are private/no-store, noindex,
+only the first authenticated read can initialise private history from the public
+record. Admin pages/responses are private/no-store, noindex,
 non-frameable, and use no arbitrary user-authored HTML. The public page never
 uses an administrator's session or cookies for its content read.
 
@@ -124,6 +166,9 @@ RLS remains enabled, and neither anonymous nor authenticated clients can call th
 trigger function. The published document checksum and revision 2 were unchanged.
 Do not replay this migration.
 
+The separate `20261227000100_anya_contact_links.sql` checks visible links
+on new writes. See [release order](work-publishing.md#project-details-and-release-order).
+
 ## Image lifecycle
 
 Contact stills use the same lifecycle as biography previews. Migration
@@ -132,8 +177,8 @@ homepage CMS migration. It checks that the optional
 `contactStills` array contains at most 40 distinct published asset IDs under the
 homepage revision lock. Omitted keys retain the previous set for older clients;
 `[]` explicitly clears it. Leave the trigger in place on an application rollback.
-Verify upload, preview, publication and reset with an authorised editor after
-release. No new grants, buckets or environment variables are needed.
+Verify that the editor preserves previously registered files on save, restore
+and publication. The retired controls cannot add or promote new assets.
 
 **Production, 2026-12-12:** Applied `202612120001_anya_case_studies.sql` and
 `20261212211000_anya_contact_stills.sql` in one transaction with their ledger
@@ -148,7 +193,9 @@ The approved production buckets are `anya-portfolio-staging` and `anya-portfolio
 Both use the default jurisdiction and ENAM location. Do not reuse another site's
 buckets or keys.
 
-1. An authorized request creates a pending asset and a 120-second signed PUT to
+The following legacy upload endpoints remain available to authorised clients:
+
+1. An authorised request creates a pending asset and a 120-second signed PUT to
    the private staging bucket at `incoming/<uuid>`. The browser sends directly to
    R2, avoiding Vercel's function-request body limit.
 2. The authenticated finalizer bounds the actual bytes, decodes the image, checks
@@ -159,14 +206,11 @@ buckets or keys.
 3. `/api/admin/uploads/<uuid>` GET is an authenticated, no-store staging preview.
    Staging is never publicly bound or served. Replacement failure retains the
    previous selection.
-4. Publish copies only verified ready bytes to `previews/<uuid>.webp` in the
-   published bucket, reads them back and checks SHA-256, then marks availability.
-   The content RPC refuses unvalidated/unpublished asset IDs and commits the
-   document only after image promotion succeeds.
-5. Published image URLs are immutable under `R2_PUBLIC_BASE_URL`. Public delivery
-   must serve only the published bucket. Publishing explicitly makes these image
-   bytes public, even if a later document commit conflicts/fails; that can leave
-   unreferenced published objects, but never an incomplete replacement paragraph.
+4. Both homepage publication paths require already published image references.
+   The new flow leaves private ready objects in staging. A failed publication
+   cannot promote an image.
+5. Existing `previews/<uuid>.webp` URLs remain immutable under
+   `R2_PUBLIC_BASE_URL`. Public delivery must serve only the published bucket.
 
 No automated deletions or bucket lifecycle rules are installed. Originals,
 validated staging images, replaced images, and failed/unreferenced uploads are
@@ -210,15 +254,10 @@ removal for verified unused private files only, subject to its own rollout gates
 2. For a new instance, apply the migration once through the approved Supabase
    migration process. On the shared production instance, this step is already
    complete; verify the ledger rather than replaying the file.
-   Create/identify the approved Supabase Auth account out of band; do not put its
-   password in source or agent messages. Grant only its verified UUID, for example:
-
-   ```sql
-   insert into private.anya_portfolio_editors (user_id)
-   values ('<approved-auth-user-uuid>');
-   ```
-
-   Revocation removes this Anya-only row; it does not disable the shared account.
+   Confirm the [Anya membership adapter](shared-workspace.md#server-only-access-comparison)
+   before enabling writes. Use the CMS operator workflow to grant or revoke
+   access for the verified account on Anya. Leave the rollback list untouched.
+   Keep account credentials out of source and agent messages.
 3. Copy `.env.example` to an ignored local environment file. Configure
    `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and exact `SITE_URL` (the actual development
    origin locally; the canonical HTTPS origin in production). Set
@@ -332,7 +371,8 @@ reads remain live-only. Cold starts and expired snapshots return a non-cacheable
 
 Before activation, retain a deployment rollback and the seeded JSON. For later
 content rollback, export the current content row to secure storage before an
-approved replacement. Version history/restore UI is intentionally not included.
+approved replacement. Restoring a homepage revision creates a private draft.
+Review that draft before publishing it.
 Disabling `CMS_ENABLED` deliberately shows the original source paragraph, **not**
 the most recently published CMS document. No existing bundled assets are deleted.
 

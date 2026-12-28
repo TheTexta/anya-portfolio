@@ -5,14 +5,20 @@ import { filmPresentation } from "../lib/publishing/film-presentation.server";
 interface Props {
   media: NonNullable<Awaited<ReturnType<typeof loadCaseStudies>>[number]["media"]>;
   class?: string;
+  lead?: boolean;
 }
-const { media, class: className } = Astro.props;
+const { media, class: className, lead } = Astro.props;
 const film = media.videoId ? filmPresentation.get(media.videoId) : undefined;
+const fallback = media.fallbackImage;
 ---
 
 <div class:list={["study-media relative min-w-0 self-start overflow-hidden", className]}
   data-stream={media.stream} data-start={film?.start} data-crop-until={film?.cropUntil}>
-  <img src={film?.poster ?? media.src} alt={media.alt} loading="lazy" decoding="async" class="w-full object-cover"
+  <img src={film?.poster ?? media.src} alt={media.alt} loading={lead ? "eager" : "lazy"}
+    width={media.dimensions?.width} height={media.dimensions?.height}
+    data-fallback-width={fallback?.dimensions?.width} data-fallback-height={fallback?.dimensions?.height}
+    fetchpriority={lead ? "high" : undefined} decoding="async" class="w-full object-cover"
+    data-fallback-src={fallback?.src} data-fallback-alt={fallback?.alt}
     style={{ aspectRatio: film?.crop, objectPosition: film?.position }} />
 </div>
 
@@ -23,5 +29,5 @@ const film = media.videoId ? filmPresentation.get(media.videoId) : undefined;
 
 <style>
   /* The poster establishes the frame before playback, including on phones. */
-  img { aspect-ratio: auto 16 / 9; }
+  img:not([width]) { aspect-ratio: auto 16 / 9; }
 </style>

@@ -3,6 +3,7 @@ import test from "node:test";
 import { invalidatePublicPortfolioCopy, loadPortfolio, loadPublicPortfolio } from "../src/lib/cms/backend.server";
 import { defaultDocument } from "../src/lib/cms/default-content";
 import { defaultContact } from "../src/lib/cms/contact";
+import { hasAvailableResume } from "../src/lib/publishing/resume.server";
 import { PortfolioOutage } from "../src/lib/cms/public-copy.server";
 import { DEFAULT_CATEGORIES } from "../src/lib/publishing/content";
 import { hasPublishedResume, loadCaseStudies, loadPublishedPost, loadWorkIndex } from "../src/lib/publishing/public.server";
@@ -48,6 +49,7 @@ test("anonymous outage fallback is public-only; editor, withdrawn works and rés
       }]);
     }
     if (url.pathname === "/rest/v1/rpc/anya_work_has_resume") return Response.json(state !== "withdrawn");
+    if (url.pathname === "/rest/v1/rpc/anya_live_resume") return Response.json(null);
     throw new Error(`Unexpected fixture path: ${url.pathname}`);
   };
   try {
@@ -75,6 +77,7 @@ test("anonymous outage fallback is public-only; editor, withdrawn works and rés
     state = "withdrawn";
     assert.equal(await loadPublishedPost("published-work"), null);
     assert.equal(await hasPublishedResume(), false);
+    assert.equal(await hasAvailableResume(), false);
     assert.ok((await loadWorkIndex()).categories.every(category => !category.posts.length));
     await assert.rejects(loadPublicPortfolio(), error => !(error instanceof PortfolioOutage));
     state = "outage";

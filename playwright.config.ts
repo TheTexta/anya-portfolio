@@ -29,6 +29,7 @@ export default defineConfig({
         ANYA_VIDEO_RECONCILE_SECRET: "1a".repeat(32), // Synthetic loopback fixture only.
         R2_ACCESS_KEY_ID: "local-test", R2_SECRET_ACCESS_KEY: "local-test",
         R2_STAGING_BUCKET: "local-test-private", R2_PUBLISHED_BUCKET: "local-test-published",
+        ANYA_PUBLISHING_LOCAL_S3_ENDPOINT: "http://127.0.0.1:54329",
         R2_PUBLIC_BASE_URL: "https://images.example.test/anya",
       },
     },

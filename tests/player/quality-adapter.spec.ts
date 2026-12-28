@@ -62,6 +62,59 @@ test("MSE defaults to uncapped ABR; manual selects real highest-bitrate levels w
   expect(result.destroyed).toBe(true);
 });
 
+test("PLAYER-018: project startup survives MSE detachment before native metadata", async ({page}) => {
+  await setup(page);
+  const result = await page.evaluate(async url => {
+    const fixturePath = "/tests/player/quality-fixture.ts", adapterPath = "/src/lib/video-playback.ts";
+    const { fixture, fakeVideo } = await import(fixturePath);
+    const { attachVideoPlayback } = await import(adapterPath);
+    const {video, state} = fakeVideo();
+    video.canPlayType = () => "probably";
+    state.ready = 0;
+    state.time = 0;
+    await video.play();
+    let dispose = () => {};
+    await new Promise<void>(resolve => {
+      dispose = attachVideoPlayback(video, url, {setChoices: () => resolve()}, "project");
+    });
+    const hls = fixture.players.at(-1);
+    hls.destroy = () => video.pause();
+    hls.emit("error", {fatal:true});
+    await Promise.resolve();
+    const playback = {paused:video.paused, source:video.src, failures:state.failures};
+    dispose();
+    return playback;
+  }, master);
+  expect(result).toEqual({paused:false, source:master, failures:0});
+});
+
+test("MEDIA-020: pausing the first native load before metadata retains the authored start", async ({ page }) => {
+  await setup(page);
+  const result = await page.evaluate(async url => {
+    const fixturePath = "/tests/player/quality-fixture.ts", adapterPath = "/src/lib/video-playback.ts";
+    const { fixture, fakeVideo } = await import(fixturePath);
+    const { attachVideoPlayback } = await import(adapterPath);
+    fixture.native = true;
+    const { video, state, metadata } = fakeVideo();
+    video.dataset.start = "6.15";
+    video.poster = "/poster.jpg";
+    state.time = 0;
+    state.ready = 0;
+    state.holdMetadata = true;
+    await video.play();
+    const attached = new Promise<void>(resolve => video.addEventListener("play", () => resolve(), { once: true }));
+    const dispose = attachVideoPlayback(video, url, undefined, "project");
+    await attached;
+    await Promise.resolve();
+    video.pause();
+    metadata();
+    const playback = { paused: video.paused, time: video.currentTime };
+    dispose();
+    return playback;
+  }, master);
+  expect(result).toEqual({ paused: true, time: 6.15 });
+});
+
 test("native manual uses independently signed variants; paused rapid switches preserve time and audio", async ({ page }) => {
   await setup(page);
   const result = await page.evaluate(async (url) => {

@@ -8,6 +8,8 @@ import { defaultDocument } from "../../src/lib/cms/default-content";
 
 const fixture = createMediaLifecycle();
 const { media } = fixture;
+const port = Number(process.env.PLAYER_FIXTURE_PORT ?? 54338);
+const origin = `http://127.0.0.1:${port}`;
 const videoArgs = ["-f", "lavfi", "-i", "testsrc2=size=480x270:rate=24", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100",
   "-t", "60", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "48", "-c:a", "aac"];
 for (const [name, extra] of [
@@ -29,12 +31,17 @@ const token = [Buffer.from('{"alg":"HS256","typ":"JWT"}').toString("base64url"),
 const sample = {
   slug: "player-fixture", title: "Synthetic player fixture", category_id: DEFAULT_CATEGORIES[0]!.id,
   blocks: ["First film", "Second film"].map((caption, index) => ({ type: "video", videoId: `film-${index}`,
-    caption, playbackUrl: "http://127.0.0.1:54338/media/master.m3u8" })),
+    caption, playbackUrl: `${origin}/media/master.m3u8${index ? "?film=second" : ""}`, posterUrl: `${origin}/media/poster.svg` })),
 };
 
 const server = createServer(async (request, response) => {
-  const url = new URL(request.url || "/", "http://127.0.0.1:54338");
+  const url = new URL(request.url || "/", origin);
   response.setHeader("Access-Control-Allow-Origin", "*");
+  if (url.pathname === "/media/poster.svg") {
+    response.writeHead(200, { "Content-Type": "image/svg+xml" });
+    response.end('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"><rect width="480" height="270" fill="navy"/></svg>');
+    return;
+  }
   if (url.pathname.startsWith("/media/")) {
     const name = url.pathname.slice("/media/".length);
     if (!/^(film\.mp4|master\.m3u8|(?:144|270)p(?:\d+\.m4s|\.m3u8|-init\.mp4))$/.test(name)) { response.writeHead(404); response.end(); return; }
@@ -66,8 +73,25 @@ const server = createServer(async (request, response) => {
   if (url.pathname === "/rest/v1/rpc/anya_is_editor") return send(true);
   if (url.pathname === "/rest/v1/anya_portfolio_content") return send({ document: defaultDocument, revision: 0, updated_at: null });
   if (url.pathname === "/rest/v1/anya_work_categories") return send(url.searchParams.has("id") ? DEFAULT_CATEGORIES[0] : DEFAULT_CATEGORIES);
+  if (url.pathname === "/rest/v1/anya_work_published_posts" && url.searchParams.get("slug") === "eq.captioned-film") {
+    return send([{ ...sample, slug:"captioned-film", blocks:[
+      {...sample.blocks[0], track:{kind:"captions",language:"en",vtt:"WEBVTT\n\n00:00.000 --> 00:59.900\n[Wind]"}},
+      sample.blocks[1],
+    ] }]);
+  }
+  if (url.pathname === "/rest/v1/anya_work_published_posts" && url.searchParams.get("slug") === "eq.cropped-film") {
+    return send([{ ...sample, slug: "cropped-film", blocks: [
+      { ...sample.blocks[0], videoId: "992d9444-d7ca-46c8-8469-2fe2d863c161" },
+      { type: "paragraph", text: "Production notes." },
+    ] }]);
+  }
+  if (url.pathname === "/rest/v1/anya_work_published_posts" && url.searchParams.get("slug") === "eq.text-led-film") {
+    return send([{ ...sample, slug: "text-led-film", blocks: [
+      { type: "paragraph", text: "Production notes." }, ...sample.blocks,
+    ] }]);
+  }
   if (url.pathname === "/rest/v1/anya_work_published_posts") return send(url.searchParams.get("slug") === "eq.player-fixture" ? [sample] : []);
   response.writeHead(404); send({ error: "Unknown player fixture route" });
 });
 fixture.attach(server);
-server.listen(54338, "127.0.0.1");
+server.listen(port, "127.0.0.1");

@@ -12,10 +12,10 @@ catch (error) {
   errorMessage = error instanceof HttpError ? error.message : "The editor is temporarily unavailable. Try again shortly.";
 }
 ---
-<AdminLayout title="Edit blog post" authenticated={!errorMessage}>
+<AdminLayout title="Edit project" authenticated={!errorMessage}>
   <div class="cms-body">
-    <AdminHeader showTitle title="Edit blog post" description="Saving a draft won’t change the live post." />
-    <main id="admin-main" class="pt-8">
+    <AdminHeader showTitle title="Edit project" description="Saving a draft won’t change the live project." />
+    <main id="admin-main" tabindex="-1" class="pt-8">
       {errorMessage ? <p role="alert" class="border border-black p-4 text-sm">{errorMessage}</p> : <PostEditor id={Astro.params.id!} />}
     </main>
   </div>

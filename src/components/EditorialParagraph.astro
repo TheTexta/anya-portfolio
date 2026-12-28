@@ -1,11 +1,23 @@
 ---
-interface Props { class?: string }
+interface Props { class?: string; id?: string }
+const { id } = Astro.props;
 ---
-<p class:list={["w-5/6 font-editorial text-justify leading-none wrap-anywhere", Astro.props.class]}><slot /></p>
+<p id={id} tabindex={id ? -1 : undefined}
+  class:list={["w-5/6 font-editorial text-justify leading-none wrap-anywhere", Astro.props.class]}><slot /></p>
 
 <style>
   p {
+    max-width: var(--editorial-width);
     font-size: clamp(1.75rem, 9.23vw, 2.25rem);
+  }
+  @media (width < 40rem) {
+    p { text-align: left; }
+  }
+  @media (width >= 40rem) {
+    p {
+      width: calc(100% - 2rem);
+      font-size: clamp(2.25rem, 5vw, 3rem);
+    }
   }
   p :global(a) {
     --stroke: max(2px, .04em);
@@ -15,9 +27,14 @@ interface Props { class?: string }
     text-underline-offset: 0.08em;
     text-decoration-skip-ink: none;
   }
+  /* Unit leading makes font boxes touch vertically. Trim only the focus
+     outline, giving back its horizontal clearance without changing wrapping. */
   p :global(a:focus-visible) {
-    outline: 1px solid currentColor;
-    outline-offset: .25rem;
+    outline-offset: -.15em;
+    padding-inline: .18em;
+    margin-inline: -.18em;
+    background-origin: content-box;
+    background-clip: content-box;
   }
   @media (width >= 64rem) {
     p {

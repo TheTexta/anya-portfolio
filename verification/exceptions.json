@@ -1,0 +1,29 @@
+[
+  {
+    "ids": ["ART-007"],
+    "scope": "Public lettering and navigation over the existing print and poster",
+    "criterion": "1.4.3 Contrast",
+    "decision": "Keep the unmodified composition and measure contrast.",
+    "impact": "White letters can disappear against pale ink. Static minima at 390, 640 and 1440px were 1.57:1, 1.54:1 and 2.88:1.",
+    "approval": "Owner confirmation, Round 10 question 2. See docs/round-9-evidence.md.",
+    "revisit": "The artwork, overlaid content, palette or rendering changes."
+  },
+  {
+    "ids": ["ACCESS-007", "ACCESS-008", "ACCESS-009"],
+    "scope": "Automatic motion in the public introduction and featured previews",
+    "criterion": "2.2.2 Pause, Stop, Hide",
+    "decision": "Follow system reduced motion without an extra toggle or stored preference.",
+    "impact": "Visitors cannot pause these effects independently.",
+    "approval": "Owner confirmation, Round 10 questions 7 to 9.",
+    "revisit": "Motion policy changes or system preference support regresses."
+  },
+  {
+    "ids": ["ACCESS-010", "ACCESS-011"],
+    "scope": "Public authored film alternatives only",
+    "criterion": "1.2.2, 1.2.3 and 1.2.5 Prerecorded media",
+    "decision": "Captions, transcripts and visual descriptions remain optional.",
+    "impact": "Viewers may miss dialogue, sound or visual information.",
+    "approval": "Owner confirmation, Round 10 questions 10 and 11.",
+    "revisit": "Film policy changes or supplied alternatives become unavailable."
+  }
+]

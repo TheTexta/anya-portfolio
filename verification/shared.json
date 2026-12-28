@@ -1,0 +1,27 @@
+{
+  "film.playback": {
+    "owner": "dextery-infrastructure/video/client",
+    "consumers": ["anya-portfolio"],
+    "enabledBy": ["CMS_ENABLED", "ANYA_PUBLISHING_ENABLED"],
+    "checks": ["test:player", "test:e2e", "verify:shared"],
+    "copies": {
+      "player.ts": "f0b78bb3729c63e5ffbc75f388f771c4e9269e1c350a364dae89bc00d407d21a",
+      "player-picture.ts": "db7a9082815163c09ea39fcc2a17cd80a74e1cd55625107cd0233f3b8e7f79df",
+      "player-timeline.ts": "dfe839147c54374c3dcadd99a198cf5f1fade694e755fc6d08eabf7ba7cb5192",
+      "player.css": "9204159e502efd5811af6ac3f9b36b98f700d637b01b35a71a89d2d8530362c0",
+      "upload.ts": "31f35f01cc97c1f1a9bbd5709ad265581451f5adf1ce02064001938ddfb99b45"
+    }
+  },
+  "editor.publication": {
+    "owner": "dextery-infrastructure",
+    "consumers": ["anya-portfolio", "arnaudBelec", "bur1alrites", "elliotmairet", "myBrainIsAGoldmine", "portfolio"],
+    "enabledBy": ["CMS_ENABLED", "CMS_ACCESS_MODE"],
+    "checks": ["check:features", "test:e2e", "verify:shared"]
+  },
+  "media.resume": {
+    "owner": "dextery-infrastructure/video/client",
+    "consumers": ["anya-portfolio", "bur1alrites", "myBrainIsAGoldmine"],
+    "enabledBy": ["DEXTERY_MEDIA_ENABLED"],
+    "checks": ["test:e2e"]
+  }
+}

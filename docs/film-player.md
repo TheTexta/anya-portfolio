@@ -1,38 +1,87 @@
 # Film playback controls
 
 The public `/work/[slug]` films and private editor Preview use the same below-film
-black/white control row. The publication, upload and authentication paths are
-unchanged. Native `controls` remain in the initial public HTML for progressive
+black/white control row. Native `controls` remain in the initial public HTML for progressive
 fallback; enhancement replaces them only after the player stylesheet is present.
 The adapter loads `hls.js` lazily and uses Media Source Extensions when available.
 On native-only HLS browsers, Auto plays the master playlist and a manual
 selection plays the variant URL supplied by that master, including its private signature.
 
-Films start muted inline. Click or tap the picture to pause or resume, or use
-the Play/Pause and Unmute buttons. If the browser blocks autoplay, the viewer
-can still start playback manually.
+## Round 7 requirements
+
+| ID | Public project film behaviour |
+|---|---|
+| PLAYER-001 | Autoplay only a film that opens the article, muted, inline and visible. With reduced motion or Save-Data wait for Play. All later films require deliberate playback. |
+| PLAYER-002 | Pause offscreen or in a hidden document. Resume an automatically suspended opening only if the viewer has neither paused it nor chosen another film. |
+| PLAYER-003 | Play one film at a time. Preserve the previous film's position. |
+| PLAYER-004 | Start muted. Remember intentional audio changes within this project, resetting on a fresh visit. |
+| PLAYER-005 | Keep the final frame and offer Replay. Homepage previews still loop. |
+| PLAYER-006 | Keep a permanent white inline strip with black controls beneath the picture. |
+| PLAYER-007 | Use a 48px row or two 44px rows, 24px icons, 44px minimum targets, a 1px timeline, 9px square playhead and 14px Inter time. |
+| PLAYER-008 | Offer play, quality, mute, captions when available, timeline, time and fullscreen. |
+| PLAYER-009 | Click or tap the picture to toggle. Show a centred play affordance when waiting for deliberate playback. |
+| PLAYER-010 | Outline the hover position, fill on selection and shrink the previous square over 150ms. Drag a single playhead. Touch seeks directly. |
+| PLAYER-011 | Place a small Inter timestamp above the hover position. |
+| PLAYER-012 | Morph play/pause and turn settings over 150ms. Make changes immediate with reduced motion. |
+| PLAYER-013 | Fit the complete original in fullscreen and overlay white controls on a black bottom strip. While captions are on, reserve space for the strip to keep bottom cues visible. |
+| PLAYER-014 | Hide fullscreen controls after 2.5s idle while playing. Reveal on pointer, tap or key activity. Keep visible during pause, seeking, menu use and keyboard focus. |
+| PLAYER-015 | Keep the video, time, audio, selection, document position and focus through fullscreen. If the poster button has disappeared, return focus to Play/Pause. |
+| PLAYER-016 | Start with Auto. Offer only actual resolutions and preserve a manual choice through fullscreen and renewal where available. |
+| PLAYER-017 | Retain the poster until presentation of the first frame. Delay loading feedback by 500ms. |
+| PLAYER-018 | Keep the last frame and controls during buffering. Recover automatically and report persistent buffering. |
+| PLAYER-019 | Show one concise failure with Retry below the affected film. Keep the article, poster and playhead. |
+| PLAYER-020 | Scope Space/K, Left/Right (5s), M, F, Escape and Home/End to the player. Preserve native button and quality-menu keyboard behaviour. |
+| PLAYER-021 | Accept one authored WebVTT caption or subtitle track per film placement. Only expose the CC action for an available track. If it fails to load, keep the film playing and return focus from CC to Play/Pause. |
+| PLAYER-022 | When supplied, place the plain-text transcript in a native disclosure beneath the documentary caption. |
+| PLAYER-023 | Keep generic controls in the canonical player. Anya owns playback policy, crops, editorial typography, publishing and spacing. |
+
+See [editing and release order](work-publishing.md#project-details-and-release-order).
+Public films opt into `cinematic` controls. The project adapter schedules
+playback with `autoplay: false`, handles failures with `onRetry` and
+requests `preserve` and `resumePlayback` on retry. After a terminal failure,
+Play and Retry both reattach the source, including before the first frame.
+Only published article
+data supplies the public text track. The editor can preview an unpublished
+track without uploading it to a separate service.
 
 For the three published films with black opening frames, `film-presentation.server.ts`
 selects an inline still and a playback start by upload ID. Both the case study
-and project page skip the black opening, including on preview loops. Aqualung
+and project page skip the black opening on initial playback. Preview loops
+repeat the skip. Project viewers can seek to zero. Aqualung
 also uses a centred 1920 × 816 crop inline. Love, Birds keeps its original poster
 and start time, with an offset 1920 × 1008 inline crop until the credits at
 3:34 (frame 5 at 24 fps). Fullscreen fits the entire source.
 These presentation edits leave the original streams, published metadata and
 player timebase intact. Replacement uploads use the new film’s own defaults.
 
-Work entries have a project menu on the left, Anya's home link centered and the
-post title on the right. The menu lists published entries by category and
+Work entries have a project menu on the left, Anya's home link centred and
+Contact on the right. The menu lists published entries by category and
 marks the current project. Browser Back restores the selected project link.
+
+For Anya, [ACCESS-010 and ACCESS-011](accessibility.md) keep timed captions,
+transcripts and visual descriptions optional at publication. Validate supplied
+tracks and preserve the existing controls. Meaningful image descriptions
+remain required under `MEDIA-023`.
 
 ## Shared source
 
-`src/lib/shared-video/player.ts` and `player.css` retain Anya's larger icons,
-button sizes and narrow layouts. Review changes to both files against
-`dextery-infrastructure/video/client/` before updating the paired hashes in
-`fleet/engineering/pins.mjs` there. Keep `upload.ts` identical to the shared
-uploader. `src/lib/video-playback.ts` connects the controls to HLS and imports
-the CSS. The canonical `PLAYER.md` documents the API and cleanup contract.
+Copy `player.ts`, `player-picture.ts`, `player-timeline.ts` and `player.css`
+from `dextery-infrastructure/video/client/` to `src/lib/shared-video/`.
+Verify all four files byte for byte. Anya's `src/lib/video-playback.ts`
+adapts HLS and imports the stylesheet. The canonical `PLAYER.md` documents
+the API and cleanup contract. `src/lib/project-playback.ts` opts into
+`errorAnnouncement: "alert"` for projects. Other players keep the default
+`status` announcement.
+
+Only project players opt into cinematic shortcuts. The Media inspector
+uses default controls. In both fullscreen modes, Space activates a focused
+button. The viewport fallback stays inside an open dialog so its controls
+remain interactive. Run `npm run test:player` to exercise both layouts.
+
+Before release, check the source and installed hashes in the infrastructure
+file `fleet/engineering/pins.mjs` and Anya's `verification/shared.json`.
+Verify the narrow controls and rerun the fleet playback check alongside
+`npm run check:requirements -- --shared`.
 
 `createFilmPlayer(video, { controls })` accepts `"overlay"` (default), `"below"`,
 or `"none"`. Both visible layouts use an on-screen overlay in fullscreen. On
@@ -42,8 +91,11 @@ using the same picture and controls. Exiting restores the inline layout.
 code can use `player.video.play()`, `.pause()`, `.muted` and `.currentTime`.
 Mount the video in the document before enhancing it.
 
-Private Refresh private playback keeps the original video, paused/playing intent,
-time, mute and volume. Streaming instances, old metadata handlers and late play
+**Refresh private playback** keeps the original video, paused/playing intent,
+time, mute and volume. Once the film has shown a frame, refreshing a paused
+preview keeps the frame visible without bringing back the opening poster.
+If the preview's text track fails, CC disappears and focus returns to the
+playback button inside the preview. Streaming instances, old metadata handlers and late play
 promises cannot update a replacement source. Leaving Preview disposes its
 players; late private refresh responses are ignored rather than resurrecting a
 player or updating the draft. `playback-unavailable` is observed on the affected
@@ -79,7 +131,7 @@ production performance evidence.
 
 Experience on public film pages; Operate in the private preview. Inherit Anya's
 white reading surface and Inter controls. The order is **play/pause, playback
-settings, mute, seek, elapsed/duration, fullscreen**. On narrow films only the
+settings, mute, optional captions, seek, elapsed/duration, fullscreen**. On narrow films only the
 seek line wraps. The gear opens each film's quality choices. **Auto** (default)
 lets the streaming engine adapt as bandwidth changes. Manual choices are taken
 from the actual renditions in the film's master playlist; switching back to Auto
@@ -93,7 +145,19 @@ overlay reverses to a solid black backplate so bright footage never removes
 contrast. At player widths up to 440px, the controls use two 44px rows with
 the seek line inset 16px on the second. Every action retains at least a 44px
 target. Native buttons, visible focus, range semantics and synchronized
-action labels provide keyboard and screen-reader access without global shortcuts.
+action labels provide keyboard and screen-reader access.
+
+Hovering over the timeline shows a hollow 9px square at the seek position.
+Clicking fills the square and shrinks the old playhead in place over 150 ms.
+Dragging moves a single playhead. Touch has no hover preview. Reduced motion
+skips the shrink.
+
+Press Space on the timeline or film surface to pause or resume. Holding Space
+toggles playback once. A focused button, including Exit fullscreen, keeps its
+native Space action. In the quality menu, Space selects the focused option.
+Inline, the menu uses the sticky header's position when choosing where to open.
+Viewport fullscreen keeps enlarged time text and forced-colour controls.
+
 Play and pause morph into each other over 150 ms as playback changes, including
 picture taps. The settings gear turns when its menu opens and turns back on
 dismissal. Both controls change state immediately with reduced motion.

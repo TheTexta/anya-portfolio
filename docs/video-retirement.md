@@ -12,6 +12,12 @@ post/film, removes an original, or changes editor membership. Public snapshots
 are still committed only by the editor's explicit Publish/Unpublish action.
 Expired, abandoned publication attempts are aborted, never completed.
 
+After the [committed delivery cutover](work-publishing.md#committed-film-delivery-verify-023),
+the API checks a live placement and its exact service reference on each
+public film request. The queue still retires unused references. A delayed
+retirement alone cannot grant access. A film shared by another published
+project can remain available. Already authorised responses can finish.
+
 The endpoint uses a **separate server-only** `ANYA_VIDEO_RECONCILE_SECRET`, not an
 editor session, Supabase key or film API token. It accepts exactly
 `Authorization: Bearer <secret>` on an empty POST, with no query parameters.

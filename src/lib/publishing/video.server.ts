@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { env } from "../cms/config.server";
 import { HttpError } from "../cms/http.server";
-import { VIDEO_ID, text } from "./content";
+import { UUID, VIDEO_ID, text } from "./content";
 import { databaseError } from "./database.server";
 import { parseProcessingProgress, type MultipartVideoState } from "../shared-video/upload";
 
@@ -87,6 +87,23 @@ export function parseVideoPreview(preview: Record<string, unknown>, expectedId: 
     result.expiresAt = preview.expiresAt as string | number;
   }
   return result;
+}
+
+export function parsePublicFilm(data: Record<string, unknown>, expectedId: string) {
+  const invalid = () => new HttpError(502, "The video publication could not be verified. This change was not published.");
+  if (data.id !== expectedId || !UUID.test(expectedId) || data.status !== "published") throw invalid();
+  const playbackUrl = deliveryUrl(data.playbackUrl);
+  // Match the stored URL, before URL parsing can normalize noncanonical paths.
+  const publicPath = /^https?:\/\/[^/?#]+(\/[^?#]*)$/;
+  const path = publicPath.exec(playbackUrl)?.[1];
+  const generation = path?.split("/")[4];
+  const directory = `/public/anya/${expectedId}/${generation}`;
+  if (!generation || !UUID.test(generation) || path !== `${directory}/master.m3u8`) throw invalid();
+  if (data.posterUrl === undefined) return { playbackUrl };
+  const posterUrl = deliveryUrl(data.posterUrl);
+  if (publicPath.exec(posterUrl)?.[1] !== `${directory}/poster.jpg` ||
+      new URL(posterUrl).origin !== new URL(playbackUrl).origin) throw invalid();
+  return { playbackUrl, posterUrl };
 }
 
 export function parseVideoState(data: Record<string, unknown>): VideoState {

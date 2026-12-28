@@ -16,29 +16,13 @@ function initialize() {
   let conflictSnapshot: { categories: WorkCategory[]; revision: number } | undefined;
   let replacements: Record<string, string> = {};
   let saving = false;
-  let uploading = false;
   let loaded = false;
   let draggedIndex: number | undefined;
-  let selectedResumeUrl: string | undefined;
-  const resumeFile = get<HTMLInputElement>("resume-file");
-  const resumeSubmit = get<HTMLButtonElement>("resume-upload");
-  const selectedPreview = get<HTMLAnchorElement>("resume-selected-preview");
-  const validPdf = (file: File) => (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) && file.size > 0 && file.size <= 4 * 1024 * 1024;
-  function clearSelectedPdf() {
-    if (selectedResumeUrl) URL.revokeObjectURL(selectedResumeUrl);
-    selectedResumeUrl = undefined; selectedPreview.removeAttribute("href"); selectedPreview.hidden = true;
-  }
-  function reviewSelectedPdf() {
-    clearSelectedPdf();
-    const file = resumeFile.files?.[0];
-    resumeSubmit.disabled = !file || !validPdf(file) || uploading;
-    if (!file) return;
-    if (!validPdf(file)) { get("resume-status").textContent = "Choose a PDF no larger than 4 MiB."; return; }
-    selectedResumeUrl = URL.createObjectURL(file);
-    selectedPreview.href = selectedResumeUrl; selectedPreview.hidden = false;
-    get("resume-status").textContent = "PDF selected, not published. Review it before publishing.";
-  }
-  resumeFile.addEventListener("change", reviewSelectedPdf);
+  const review = get<HTMLDialogElement>("category-review");
+  const confirm = get<HTMLButtonElement>("category-confirm");
+  const cancel = review.querySelector<HTMLButtonElement>("form button");
+  const reviewError = get("category-review-error");
+  let reviewed: { categories: typeof categories; replacements: Record<string, string> } | undefined;
   const dirty = () => loaded && JSON.stringify(categories) !== saved;
   const update = () => { save.disabled = saving || conflicted || !dirty(); get("category-reload").hidden = !conflicted; };
   const button = (name: string, label: string, action: () => void, disabled = false) => {
@@ -69,7 +53,7 @@ function initialize() {
         if (draggedIndex === undefined || saving || draggedIndex === index) return;
         const [moved] = categories.splice(draggedIndex, 1);
         categories.splice(index, 0, moved!); draggedIndex = undefined;
-        render(index); status.textContent = "Category moved. Save categories to make the new order live.";
+          render(index); status.textContent = "Category moved. Review the order before publishing it.";
       });
       row.addEventListener("dragend", () => {
         draggedIndex = undefined; row.classList.remove("outline", "outline-2", "outline-offset-2");
@@ -78,16 +62,16 @@ function initialize() {
       dragLabel.className = "flex min-h-11 cursor-grab items-center px-2 text-sm";
       dragLabel.textContent = "Drag"; dragLabel.setAttribute("aria-hidden", "true");
       const field = document.createElement("div");
-      field.className = "cms-field min-w-[10rem] flex-1";
+      field.className = "cms-field min-w-0 flex-[1_1_10rem]";
       const label = document.createElement("label"); label.className = "cms-field-label";
       label.textContent = `Category ${index + 1}`;
       const input = document.createElement("input");
       input.id = `category-name-${index}`; label.htmlFor = input.id; input.value = category.name;
       input.required = true; input.maxLength = 80; input.disabled = saving;
-      input.addEventListener("input", () => { category.name = input.value; update(); status.textContent = "Unsaved category changes."; });
+      input.addEventListener("input", () => { category.name = input.value; update(); if (!conflicted) status.textContent = "Unsaved category changes."; });
       field.append(label, input);
       const controls = document.createElement("div");
-      controls.className = "flex gap-2";
+      controls.className = "flex flex-wrap gap-2";
       controls.append(
         button("Up", `Move category ${index + 1} up`, () => {
           [categories[index - 1], categories[index]] = [categories[index]!, categories[index - 1]!]; render(index - 1);
@@ -102,7 +86,7 @@ function initialize() {
     get<HTMLButtonElement>("category-add").disabled = !loaded || saving;
     if (!categories.length && loaded) {
       const empty = document.createElement("p"); empty.className = "text-sm";
-      empty.textContent = "No categories yet. Add one to organise your posts."; rows.append(empty);
+      empty.textContent = "No categories yet. Add one to organise your projects."; rows.append(empty);
     }
     const removals = get("category-removals");
     const removed = expectedCategories.filter((previous) => !categories.some((category) => category.id === previous.id));
@@ -111,7 +95,7 @@ function initialize() {
       const row = document.createElement("div"); row.className = "border border-black p-4";
       const field = document.createElement("div"); field.className = "cms-field";
       const label = document.createElement("label"); label.className = "cms-field-label";
-      label.textContent = `Move posts from “${previous.name}” to`;
+      label.textContent = `Move projects from “${previous.name}” to`;
       const select = document.createElement("select"); select.disabled = saving;
       select.id = `category-replacement-${previous.id}`; label.htmlFor = select.id;
       select.append(new Option("No replacement (only if unused)", ""));
@@ -119,11 +103,11 @@ function initialize() {
       select.value = replacements[previous.id] || "";
       select.addEventListener("change", () => {
         if (select.value) replacements[previous.id] = select.value; else delete replacements[previous.id];
-        status.textContent = "Category removal will take effect when you save categories.";
+        if (!conflicted) status.textContent = "Category removal will take effect when you publish these changes.";
       });
       field.append(label, select); row.append(field);
       const note = document.createElement("p"); note.className = "mt-2 text-sm leading-relaxed";
-      note.textContent = "Saving moves all affected draft and published posts, then removes this category.";
+      note.textContent = "Publishing moves all affected draft and published projects, then removes this category.";
       row.append(note, button("Keep category", `Keep ${previous.name}`, () => {
         const index = expectedCategories.findIndex((item) => item.id === previous.id);
         categories.splice(Math.min(index, categories.length), 0, { ...previous }); delete replacements[previous.id]; render();
@@ -136,77 +120,81 @@ function initialize() {
   get("category-add").addEventListener("click", () => {
     categories.push({ name: "" }); render(categories.length - 1); status.textContent = "Unsaved category changes.";
   });
-  get<HTMLFormElement>("categories-form").addEventListener("submit", async (event) => {
+  get<HTMLFormElement>("categories-form").addEventListener("submit", event => {
     event.preventDefault();
     if (saving || conflicted || !dirty()) return;
     const payload = categories.map((category) => ({ ...category, name: category.name.trim() }));
-    if (!payload.length) { status.textContent = "Keep at least one work category."; return; }
+    if (!payload.length) { status.textContent = "Keep at least one project category."; return; }
     if (payload.some((category) => !category.name)) { status.textContent = "Give every category a name before saving."; return; }
-    saving = true; render(); status.textContent = "Saving categories…";
+    const removed = expectedCategories.filter(previous => !payload.some(category => category.id === previous.id));
+    const selectedReplacements = Object.fromEntries(Object.entries(replacements).filter(([removedId, replacementId]) =>
+      removed.some(category => category.id === removedId) && payload.some(category => category.id === replacementId)));
+    reviewed = { categories: payload, replacements: selectedReplacements };
+    const summary = [
+      `Public order: ${payload.map(category => category.name).join(", ")}.`,
+      ...removed.map(category => {
+        const replacement = payload.find(item => item.id && item.id === selectedReplacements[category.id]);
+        return replacement ? `Remove ${category.name} and move its projects to ${replacement.name}.` : `Remove ${category.name} if no projects use it.`;
+      }),
+    ];
+    get("category-review-summary").replaceChildren(...summary.map(text => {
+      const item = document.createElement("li");
+      item.textContent = text;
+      return item;
+    }));
+    reviewError.textContent = "";
+    confirm.disabled = false;
+    review.showModal();
+  });
+  review.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
+  confirm.addEventListener("click", async () => {
+    if (!reviewed || saving || conflicted) return;
+    saving = true;
+    confirm.disabled = true;
+    if (cancel) cancel.disabled = true;
+    render();
+    status.textContent = "Publishing project categories…";
     try {
-      const removedIds = new Set(expectedCategories.filter((previous) => !payload.some((category) => category.id === previous.id)).map((previous) => previous.id));
-      const selectedReplacements = Object.fromEntries(Object.entries(replacements).filter(([removedId, replacementId]) =>
-        removedIds.has(removedId) && payload.some((category) => category.id === replacementId)));
       const result = await requestPublishing<{ categories: WorkCategory[]; revision: number }>("/categories", "PUT", {
-        categories: payload, revision: categoriesRevision, replacements: selectedReplacements,
+        ...reviewed, revision: categoriesRevision,
       });
       categories = result.categories; expectedCategories = structuredClone(result.categories); categoriesRevision = result.revision;
       saved = JSON.stringify(categories);
       replacements = {};
-      status.textContent = "Categories saved and live.";
+      status.textContent = "Project categories are live. Reload the editor to refresh the published project choices above.";
+      review.close();
     } catch (error) {
-      if (error instanceof PublishingError && error.status === 409) {
+      if (!(error instanceof PublishingError) || error.status === 409 || error.status >= 500) {
         conflicted = true;
         try { conflictSnapshot = await requestPublishing<{ categories: WorkCategory[]; revision: number }>("/categories"); } catch { /* The explicit reload action retries this read. */ }
-        status.textContent = `Categories changed in another tab. Your unsaved edits are kept.${conflictSnapshot
+        status.textContent = `${error instanceof PublishingError && error.status === 409 ? "Categories changed in another tab." : "Publication could not be confirmed."} Your edits are kept.${conflictSnapshot
           ? ` The current saved order is: ${conflictSnapshot.categories.map((item) => item.name).join(", ")}.`
-          : ""} Reload the latest categories before making and saving changes again.`;
+          : ""} Reload the latest categories before trying again.`;
       } else status.textContent = message(error);
+      reviewError.textContent = status.textContent;
     }
-    finally { saving = false; render(); }
+    finally {
+      saving = false;
+      confirm.disabled = conflicted;
+      if (cancel) cancel.disabled = false;
+      render();
+      if (!review.open) get("category-add").focus();
+    }
   });
   void requestPublishing<{ categories: WorkCategory[]; revision: number }>("/categories").then((result) => {
     categories = result.categories; expectedCategories = structuredClone(result.categories); categoriesRevision = result.revision;
     saved = JSON.stringify(categories); loaded = true;
-    status.textContent = ""; render();
+    status.textContent = "Category changes go live only after review."; render();
   }).catch((error) => { status.textContent = message(error); });
   render();
   get("category-reload").addEventListener("click", async () => {
-    if (dirty() && !window.confirm("Reload the latest categories and discard your unsaved category edits? Your biography and résumé are not affected.")) return;
+    if (dirty() && !window.confirm("Reload the latest categories and discard your unsaved category edits?")) return;
     try {
       const latest = await requestPublishing<{ categories: WorkCategory[]; revision: number }>("/categories");
       categories = latest.categories; expectedCategories = structuredClone(latest.categories); categoriesRevision = latest.revision;
       saved = JSON.stringify(categories); replacements = {}; conflictSnapshot = undefined; conflicted = false; loaded = true;
-      render(); status.textContent = "Latest categories loaded. Make your changes, then save again.";
+      render(); status.textContent = "Latest categories loaded. You can edit and review changes again.";
     } catch (error) { status.textContent = message(error); }
   });
-  void requestPublishing<{ hasResume: boolean }>("/resume").then((result) => {
-    get("resume-state").textContent = result.hasResume ? "A résumé PDF is available." : "No résumé has been uploaded yet.";
-    get("resume-preview").hidden = !result.hasResume;
-    get("resume-upload").textContent = result.hasResume ? "Replace résumé" : "Publish résumé";
-  }).catch((error) => { get("resume-state").textContent = message(error); });
-  get<HTMLFormElement>("resume-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const fileInput = get<HTMLInputElement>("resume-file");
-    const file = fileInput.files?.[0];
-    if (!file || uploading) return;
-    if (!validPdf(file)) {
-      get("resume-status").textContent = "Choose a PDF no larger than 4 MiB."; return;
-    }
-    uploading = true; get<HTMLButtonElement>("resume-upload").disabled = true;
-    get("resume-status").textContent = "Uploading and checking the PDF. The current résumé remains available until this succeeds.";
-    try {
-      const body = new FormData(); body.set("file", file);
-      await requestPublishing("/resume", "POST", body);
-      get("resume-status").textContent = "Résumé published.";
-      get("resume-state").textContent = "A résumé PDF is available.";
-      get<HTMLAnchorElement>("resume-preview").href = `/api/publishing/resume?v=${Date.now()}`;
-      get("resume-preview").hidden = false; get("resume-upload").textContent = "Replace résumé";
-      fileInput.value = ""; clearSelectedPdf();
-    } catch (error) { get("resume-status").textContent = message(error); }
-    finally { uploading = false; resumeSubmit.disabled = !resumeFile.files?.length; }
-  });
-  window.addEventListener("beforeunload", (event) => { if (dirty() || saving || uploading || selectedResumeUrl) event.preventDefault(); });
-  window.addEventListener("pagehide", clearSelectedPdf);
-  window.addEventListener("pageshow", (event) => { if (event.persisted && resumeFile.files?.length) reviewSelectedPdf(); });
+  window.addEventListener("beforeunload", event => { if (dirty() || saving) event.preventDefault(); });
 }
