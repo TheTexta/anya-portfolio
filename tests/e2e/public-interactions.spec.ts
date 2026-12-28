@@ -6,7 +6,7 @@ test("CONTACT-001–004, FOOTER-001–004: the closing paragraph fills the remai
   await page.addStyleTag({content:"astro-dev-toolbar{display:none!important}"});
   await page.evaluate(() => document.fonts.ready);
   const credit = page.getByRole("link", {name:"Designed by dextery.dev"});
-  for (const width of [390, 639, 640, 641, 1023, 1024, 1440]) {
+  for (const width of [390, 639, 640, 641, 768, 1023, 1024, 1440]) {
     await page.setViewportSize({width, height:900});
     await page.locator("header .contact").click();
     await expect(page.locator("#contact")).toBeFocused();
@@ -14,6 +14,7 @@ test("CONTACT-001–004, FOOTER-001–004: the closing paragraph fills the remai
       ["header", ".biography", "#contact", "#contact p", "footer"].map(selector =>
         document.querySelector(selector)!.getBoundingClientRect()));
     expect(footer!.height).toBe(width >= 1024 ? 44 : 0);
+    await expect(credit).toHaveCount(width >= 1024 ? 1 : 0);
     expect(region!.height).toBe(900 - bar!.height - footer!.height);
     expect(region!.y).toBeCloseTo(bar!.bottom, 0);
     expect(text!.width).toBeCloseTo(bio!.width, 1);

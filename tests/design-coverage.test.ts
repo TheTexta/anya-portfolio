@@ -245,6 +245,12 @@ test("VERIFY-020/023: shared release checks require current fleet, service and c
   });
   const collect = () => invoke("verification/run.mjs","shared","--workspace",workspace,"--fleet",join(bundle,"fleet"));
   const recheck = () => invoke("verification/run.mjs","shared","--workspace",workspace,"--validate");
+  const unlisted = join(primary,"src/lib/shared-video/unlisted.ts");
+  writeFileSync(unlisted,"export const unlisted = true;");
+  const drift = invoke("verification/requirements.mjs");
+  assert.equal(drift.status,1);
+  assert.match(drift.stderr,/Unpinned vendor copy unlisted\.ts/);
+  rmSync(unlisted);
   writeFileSync(join(dir,"test:video.json"),JSON.stringify(service));
   const first = collect();
   assert.equal(first.status,0,first.stderr + first.stdout);
@@ -340,7 +346,13 @@ test("shared source pins and the consuming site's executable checks must agree",
   const noConsumer = structuredClone(shared);
   noConsumer["editor.publication"].consumers = ["anya-portfolio"];
   assert.throws(() => sharedDependencies(noConsumer), /Unmapped integration/);
-  for (const file of ["player.ts", "player-picture.ts", "player-timeline.ts", "player.css", "upload.ts"]) {
+  const extra = structuredClone(shared);
+  extra["film.playback"].copies["missing.ts"] = "0".repeat(64);
+  assert.throws(() => sharedDependencies(extra), /Missing vendor copy missing\.ts/);
+  const unlisted = structuredClone(shared);
+  delete unlisted["film.playback"].copies["player-picture.ts"];
+  assert.throws(() => sharedDependencies(unlisted), /Unpinned vendor copy player-picture\.ts/);
+  for (const file of Object.keys(shared["film.playback"].copies)) {
     const stale = structuredClone(shared);
     stale["film.playback"].copies[file] = "stale";
     assert.throws(() => sharedDependencies(stale), /Changed vendor copy/);

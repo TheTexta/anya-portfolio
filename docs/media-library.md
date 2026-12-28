@@ -128,25 +128,13 @@ publish content. Apply after the existing Anya CMS/work-publishing migrations an
   database RPC. It neither
   calls the shared video service nor returns storage keys, hashes, uploader IDs,
   arbitrary media URLs, or deletion permissions.
-- `publishing-editor.ts` calls `openLibrary(host, "image" | "video", choose)`.
-  Its cleanup callback removes only that picker and ignores late requests on
-  panel close, replacement or page teardown. The editor checks the original
-  block and asset identity at selection, restores focus and checks video readiness.
-- `choose` receives `{ id, alt? }`. The description is a suggestion from saved
-  placements, not a substitute for describing the new context. Reconstruct
+- Check the original block, asset identity and film readiness before reuse.
+  Review the suggested description in the new context. Reconstruct
   image previews using the existing authenticated image route; do not persist
   client URLs or copy historical captions to new placements automatically.
-- The inline picker uses class-only `.cms-action` secondary buttons and a native
-  `.cms-field` with an explicitly associated, mount-unique search ID. It keeps
-  the 100-character limit and disables duplicate reads before the first await.
-  Native forms/buttons support Tab, Enter and
-  Space. A labelled search, live loading/error/empty status, retry, image fallback,
-  and previous/next paging are included. It is not a modal or focus trap.
-- Picker disposal is idempotent on caller close, ancestor removal and
-  `astro:before-swap`. It disconnects the gallery, removal observer and focus
-  listeners; late responses cannot update a disposed picker. Refresh retains
-  keyboard focus ownership, but never takes it back after an intentional blur
-  or a move outside the picker.
+- The [inline picker](../src/scripts/publishing-library.ts) stays in the
+  editor's tab order. Its [browser checks](../tests/publishing-library-ui.browser.ts)
+  cover keyboard use, focus, duplicate requests and disposal.
 - The shared contact sheet shows uncropped images. Select a thumbnail to use it
   in the draft. Expand a caption to check its ID and saved placements without
   choosing the image; a single match shows these details immediately.
@@ -243,22 +231,13 @@ inventoried. Library selection never deletes or unpublishes anything.
 
 ```sh
 node --import tsx --test tests/publishing-library.test.ts
-node scripts/check-deletion-races.mjs  # disposable local postgres:15-alpine, no pull
+node scripts/check-deletion-races.mjs
 node --import tsx --test tests/publishing-library-ui.browser.ts
 npm run test:e2e -- publishing-ui.spec.ts
 npm run check
 ```
 
-Database tests apply migrations to disposable PGlite, exercise the real RPC,
-permissions/RLS, history seam, publication/draft differences, literal search,
-duplicate placement collapse, bounds, and deterministic pages. UI tests use the
-installed Playwright browser with an in-memory document and intercepted requests;
-no service, login, deployment, or external network is needed. The publishing
-browser suite exercises placement, undo, stale responses, desktop/mobile layouts
-and route authorization with a loopback backend.
-
-The `.browser.ts` test is intentionally opt-in: CI currently installs browser
-binaries after `npm test`, so it must not become a prerequisite for the unit-test
-step. Run it explicitly after Chromium has been provisioned; no install is
-performed by the test itself. This candidate includes the required history
-migration directly; no alternate migration path is needed.
+The race check needs the local `postgres:15-alpine` image. It runs in a
+disposable container without pulling the image. Run the picker checks
+separately after provisioning Chromium. CI installs browsers after `npm test`.
+Use loopback fixtures without live credentials.

@@ -1,22 +1,14 @@
 # Shared CMS workspace — local integration
 
-This checkout pins the shared CMS workspace at 1.4.0. Use the infrastructure
-repository's `cms/sync.mjs` to update the vendored sources and fonts.
+Update shared sources and fonts with `cms/sync.mjs` in the infrastructure repository.
 
 ## Ownership and visual boundary
 
-- `src/layouts/AdminLayout.astro` wraps admin/login pages in the vendored
-  `Workspace.astro`: Anya branding, View site, appearance, sign-out and
-   Homepage, Projects and [Media](media-library.md#media-workspace) navigation. Its footer opens Dexter Young's portfolio in a new tab.
-- `src/styles/admin-workspace.css` is the host adapter. It maps the existing
-  editor's fields, buttons, borders, dialogs and BlockNote to shared monochrome,
-  square-edged Red Hat Text/Display tokens. Selectors are scoped to `.cms`, except
-  the first-focus keyboard skip link scoped to the admin body.
-- System/light/dark preference uses the shared core's local-storage key. Only
-  admin pages import the workspace and adapter. Public routes, case-study
-  presentation, media player and global tokens are unchanged.
-- Existing IDs, keyboard/slash/link/undo behavior, private autosave, résumé and
-  category workflows, film journals/resume and explicit publication remain.
+Keep the [workspace](../src/layouts/AdminLayout.astro) and its
+[host styles](../src/styles/admin-workspace.css) on admin pages.
+Scope selectors to `.cms` except for the admin body's keyboard skip link.
+See the [editor requirements](cms-requirements.md#shared-workspace) for
+navigation, appearance and target sizes.
 
 ### Compact Figma masthead
 
@@ -27,16 +19,9 @@ The shared workspace owns the full-width rule, ticks, 16px masthead inset,
 With measurement and scroll timelines available, the masthead stays fixed on
 desktop and scrolls away on mobile. Scroll to the top or focus a masthead
 control with the keyboard to bring it back.
-**Account** reveals **View site**, **Appearance** and authenticated **Sign out**;
-Homepage / Projects / Media use `aria-current="page"` for the active underline.
 
 Editor pages use `.cms-body` for shared 48px / 20px / 16px content gutters.
-The active tab labels Homepage, Projects and Media; the individual project editor
-has its own `.cms-heading` title. Quiet preview/history/back actions
-use `.cms-link`; publishing and recovery retain their existing controls and IDs.
-The host deliberately does not override the masthead inset or the shared heading
-size. No public layout, editor implementation, authentication or save flow changes.
-Browser tests now open Account before changing appearance or signing out.
+Keep the masthead inset and heading size under shared control.
 
 Host verification for this compact-masthead change: the workspace and admin
 Chromium suites passed all 15 tests, including theme persistence, sign-out,
@@ -45,10 +30,8 @@ and `npm run check` passed.
 
 ## Authoring
 
-Admin copy is kept brief: sign-in retains access/password-reset guidance, and
-editors retain upload limits, private/published distinctions, recovery instructions
-and deletion warnings without repeating the workspace feature list. Shared
-workspace sources and public-page copy are unchanged.
+Keep sign-in and password recovery guidance, upload limits, publication
+status, recovery instructions and deletion warnings next to the relevant action.
 
 ### Native control integration
 
@@ -71,10 +54,8 @@ retired only after tracing their generated factories. File inputs, inline
 biography phrases, BlockNote commands and film controls retain their specialised
 native interactions rather than being forced into generic actions.
 
-`tests/e2e/cms-adoption.spec.ts` checks native control associations and destructive
-tones against the real workspace CSS. The opt-in isolated picker browser suite
-also checks simultaneous search IDs, pending duplicate guards, hidden retries,
-video selection, focus ownership, ancestor removal and Astro-swap teardown.
+See the [workspace checks](../tests/e2e/cms-adoption.spec.ts) and
+[picker checks](media-library.md#offline-verification).
 
 1. Use **Add image/video → Choose from library** before uploading another copy.
    Search project names, descriptions or IDs; **Clear search** resets pagination.

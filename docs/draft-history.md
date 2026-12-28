@@ -83,28 +83,14 @@ category IDs do not prevent removing/replacing a category.
 
 ## Server contract
 
-- `listHistory(client, id, before?: string | null)` returns only
-  `{ versions: [{ revision, title, savedAt }], nextBefore }`. Pages contain at
-  most 20 newest-first revisions; `nextBefore` is the last returned revision
-  when another page exists. Pass it back as a decimal string. The cursor is
-  exclusive and independent of timestamps, including identical save timestamps.
-  Missing posts return 404; malformed cursors return 400. No blocks, storage
-  keys or media URLs are included.
-- `restoreDraft(client, id, { revision, sourceRevision })` reads the selected
-  version only from that post, then calls the existing validated `savePost`
-  path with the current expected revision. It returns the full ordinary admin
-  post response, including protected image endpoint URLs. It preserves the slug,
-  creates a **new** private revision and leaves existing history, public snapshots,
-  film references and current publication status untouched. If currently
-  published, the restored content remains unpublished changes until explicit
-  publication. Unknown versions return 404; invalid content/media/category IDs
-  return 400; stale revisions or active publication return 409.
-- `readHistoryVersion(client, id, source)` backs the protected
-  `GET /posts/:id/history?revision=N` comparison read. It returns only validated
-  title, category, project details and ordered blocks for that post and revision, without media URLs, and
-  changes nothing. **History → Compare** renders it beside current editor content
-  as inert plain text; it includes unsaved editor changes and never restores them
-  implicitly. Restore remains a separate confirmed action.
+The [history service](../src/lib/publishing/history.server.ts) and
+[database checks](../tests/publishing-history.test.ts) define pagination,
+validation and restore errors. Pass `nextBefore` back as a decimal string.
+Revisions can share a timestamp.
+
+History lists contain metadata only. The protected comparison read excludes
+media URLs. **History → Compare** includes unsaved edits as inert text.
+Confirm **Restore** separately to create a new private revision.
 
 A removed historical category or media record must be repaired/reintroduced
 explicitly before that version can be restored. Restore never silently substitutes

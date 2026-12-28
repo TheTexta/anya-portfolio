@@ -133,10 +133,17 @@ export function sharedDependencies(shared, workspace) {
         entry.checks.some(key => !Object.hasOwn(scripts,key) || typeof scripts[key] !== "string" || !scripts[key].trim()))
       throw Error(`Unmapped integration ${name}`);
   }
-  const {owner, copies} = shared["film.playback"];
-  for (const file of ["player.ts", "player-picture.ts", "player-timeline.ts", "player.css", "upload.ts"]) {
-    const local = readFileSync(`src/lib/shared-video/${file}`);
-    if (createHash("sha256").update(local).digest("hex") !== copies?.[file]) throw Error(`Changed vendor copy ${file}`);
+  const {owner, copies = {}} = shared["film.playback"];
+  const directory = "src/lib/shared-video";
+  const installed = readdirSync(directory, {withFileTypes: true}).filter(entry => entry.name !== ".DS_Store");
+  const required = ["player.ts", "player-picture.ts", "player-timeline.ts", "player.css", "upload.ts"];
+  for (const file of new Set([...required, ...Object.keys(copies)])) {
+    if (!installed.some(entry => entry.name === file && entry.isFile())) throw Error(`Missing vendor copy ${file}`);
+  }
+  for (const {name: file} of installed) {
+    if (!Object.hasOwn(copies, file)) throw Error(`Unpinned vendor copy ${file}: update verification/shared.json`);
+    const local = readFileSync(`${directory}/${file}`);
+    if (createHash("sha256").update(local).digest("hex") !== copies[file]) throw Error(`Changed vendor copy ${file}`);
     if (workspace && !local.equals(readFileSync(resolve(workspace,owner,file)))) throw Error(`Canonical mismatch ${file}`);
   }
   return {consumers: [...new Set(Object.values(shared).flatMap(entry => entry.consumers))], features: features.map(feature => feature.id)};

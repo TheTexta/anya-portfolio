@@ -98,22 +98,12 @@ The early preview may be a variant HLS playlist with no poster.
 
 ## Case studies
 
-Select up to three projects in **Homepage → Case studies**, override any category labels and
-choose **Publish changes**. The homepage document stores only the ordered labels
+Choose projects in **Homepage → Selected work** and review **Publish changes**.
+The homepage document stores only the ordered labels
 and stable project slugs in `caseStudies`. The public page reads published
-snapshots for those slugs. The first visible selection leads with an excerpt;
-up to two more appear as supporting stories. Each title and preview links to
-`/work/<slug>`. The first available image or video poster supplies the preview.
-The index below lists all published projects by their actual categories, even
-when no projects are featured. Legacy URLs use the same layout and Projects label.
-On the default homepage, desktops with a hovering pointer preload the film
-openings. The lead film plays muted when it comes into view. Hover a film
-story or focus its link to switch playback.
-It keeps playing after the pointer leaves. When another film starts, the previous
-one pauses on its last frame. Hover or focus it again to resume from there.
-Scrolling out of view pauses playback. Touch, smaller screens, Save-Data and reduced motion use stills.
-Playback controls are on the individual project pages.
-The poster or approved upload crop sets the frame. The film fits inside it.
+snapshots for those slugs. The first available image or video poster supplies
+the preview. The poster or approved upload crop sets the frame. See
+[Selected work](projects.md#selected-work) for ordering and film playback.
 Republish a post to refresh its preview. Unpublishing hides
 it while retaining its selection so it can return when republished. Empty slots
 are skipped; with no selections the section is omitted.
@@ -302,15 +292,8 @@ accepted. At the size limit the browser sends 320 resumable 32 MiB parts; it
 never has to load the entire file into memory. The editor reads the current
 limit from the authenticated film service when its upload picker opens.
 
-The browser transfer code is vendored so this site can build from a standalone
-checkout. When adopting an SDK change, copy the reviewed browser files together
-into `src/lib/shared-video/`, compare the files and rerun browser tests:
-
-```sh
-for file in upload.ts player.ts player.css; do
-  cmp "../dextery-infrastructure/video/client/$file" "src/lib/shared-video/$file" || exit 1
-done
-```
+For browser SDK changes, follow the [shared source checks](film-player.md#shared-source)
+and rerun the browser suite.
 
 The recovery row shows byte-based transfer progress (including confirmed parts
 after reopening), then the worker's latest checkpoint. Percentages apply to the

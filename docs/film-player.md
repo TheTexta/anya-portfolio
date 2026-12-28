@@ -65,13 +65,12 @@ remain required under `MEDIA-023`.
 
 ## Shared source
 
-Copy `player.ts`, `player-picture.ts`, `player-timeline.ts` and `player.css`
-from `dextery-infrastructure/video/client/` to `src/lib/shared-video/`.
-Verify all four files byte for byte. Anya's `src/lib/video-playback.ts`
-adapts HLS and imports the stylesheet. The canonical `PLAYER.md` documents
-the API and cleanup contract. `src/lib/project-playback.ts` opts into
-`errorAnnouncement: "alert"` for projects. Other players keep the default
-`status` announcement.
+Edit the player and uploader in `dextery-infrastructure/video/client/`.
+Copy the reviewed files to `src/lib/shared-video/` and update the
+[source pins](../verification/shared.json). With the infrastructure checkout
+beside Anya, run `npm run check:requirements -- --shared`. The canonical
+`PLAYER.md` documents the API and cleanup contract. Keep project policy in
+`src/lib/project-playback.ts`.
 
 Only project players opt into cinematic shortcuts. The Media inspector
 uses default controls. In both fullscreen modes, Space activates a focused
@@ -80,8 +79,7 @@ remain interactive. Run `npm run test:player` to exercise both layouts.
 
 Before release, check the source and installed hashes in the infrastructure
 file `fleet/engineering/pins.mjs` and Anya's `verification/shared.json`.
-Verify the narrow controls and rerun the fleet playback check alongside
-`npm run check:requirements -- --shared`.
+Verify the narrow controls and rerun the fleet playback check.
 
 `createFilmPlayer(video, { controls })` accepts `"overlay"` (default), `"below"`,
 or `"none"`. Both visible layouts use an on-screen overlay in fullscreen. On
