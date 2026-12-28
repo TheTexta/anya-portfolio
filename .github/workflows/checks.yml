@@ -107,7 +107,7 @@ jobs:
     needs: validate
     # The dispatch check is attached to main, while the job tests the missed SHA.
     name: Anya build and browser
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     env:
       ASTRO_TELEMETRY_DISABLED: "1"
