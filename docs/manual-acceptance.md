@@ -1,6 +1,6 @@
 # Manual acceptance
 
-Snapshot `c2a92c8939ee9388edd9694df3d04d0000744dee955479ffe10b4519f56d56be`. Follow the [recording procedure](local-operations.md).
+Snapshot `1dd15e86a1f34e457dca7519d4329e8b568ad65e23db5fd3e8ec4d0fa6dd5848`. Follow the [recording procedure](local-operations.md).
 
 ## Round 1. Identity and authority
 
