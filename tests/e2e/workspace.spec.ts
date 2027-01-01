@@ -54,6 +54,7 @@ test("shared admin shell themes persist across navigation without changing publi
   await expect(page.locator("[data-cms-workspace]")).toHaveAttribute("data-cms-theme", "dark");
   await page.screenshot({ path: info.outputPath("login-dark-desktop.png"), fullPage: true });
   await signIn(page);
+  await expect(page.locator("[data-cms-workspace]")).toHaveAttribute("data-cms-theme", "dark");
   await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Homepage" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Homepage", exact: true })).toHaveCSS("font-size", "28px");
   expect(await page.locator("[data-cms-workspace]").evaluate(el => getComputedStyle(el).fontFamily)).toContain("CMS Text");
