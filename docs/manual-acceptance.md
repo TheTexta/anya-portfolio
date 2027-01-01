@@ -1,6 +1,6 @@
 # Manual acceptance
 
-Snapshot `28af5d6fdfae11f6e43a9914ba3280503cf6eb0d85fe7a5ba897a82d86a011ca`. Follow the [recording procedure](local-operations.md).
+Snapshot `c2a92c8939ee9388edd9694df3d04d0000744dee955479ffe10b4519f56d56be`. Follow the [recording procedure](local-operations.md).
 
 ## Round 1. Identity and authority
 
@@ -52,7 +52,7 @@ Snapshot `28af5d6fdfae11f6e43a9914ba3280503cf6eb0d85fe7a5ba897a82d86a011ca`. Fol
 - [ ] [WORK-009](projects.md) Stills remain stationary. On eligible desktops, silently loop the visible lead film without controls. Only one preview can play.
 - [ ] [WORK-010](projects.md) Hovering a film or focusing its link by keyboard transfers playback. Retain the last frame and resume there on return. Crossing a gap preserves the selection. Pause offscreen or in a hidden tab. Ignore late playback from a previous selection.
 - [ ] [PROJECT-014](projects.md) Show one visible H1. If the first block is a photo or film, show it first with its caption. Otherwise lead with the H1. Merge an identical opening title at the title position, retaining inline links. Preserve the remaining authored order.
-- [ ] [PROJECT-015](projects.md) Show the publishing category and any supplied role, client or organisation, and production year. Separate present credit fields with middle dots. Omit empty fields.
+- [ ] [PROJECT-015](projects.md) Show the publishing category and any supplied role, client or organisation, and production year. Separate present credit fields with middle dots. Omit empty fields. Keep the category and article available for publications that predate project details.
 - [ ] [PROJECT-016](projects.md) Give the title, prose and all media containers identical left and right edges, capped at 1056px. No separate character limit on line length. At 1440px the column starts at 192px. At 390px it starts at 16px and spans 358px.
 - [ ] [PROJECT-017](projects.md) Use the spacing table below. Title gaps take priority next to the title group.
 - [ ] [PROJECT-018](projects.md) Use upright Source Serif 4 at 400. Desktop and phone sizes: H1 44px and 32px, H2 24px and 22px. Paragraphs use 18px, 1.625 leading and left alignment. Use Inter at 16px for category and metadata and 14px for captions and documentary credits.
@@ -102,7 +102,7 @@ Snapshot `28af5d6fdfae11f6e43a9914ba3280503cf6eb0d85fe7a5ba897a82d86a011ca`. Fol
 - [ ] [MOTION-003](interactions.md) Use the four durations below. Keep the header spring at 490/39, its gap tolerance at 100ms and the Contact ink lifetime at 520ms.
 - [ ] [MOTION-004](interactions.md) Reverse interrupted feedback from the displayed frame. Keep the moving menu edge and its rule together.
 - [ ] [MOTION-005](interactions.md) Respond to live reduced-motion changes immediately. Preserve the reading position, focus and deliberate playback. Re-enabling motion must not replay a completed opening.
-- [ ] [LINK-001](interactions.md) Use dotted underlines at rest in the biography, Contact, project prose and featured titles. Join the dots on hover or visible focus.
+- [ ] [LINK-001](interactions.md) Use dotted underlines at rest in the biography, Contact, project prose and featured titles. Keep spaces between adjacent biography links outside the underlines. Join the dots on hover or visible focus.
 - [ ] [LINK-005](interactions.md) Draw plain underlines left to right and retract towards the right. Use the text colour throughout.
 - [ ] [LINK-006](interactions.md) Keep visited links visually consistent and use standard cursors.
 - [ ] [LINK-007](interactions.md) Open external destinations in the same tab by default. Preserve modifier clicks, context menus and native email handling.
