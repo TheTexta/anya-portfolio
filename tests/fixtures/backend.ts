@@ -176,6 +176,7 @@ createServer(async (request, response) => {
     if (typeof body.failProject === "boolean") failProject = body.failProject;
     if (typeof body.failSelectedWork === "boolean") failSelectedWork = body.failSelectedWork;
     if (["live", "outage", "denied"].includes(body.portfolioRead)) portfolioRead = body.portfolioRead;
+    if (Array.isArray(body.biographySegments)) document = parseDocument({ ...document, segments: body.biographySegments });
     if (typeof body.contactMessage === "string") {
       document = parseDocument({ ...document, contact: { ...defaultContact, message: body.contactMessage } });
     }
