@@ -13,7 +13,7 @@ supersede those frames.
 |---|---|
 | WORK-001 | Curate at most three published projects. Preserve slot order and reject duplicates. |
 | WORK-002 | At 1024px and above, put a vertically centred caption on the left and media on the right. Divide remaining width 40:60 after a 48px gutter. At smaller sizes, place the media first with 16px before its caption. |
-| WORK-003 | Promote the first available selection. Leave out empty or withdrawn slots. Omit an empty section. A single supporting project spans the row. Keep the full published directory independent. |
+| WORK-003 | Promote the first available selection. Keep published selections visible when optional project details are absent. Leave out empty or withdrawn slots. Omit an empty section. A single supporting project spans the row. Keep the full published directory independent. |
 | WORK-004 | Two supporting stills share visible height. Divide space after a 24px gap in proportion to their visible width-to-height ratios. Stack if either is portrait, the larger ratio exceeds twice the smaller, less than 576px is available or either still is absent. |
 | WORK-005 | Show title and category on every story. Add available media and excerpt to the lead. Show supporting excerpts only without media. |
 | WORK-006 | Use the project's published homepage excerpt, otherwise the first sentence of its paragraph text. Exclude headings and captions. Clamp visually at four lines. Omit absent copy. |
@@ -35,7 +35,7 @@ below desktop and 96px on desktop. Round featured previews by 8px.
 | ID | Requirement |
 |---|---|
 | PROJECT-014 | Show one visible H1. If the first block is a photo or film, show it first with its caption. Otherwise lead with the H1. Merge an identical opening title at the title position, retaining inline links. Preserve the remaining authored order. |
-| PROJECT-015 | Show the publishing category and any supplied role, client or organisation, and production year. Separate present credit fields with middle dots. Omit empty fields. |
+| PROJECT-015 | Show the publishing category and any supplied role, client or organisation, and production year. Separate present credit fields with middle dots. Omit empty fields. Keep the category and article available for publications that predate project details. |
 | PROJECT-016 | Give the title, prose and all media containers identical left and right edges, capped at 1056px. No separate character limit on line length. At 1440px the column starts at 192px. At 390px it starts at 16px and spans 358px. |
 | PROJECT-017 | Use the spacing table below. Title gaps take priority next to the title group. |
 | PROJECT-018 | Use upright Source Serif 4 at 400. Desktop and phone sizes: H1 44px and 32px, H2 24px and 22px. Paragraphs use 18px, 1.625 leading and left alignment. Use Inter at 16px for category and metadata and 14px for captions and documentary credits. |

@@ -29,7 +29,7 @@ The owner requested fewer durations. These values are the implementation choice:
 
 | ID | Requirement |
 |---|---|
-| LINK-001 | Use dotted underlines at rest in the biography, Contact, project prose and featured titles. Join the dots on hover or visible focus. |
+| LINK-001 | Use dotted underlines at rest in the biography, Contact, project prose and featured titles. Keep spaces between adjacent biography links outside the underlines. Join the dots on hover or visible focus. |
 | LINK-002 | Start directory links, All projects, footer and standalone actions plain. Keep the downward arrow on the homepage only. |
 | LINK-003 | Reserve the travelling underline for the header. Keep the current project solid and marked with `aria-current="page"`. |
 | LINK-004 | Grow dots symmetrically and animate wrapped lines together. Preserve text layout and return to native dots on exit. |

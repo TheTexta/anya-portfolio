@@ -21,7 +21,7 @@
 | TYPE-002 | Supplied Gilda Display wordmark only. Instrument Serif Italic only for the favicon. |
 | TYPE-003 | Desktop and phone references in px: display 64 and 36, heading 44 and 32, subheading 24 and 22, body 18, interface 16, small 14. Allow interpolation and enlargement. |
 | TYPE-004 | Tracking in em: display and headings −0.04, subheadings, name and directory −0.02, paragraphs and interface 0. |
-| TYPE-005 | Left-align biography and Contact below 640px. Justify where readable above that breakpoint and at 640px. Project prose is flush left at 1.625 leading. |
+| TYPE-005 | Left-align biography and Contact below 640px. Justify where readable from 640px. Allow long words in justified biography prose to hyphenate to limit wide gaps. Keep link labels free of automatic hyphenation. Project prose is flush left at 1.625 leading. |
 | COLOR-001 | Public text and paper use pure black and white. |
 | COLOR-002 | Use 1px rules, `#B9B6BF` for the directory and `#E3E1E5` for panels. |
 | COLOR-003 | Reserve expressive colour for artwork, responsive navigation, Contact effect, favicon and project media. |
