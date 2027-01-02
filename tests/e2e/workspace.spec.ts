@@ -90,6 +90,7 @@ test("shadow mode keeps legacy grants during RPC failure and never grants an unr
   await request.post(`${backend}/__state`, { data: { sharedMembership: null } });
   await signIn(page);
   expect((await (await request.post(`${backend}/__state`, { data: {} })).json()).sharedChecks).toBeGreaterThan(0);
+  await expect(page.locator("[data-cms-workspace]")).toHaveAttribute("data-cms-measured", "");
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await request.post(`${backend}/__state`, { data: { sharedMembership: true } });
