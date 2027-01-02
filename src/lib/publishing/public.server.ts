@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { HttpError } from "../cms/http.server";
 import { caseStudyLabels, type CaseStudySlot } from "../cms/content";
 import type { WorkIndex } from "../cms/biography-links";
@@ -45,6 +46,24 @@ export function caseStudyPreview(blocks: WorkBlock[]) {
   return { excerpt, media };
 }
 
+async function readPublications(client: SupabaseClient, slugs: string | string[]): Promise<FeaturedPublication[]> {
+  const table = client.from("anya_work_published_posts");
+  const fields = "slug, title, category_id, blocks";
+  const read = async (schema: "current" | "legacy") => {
+    const posts = schema === "current" ? table.select(`${fields}, project_details`) : table.select(fields);
+    if (typeof slugs !== "string") return posts.in("slug", slugs);
+    const { data, error } = await posts.eq("slug", slugs).maybeSingle();
+    return { data: data ? [data] : [], error };
+  };
+  let result = await read("current");
+  if (result.error?.code === "42703" &&
+      result.error.message === "column anya_work_published_posts.project_details does not exist") {
+    result = await read("legacy");
+  }
+  databaseError(result.error);
+  return result.data ?? [];
+}
+
 export async function loadCaseStudies(slots: CaseStudySlot[] | undefined, index: WorkIndex | null) {
   if (!publishedWorksEnabled()) return [];
   if (!cmsEnabled() && devPublishedWorksEnabled() && index) {
@@ -56,10 +75,8 @@ export async function loadCaseStudies(slots: CaseStudySlot[] | undefined, index:
   if (!slots) return [];
   const slugs = slots.flatMap(slot => slot.slug ? [slot.slug] : []);
   if (!slugs.length) return [];
-  const { data, error } = await publicClient().from("anya_work_published_posts")
-    .select("slug, title, category_id, blocks, project_details").in("slug", slugs);
-  databaseError(error);
-  return caseStudiesFromPublications(slots, index, data ?? []);
+  const posts = await readPublications(publicClient(), slugs);
+  return caseStudiesFromPublications(slots, index, posts);
 }
 
 export function caseStudiesFromPublications(slots: CaseStudySlot[] | undefined, index: WorkIndex | null, posts: FeaturedPublication[]) {
@@ -118,9 +135,7 @@ export async function loadWorkIndex(): Promise<WorkIndex> {
 export async function loadPublishedPost(slug: string): Promise<PublishedPost | null> {
   if (!publishedWorksEnabled() || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 100) return null;
   const client = publicClient();
-  const { data, error } = await client.from("anya_work_published_posts")
-    .select("slug, title, category_id, blocks, project_details").eq("slug", slug).maybeSingle();
-  databaseError(error);
+  const [data] = await readPublications(client, slug);
   if (!data) return null;
   const category = await client.from("anya_work_categories").select("name").eq("id", data.category_id).single();
   databaseError(category.error);

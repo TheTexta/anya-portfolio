@@ -152,10 +152,15 @@ project prose. The homepage displays up to four lines. The article displays
 the credits. Preview and history use the private draft. Publish the project to
 update both public views.
 
-Apply `20261226000100_anya_project_details.sql` before deploying the new
-reader. The new queries select `project_details`. Without the migration,
-project reads fail and Selected work disappears. The migration preserves
-older five-argument saves. An omitted details field preserves existing data,
+Apply `20261226000100_anya_project_details.sql` before deployment. If
+PostgreSQL reports that `anya_work_published_posts.project_details` is
+missing (`42703`), project pages and Selected work repeat the same anonymous
+read once without that column. Check that articles still open without
+credits and that the lead uses the first sentence of project prose.
+After migration, check the published credits and custom excerpt again.
+Permission errors and other missing columns still fail the read.
+
+The migration preserves older five-argument saves. An omitted details field preserves existing data,
 and an empty object clears it. Publication copies the captured operation.
 Permanent deletion clears details from retained receipts. This migration
 also validates film text and preserves it in history. Close older editor

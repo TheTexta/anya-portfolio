@@ -96,8 +96,58 @@ test("GRID-003/004, TYPE-005, COLOR-004: editorial widths and ink survive dark m
       expect(box.width).toBeCloseTo(expected, 1);
       expect(box.x * 2 + box.width).toBeCloseTo(width, 1);
       await expect(element).toHaveCSS("text-align",width < 640 ? "left" : "justify");
+      await expect(element).toHaveCSS("hyphens", element === bio && width >= 640 ? "auto" : "manual");
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toEqual(width);
+  }
+});
+
+test("TYPE-005, LINK-001: justified biography keeps prose readable and dotted links separate", async ({ page, request }) => {
+  const backend = "http://127.0.0.1:54329";
+  const opening = "A young media strategist constantly fascinated by what motivates audiences to watch, click, and act.";
+  const labels = ["TVM President.", "Post-Credits Editor-in-Chief.", "MWS Social media manager."];
+  try {
+    await request.post(`${backend}/__state`, { data: { biographySegments: [
+      { text: opening }, { text: " ", linkId: "mws" },
+      { text: labels[0], linkId: "tvm" },
+      { text: ` ${labels[1]} `, linkId: "post-credits" },
+      { text: labels[2], linkId: "mws" },
+    ] } });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    const biography = page.locator(".biography");
+    expect(await biography.textContent()).toBe(`${opening} ${labels.join(" ")}`);
+    const links = biography.locator("a");
+    expect.soft(await links.allTextContents()).toEqual(labels);
+    const { maxGap, hasDictionary } = await biography.evaluate(paragraph => {
+      const prose = paragraph.firstChild;
+      if (!(prose instanceof Text)) throw new Error("Missing opening text");
+      const range = new Range();
+      const gaps = [...prose.data.matchAll(/ /gu)].map(({ index }) => {
+        range.setStart(prose, index);
+        range.setEnd(prose, index + 1);
+        return range.getBoundingClientRect().width;
+      });
+
+      const probe = document.createElement("div");
+      probe.lang = "en";
+      probe.style.cssText = "position:absolute;visibility:hidden;font:16px/1 monospace;width:7ch;hyphens:auto";
+      probe.textContent = "fascinated";
+      document.body.append(probe);
+      const hasDictionary = probe.offsetHeight > 16;
+      probe.remove();
+      return { maxGap: Math.max(...gaps), hasDictionary };
+    });
+    expect(maxGap).toBeGreaterThan(0);
+    if (hasDictionary) expect.soft(Math.round(maxGap)).toBeLessThanOrEqual(32);
+    for (const link of await links.all()) {
+      await expect(link).toHaveCSS("hyphens", "manual");
+      await expect(link).toHaveCSS("text-decoration-style", "dotted");
+    }
+  } finally {
+    await request.post(`${backend}/__reset`);
   }
 });
 

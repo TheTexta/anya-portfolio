@@ -7,10 +7,17 @@ interface Props { document: PortfolioDocument; index: WorkIndex | null; skipTarg
 const { document, index, skipTarget, privatePreview } = Astro.props;
 const links = new Map(document.links.map(link => [link.id, biographyHref(link, index, Astro.url.origin)]));
 ---
-<EditorialParagraph class="biography relative focus:outline-none" id={skipTarget ? "biography" : undefined}>
+<EditorialParagraph class="biography relative focus:outline-none sm:hyphens-auto sm:[hyphenate-limit-chars:8_4_4]"
+  id={skipTarget ? "biography" : undefined}>
   {document.segments.map(({text, linkId}) => {
     const href = linkId && links.get(linkId);
-    return href ? <a href={privatePreview ? undefined : href} role={privatePreview ? "link" : undefined}
-      aria-disabled={privatePreview || undefined} class="link-ink decoration-dotted">{text}</a> : text;
+    if (!href) return text;
+    const label = text.trim();
+    if (!label) return text;
+    const start = text.indexOf(label);
+    return <>{text.slice(0, start)}<a
+      href={privatePreview ? undefined : href} role={privatePreview ? "link" : undefined}
+      aria-disabled={privatePreview || undefined} class="link-ink decoration-dotted sm:hyphens-manual"
+    >{label}</a>{text.slice(start + label.length)}</>;
   })}
 </EditorialParagraph>
